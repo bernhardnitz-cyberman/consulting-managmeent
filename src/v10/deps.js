@@ -37,6 +37,7 @@ export function buildIndex(S) {
   goals.forEach(g => idx.set(g.id, { id:g.id, kind:'ziel', tier:1, unitId:glId, ownerUnit:g.ownerUnit, title:g.text, hf:g.hf, goalIds:[g.id] }));
   (S.teilstrategien || []).forEach(t => idx.set(t.id, { id:t.id, kind:'teilstrategie', tier:2, unitId:t.unitId, title:`Teilstrategie ${t.unitId} ${t.year}`, goalIds:(t.contributions || []).map(c => c.goalId) }));
   (S.initiatives || []).forEach(i => idx.set(i.id, { id:i.id, kind:'initiative', tier:2, unitId:i.unitId, title:i.title, hf:i.hf, goalIds:i.goalId ? [i.goalId] : [], delayed: !!i.verzoegert, status:i.status }));
+  (S.ventures || []).forEach(v => idx.set(v.id, { id:v.id, kind:'venture', tier:2, unitId:v.ownerUnit, title:`Pipeline: ${v.title}`, hf:v.hf, goalIds:v.goalId ? [v.goalId] : [], status:v.status }));
   const iniById = new Map((S.initiatives || []).map(i => [i.id, i]));
   (S.cards || []).forEach(c => {
     const ini = iniById.get(c.initiativeId);
@@ -237,8 +238,10 @@ export function goalsWithoutContribution(goals, teilstrategien) {
   const covered = new Set(teilstrategien.flatMap(t => (t.contributions || []).map(c => c.goalId)));
   return goals.filter(g => !covered.has(g.id)).map(g => g.id);
 }
-export function contributionGaps(ts, initiatives) {
-  return (ts.contributions || []).filter(c => !initiatives.some(i => i.tsId === ts.id && i.goalId === c.goalId && i.status !== 'gestoppt'));
+// Ein Beitrag gilt auch als operationalisiert, wenn ein aktives Pipeline-Vorhaben der Einheit ihn verfolgt
+export function contributionGaps(ts, initiatives, ventures = []) {
+  return (ts.contributions || []).filter(c => !initiatives.some(i => i.tsId === ts.id && i.goalId === c.goalId && i.status !== 'gestoppt')
+    && !ventures.some(v => v.ownerUnit === ts.unitId && v.goalId === c.goalId && ['aktiv', 'gehalten'].includes(v.status)));
 }
 
 // Nachhaltigkeits-Check (8.5)

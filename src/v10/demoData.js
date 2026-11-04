@@ -394,6 +394,68 @@ export function buildDemoData(T, cadence = DEFAULT_CADENCE) {
   }
   const decisionsF = decisions.map(x => normalizeDecision({ ...x, type: x.itemId === 'ini9' ? 'stopp' : x.itemId === 'ini2' ? 'priorisierung' : x.format === 'annual' ? 'ziel' : 'sonstiges' }));
   // Kapazität je Person: Vorlage für Teammitglieder ergänzt capacityFor() automatisch
-  return { ...B, initiatives:initiativesF, cards, ressorts:ressortsF, annualStrategy:strategyF, teilstrategien, deps, decisions:decisionsF,
-    tsReviews, annualReviews:[], agendaItems:[] };
+  // ══ Paket G: Innovationspipeline ══
+  // Batteriespeicher und Wärmepumpen-Tarif laufen jetzt über die Pipeline; LEG-Initiative ist der Pilotbetrieb.
+  const initiativesG = initiativesF.filter(i => i.id !== 'ini13').map(i =>
+    i.id === 'ini5' ? { ...i, title:'LEG-Pilotbetrieb mit drei Gemeinschaften', kind:'intern', gate:null, postLaunchKpi:null } :
+    i.id === 'ini12' ? { ...i, kind:'intern', gate:null, postLaunchKpi:null, ventureId:'v7' } : i);
+  const hy = nextEvent(cadence, T, portfolioReviewTypes(cadence));
+  const A = (id, text, dimension, critical, evidenceLevel, status, lastTestedAt, evidenceNote = '') => ({ id, text, dimension, critical, evidenceLevel, status, lastTestedAt, evidenceNote });
+  const st = (gateId, fn, person, verdict, note = '') => ({ gateId, function:fn, person, verdict, note, date:d(-12) });
+  const ventures = [
+    { id:'v1', title:'Produkt für lokale Elektrizitätsgemeinschaften', hf:'HF3', goalId:'g6', ownerUnit:'MK', sponsor:'CEO', lead:'VTR', ambition:'angrenzend', phase:'P3', pathType:'voll', phaseSince:d(-100), plannedDevBudget:400,
+      problem:'Lokale Elektrizitätsgemeinschaften brauchen Messung, Abrechnung und Beratung aus einer Hand.', solutionHypothesis:'Paket aus Messkonzept, Abrechnung und Kundenportal für Gemeinschaften ab 10 Mitgliedern.',
+      assumptions:[A('a1','Gemeinschaften wollen die Abrechnung auslagern','desirability',true,3,'bestaetigt',d(-30),'3 Pilotgemeinschaften'), A('a2','Bereitschaft für eine Servicegebühr pro Messpunkt','desirability',true,3,'bestaetigt',d(-25)),
+        A('a3','Viertelstunden-Messdaten sind für alle Mitglieder verfügbar','feasibility',true,3,'offen',d(-40),'Test in Pilotgebiet 1'), A('a4','Deckungsbeitrag positiv ab 40 Gemeinschaften','viability',true,1,'offen',d(-60),'nur Sekundärdaten')],
+      capabilities:[{ capabilityId:'cap4', builds:false, uses:true }, { capabilityId:'cap3', builds:false, uses:true }, { capabilityId:'cap6', builds:true, uses:false }],
+      capacityNeeds:[{ unitId:'NE', fte:1.5 }, { unitId:'FD', fte:0.5 }], economics:{ db:'ca. 150 kCHF pro Jahr ab Jahr 3', investment:400, payback:'4 Jahre' },
+      statements:[st('G3','Betrieb','EDL','ok'), st('G3','Recht','CEO','ok_mit_auflagen','Datenschutz bei Messdaten regeln'), st('G3','Informationssicherheit','ICT','ok'), st('G3','Finanzen','CTR','ok')],
+      gates:[{ gateId:'G1', date:d(-260), decision:'weiter', decisionId:null, score:{}, reviewerStatements:[], note:'' }, { gateId:'G2', date:d(-100), decision:'weiter', decisionId:null, score:{ fit:5, nutzen:4, markt:3, machbarkeit:3, risiko:3 }, reviewerStatements:[], note:'' }],
+      funding:[{ phase:'P2', approved:20, spent:12, at:d(-260) }, { phase:'P3', approved:40, spent:25, at:d(-100) }], nextGateDue: hy ? hy.date : d(60), holdCount:0,
+      postLaunch:{ kpis:[] }, learnings:{ confirmed:'', refuted:'', wouldDoDifferently:'' }, status:'aktiv', convertedToInitiativeId:null, manualChecks:{} },
+    { id:'v2', title:'Rechnungsansicht im Kundenportal', hf:'HF3', goalId:'', ownerUnit:'MK', sponsor:'MK', lead:'EDL', ambition:'kern', phase:'P2', pathType:'leicht', phaseSince:d(-40), plannedDevBudget:60,
+      problem:'Kundinnen und Kunden verstehen ihre Rechnung nicht und rufen deshalb den Kundenservice an.', solutionHypothesis:'Interaktive Rechnung mit Erklärungen im Kundenportal.',
+      assumptions:[A('b1','Ein Drittel der Anrufe betrifft Rechnungsfragen','desirability',true,2,'bestaetigt',d(-20)), A('b2','Portal kann Rechnungsdaten anzeigen','feasibility',true,2,'offen',d(-15)), A('b3','Weniger Anrufe sparen 0.5 FTE','viability',false,1,'offen',d(-15))],
+      capabilities:[{ capabilityId:'cap4', builds:false, uses:true }], capacityNeeds:[{ unitId:'FD', fte:0.3 }], statements:[], gates:[],
+      funding:[{ phase:'P2', approved:15, spent:14, at:d(-40) }], nextGateDue:d(20), holdCount:0, postLaunch:{ kpis:[] }, learnings:{}, status:'aktiv', manualChecks:{} },
+    { id:'v3', title:'Verbrauchsalarm aus Smart-Meter-Daten', hf:'HF1', goalId:'', ownerUnit:'NE', sponsor:'NE', lead:'MES', ambition:'kern', phase:'P4', pathType:'leicht', phaseSince:d(-70), plannedDevBudget:90,
+      problem:'Ungewöhnlicher Verbrauch (Leck, Defekt) fällt erst mit der Jahresrechnung auf.', solutionHypothesis:'Push-Hinweis bei Abweichung vom üblichen Lastprofil.',
+      assumptions:[A('c1','Kunden wollen Hinweise per App','desirability',true,3,'bestaetigt',d(-90)), A('c2','Lastprofile erkennen Abweichungen zuverlässig','feasibility',true,3,'bestaetigt',d(-80)), A('c3','Weniger Reklamationen decken Betriebskosten','viability',true,3,'bestaetigt',d(-75))],
+      capabilities:[{ capabilityId:'cap3', builds:true, uses:false }], capacityNeeds:[{ unitId:'NE', fte:0.4 }], statements:[], gates:[{ gateId:'G2', date:d(-500), decision:'weiter', score:{}, reviewerStatements:[], note:'' }, { gateId:'G3', date:d(-70), decision:'weiter', score:{}, reviewerStatements:[], note:'' }],
+      funding:[{ phase:'P2', approved:10, spent:10, at:d(-500) }, { phase:'P3', approved:30, spent:30, at:d(-400) }, { phase:'P4', approved:60, spent:40, at:d(-70) }], nextGateDue:d(120), holdCount:0, postLaunch:{ kpis:[] }, learnings:{}, status:'aktiv', manualChecks:{} },
+    { id:'v4', title:'Quartierspeicher für Gemeinden', hf:'HF2', goalId:'', ownerUnit:'EP', sponsor:'EP', lead:'PRO', ambition:'transformativ', phase:'P2', pathType:'voll', phaseSince:d(-40), plannedDevBudget:1500,
+      problem:'Dezentrale Einspeisung belastet das Netz in Quartieren mit vielen PV-Anlagen.', solutionHypothesis:'Gemeinschaftsbatterie im Quartier, finanziert über Nutzungsgebühren der Gemeinde.',
+      assumptions:[A('d1','Netzentlastung im Quartier messbar','feasibility',true,2,'offen',d(-20)), A('d2','Gemeinden zahlen eine Nutzungsgebühr für Quartierspeicher','viability',true,2,'widerlegt',d(-10),'4 von 5 Gemeinden lehnen ab'), A('d3','Bevölkerung akzeptiert Speicher im Quartier','desirability',true,1,'offen',d(-30))],
+      capabilities:[{ capabilityId:'cap5', builds:false, uses:true }], capacityNeeds:[], statements:[], gates:[{ gateId:'G1', date:d(-40), decision:'weiter', score:{}, reviewerStatements:[], note:'' }],
+      funding:[{ phase:'P2', approved:1, spent:1, at:d(-40) }], nextGateDue:d(50), holdCount:0, postLaunch:{ kpis:[] }, learnings:{}, status:'aktiv', manualChecks:{} },
+    { id:'v5', title:'Öffentliche Ladestationen in Gemeinden', hf:'HF3', goalId:'', ownerUnit:'MK', sponsor:'MK', lead:'VTR', ambition:'kern', phase:'P5', pathType:'voll', phaseSince:d(-200), plannedDevBudget:170,
+      problem:'Gemeinden ohne öffentliche Ladeinfrastruktur verlieren Besucher und Gewerbe.', solutionHypothesis:'Ladestationen im Contracting mit Abrechnung über das EVU.',
+      assumptions:[A('e1','Gemeinden wollen Ladeinfrastruktur im Contracting','desirability',true,4,'bestaetigt',d(-300)), A('e2','Auslastung von 6 Ladungen pro Tag erreichbar','viability',true,4,'offen',d(-30),'Ist 2.6')],
+      capabilities:[{ capabilityId:'cap7', builds:false, uses:true }], capacityNeeds:[{ unitId:'NE', fte:0.3 }], statements:[], gates:[{ gateId:'G4', date:d(-200), decision:'weiter', score:{}, reviewerStatements:[], note:'' }],
+      funding:[{ phase:'P2', approved:15, spent:15, at:d(-800) }, { phase:'P3', approved:40, spent:40, at:d(-650) }, { phase:'P4', approved:170, spent:170, at:d(-400) }],
+      nextGateDue: hy ? hy.date : d(90), holdCount:0, postLaunch:{ kpis:[{ label:'Ladevorgänge pro Station und Tag', target:6, actual:2.1, period:quarterLabel(addMonths(T, -6)) }, { label:'Ladevorgänge pro Station und Tag', target:6, actual:2.6, period:quarterLabel(addMonths(T, -3)) }] },
+      learnings:{}, status:'aktiv', manualChecks:{} },
+    { id:'v6', title:'Wärmepumpen-Contracting für Einfamilienhäuser', hf:'HF2', goalId:'', ownerUnit:'EP', sponsor:'EP', lead:'PRO', ambition:'angrenzend', phase:'P2', pathType:'voll', phaseSince:d(-200), plannedDevBudget:300,
+      problem:'Hausbesitzer scheuen die Investition in eine Wärmepumpe.', solutionHypothesis:'Contracting mit Monatsrate inklusive Wartung.',
+      assumptions:[A('f1','Hausbesitzer bevorzugen eine Monatsrate','desirability',true,2,'widerlegt',d(-130),'Förderprogramme decken den Bedarf')],
+      capabilities:[], capacityNeeds:[], statements:[], gates:[{ gateId:'G1', date:d(-200), decision:'weiter', score:{}, reviewerStatements:[], note:'' }, { gateId:'G2', date:d(-120), decision:'beenden', score:{}, reviewerStatements:[], note:'Kein Bedarf neben kantonalen Förderprogrammen' }],
+      funding:[{ phase:'P2', approved:8, spent:8, at:d(-200) }], nextGateDue:null, holdCount:0, postLaunch:{ kpis:[] }, status:'beendet', endedAt:d(-120), endedInPhase:'P2',
+      learnings:{ confirmed:'Interesse an Wärmepumpen ist hoch, Beratung wird geschätzt.', refuted:'Contracting-Rate ist nicht attraktiv, solange Förderprogramme die Investition decken.', wouldDoDifferently:'Förderlandschaft vor den Interviews analysieren; Beratung als eigenes Angebot prüfen.' } },
+    { id:'v7', title:'Dynamischer Tarif für Wärmepumpen', hf:'HF3', goalId:'g12', ownerUnit:'MK', sponsor:'MK', lead:'VTR', ambition:'angrenzend', phase:'P5', pathType:'voll', phaseSince:d(-400), plannedDevBudget:120,
+      problem:'Wärmepumpen laufen zu Spitzenzeiten und belasten Netz und Beschaffung.', solutionHypothesis:'Zeitvariabler Tarif mit Steuersignal.',
+      assumptions:[A('g1','Kunden lassen ihre Wärmepumpe steuern','desirability',true,4,'bestaetigt',d(-250))], capabilities:[{ capabilityId:'cap5', builds:true, uses:false }], capacityNeeds:[], statements:[],
+      gates:[{ gateId:'G5', date:d(-200), decision:'umwandeln', score:{}, reviewerStatements:[], note:'In die Umsetzungskaskade übernommen' }], funding:[{ phase:'P4', approved:120, spent:118, at:d(-500) }], nextGateDue:null, holdCount:0,
+      postLaunch:{ kpis:[{ label:'Verträge', target:400, actual:180, period:quarterLabel(addMonths(T, -3)) }] }, status:'umgewandelt', convertedToInitiativeId:'ini12', convertedAt:d(-200),
+      learnings:{ confirmed:'Steuerbarkeit wird akzeptiert, wenn Komfort garantiert ist.', refuted:'Preissignal allein reicht nicht, es braucht die Steuerung.', wouldDoDifferently:'Früher mit Herstellern der Wärmepumpen kooperieren.' } },
+    { id:'v8', title:'Batteriespeicher-Angebot für Gewerbe', hf:'HF2', goalId:'g13', ownerUnit:'EP', sponsor:'EP', lead:'HAN', ambition:'angrenzend', phase:'P1', pathType:'voll', phaseSince:d(-14), plannedDevBudget:900,
+      problem:'Gewerbekunden mit PV wollen Eigenverbrauch und Lastspitzen optimieren.', solutionHypothesis:'',
+      assumptions:[A('h1','Gewerbe zahlt für Lastspitzenkappung','viability',true,0,'offen',null)], capabilities:[{ capabilityId:'cap5', builds:false, uses:true }], capacityNeeds:[], statements:[], gates:[],
+      funding:[], nextGateDue:d(30), holdCount:0, postLaunch:{ kpis:[] }, learnings:{}, status:'aktiv', manualChecks:{} },
+    { id:'v9', title:'Flexibilitätsvermarktung für Kundenanlagen', hf:'HF2', goalId:'', ownerUnit:'EP', sponsor:'CEO', lead:'HAN', ambition:'transformativ', phase:'P1', pathType:'voll', phaseSince:d(-20), plannedDevBudget:800,
+      problem:'Flexibilität von Speichern und Wärmepumpen bleibt ungenutzt.', solutionHypothesis:'',
+      assumptions:[], capabilities:[{ capabilityId:'cap5', builds:false, uses:true }], capacityNeeds:[], statements:[], gates:[], funding:[], nextGateDue:d(70), holdCount:0, postLaunch:{ kpis:[] }, learnings:{}, status:'aktiv', manualChecks:{} },
+  ];
+  const depsG = [...deps, { id:'DEP-0012', fromId:'v1', toId:'NE', toKind:'unit', type:'liefert', identifiedTier:2, identifiedIn:'monthly', identifiedAt:d(-25), neededBy:hy ? hy.date : d(60), status:'offen', ownerUnit:'NE', ownerPerson:null, escalatedTo:null, escalatedAt:null, note:'', fteDemand:null, links:{}, description:'Stellungnahme und Messkonzept Netz für die LEG-Abrechnung' }];
+  return { ...B, initiatives:initiativesG, cards, ressorts:ressortsF, annualStrategy:strategyF, teilstrategien, deps:depsG, decisions:decisionsF,
+    tsReviews, annualReviews:[], agendaItems:[], ventures };
 }
