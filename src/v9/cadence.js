@@ -1,7 +1,7 @@
 import { C } from './theme.js';
 import { RT } from './org.js';
 import {
-  CONFIG, makeISO, monthOf, yearOf, quarterOfMonth, monthsOfQuarter, fiscalYearOf, fiscalIndex, quarterOf, fiscalStartMonth,
+  CONFIG, makeISO, monthOf, monthsOfQuarter, fiscalYearOf, fiscalIndex, quarterOf, fiscalStartMonth,
 } from './config.js';
 
 // ══ STEUERUNGSRHYTHMUS: fünf Formate ═════════════════════════════
@@ -107,4 +107,3 @@ export function monthFormats(cadence, fiscalYear, month) {
   return { big, monthlyIntegrated: big.length > 0 };
 }
 
-export { quarterOfMonth, yearOf };

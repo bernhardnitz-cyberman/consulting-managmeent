@@ -115,7 +115,7 @@ export const HIDDEN_INI_STATUS = ['pausiert', 'gestoppt'];
 export const PORTFOLIO_DECISIONS = [
   { id:'weiter',        label:'Weiterführen',  color:C.teal,  icon:'▶',  status:'aktiv' },
   { id:'beschleunigen', label:'Beschleunigen', color:C.green, icon:'⏩', status:'aktiv' },
-  { id:'pausieren',     label:'Pausieren',     color:C.slate, icon:'⏸',  status:'pausiert' },
+  { id:'pausieren',     label:'Pausieren',     color:C.slate, icon:'⏸️', status:'pausiert' },
   { id:'stoppen',       label:'Stoppen',       color:C.coral, icon:'⛔', status:'gestoppt' },
 ];
 
