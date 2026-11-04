@@ -16,6 +16,7 @@ Dev-Server: http://localhost:3000
 
 `src/App.jsx` enthält genau eine Zeile:
 
+- v10 Führungsebenen: `export { default } from './board-v10-ebenen.jsx';` (aktuell)
 - v9 Energie: `export { default } from './board-v9-energie.jsx';`
 - v8 transformind: `export { default } from './board-v8-1-transformind.jsx';`
 
@@ -32,4 +33,5 @@ npm run build
 Vercel erkennt Vite automatisch (Build `npm run build`, Output `dist`). Jeder Push auf `main` geht in Produktion,
 jeder andere Branch erzeugt eine Preview. Die Seite ist für Suchmaschinen gesperrt (`noindex`, `robots.txt`).
 
-Dokumente: `docs/BRIEFING-energie.md`, `docs/KONZEPT.md`, `docs/INVENTAR-v8.md`.
+Dokumente: `docs/BRIEFING-energie.md`, `docs/KONZEPT.md`, `docs/INVENTAR-v8.md`, `docs/RUECKMELDUNG-v9.md`,
+`docs/BRIEFING-v10-fuehrungsebenen.md`, `docs/PLAN-v10.md`, `docs/RUECKMELDUNG-v10.md`.

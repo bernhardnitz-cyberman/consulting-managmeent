@@ -652,7 +652,7 @@ export function DecisionCapture({ format, onClose }) {
   const B = useBoard();
   const scope = (format === 'monthly' || format === 'weekly') && B.persp.unitId ? [B.persp.unitId] : UNITS.map(u => u.id);
   const cand = scope.flatMap(uid => ((B.ressorts[uid] || {}).entscheide || []).map(e => ({ ...e, unitId:uid })));
-  const [rows, setRows] = useState(() => Object.fromEntries(cand.map(c => [c.id, { take:true, kind:'entscheid', owner:unit(c.unitId).lead || '', dueDate:'' }])));
+  const [rows, setRows] = useState(() => Object.fromEntries(cand.map(c => [c.id, { take:true, kind: /^zur kenntnis/i.test(c.text) ? 'kenntnisnahme' : 'entscheid', owner:unit(c.unitId).lead || '', dueDate:'' }])));
   const [extra, setExtra] = useState({ text:'', unitId:scope[0], kind:'entscheid' });
   const tier = (FORMAT_TIERS[format] || [2])[0];
   const save = () => {
