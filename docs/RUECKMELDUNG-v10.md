@@ -85,7 +85,7 @@ Entscheide und eigene Festlegungen: `docs/PLAN-v10.md`.
 - **Migration:** v9 kennt keine Abhängigkeiten. Übernommen werden nur Demo-Abhängigkeiten, deren Objekte in den v9-Daten existieren. Für die vollständige v10-Demo: Admin › Demo › «Demo zurücksetzen».
   - **Wichtig für Vercel:** Wer v9 im selben Browser genutzt hat, sieht zuerst die migrierten Daten.
 - **Stammdaten im Code:** Einheiten, Personen und HF werden zur Laufzeit in Modul-Listen geschrieben (wie in v9). Die neuen v10-Bausteine nutzen einen React-Context. Vor einem Backend sollte alles auf Context umgestellt werden.
-- **Dateigrösse:** Die Hauptdatei wächst auf rund 1600 Zeilen, zusätzlich `src/v10/LevelViews.jsx` mit rund 750 Zeilen. Für einen Prototyp vertretbar, für die Weiterentwicklung siehe die frühere Empfehlung (TypeScript, neues Projekt).
+- **Dateigrösse:** Die Hauptdatei wächst auf rund 1500 Zeilen, zusätzlich `src/v10/LevelViews.jsx` mit rund 750 Zeilen. Für einen Prototyp vertretbar, für die Weiterentwicklung siehe die frühere Empfehlung (TypeScript, neues Projekt).
 - **Perspektive je Gerät:** Sie wird im Browser gespeichert (keine Mehrbenutzer-Sicht).
 
 ## 4. Prüfungen
