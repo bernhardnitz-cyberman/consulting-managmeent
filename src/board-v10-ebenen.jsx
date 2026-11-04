@@ -1313,16 +1313,17 @@ function ModerationPanel({ agenda, step, onStepChange, onClose, setModal, naviga
 }
 
 // ══ TOPBAR ═══════════════════════════════════════════════════════
-function TopBar({ view, setView, tabs, openSession, openAdmin, todayISO, perspective, setPerspective, showPerspective, foreground }) {
+function TopBar({ view, setView, tabs, openSession, openAdmin, todayISO, perspective, setPerspective, showPerspective, foreground, onHome }) {
   return (
     <div style={{background:C.surface,borderBottom:`2px solid ${C.teal}`,padding:'0 16px',display:'flex',alignItems:'center',justifyContent:'space-between',height:56,position:'sticky',top:0,zIndex:200,boxShadow:'0 1px 5px rgba(0,0,0,.07)',gap:12}}>
-      <div style={{display:'flex',alignItems:'center',gap:10,minWidth:0,maxWidth:250,overflow:'hidden'}}>
+      <button type="button" onClick={onHome} title="Zum Startbildschirm (Cockpit)" aria-label="Zum Startbildschirm" className="homebtn"
+        style={{display:'flex',alignItems:'center',gap:10,minWidth:0,maxWidth:250,overflow:'hidden',background:'none',border:'none',padding:'4px 6px',margin:'0 -6px',borderRadius:8,cursor:'pointer',fontFamily:'inherit',textAlign:'left',color:C.text}}>
         <div style={{width:34,height:28,borderRadius:5,background:C.teal,display:'flex',alignItems:'center',justifyContent:'center',color:'white',fontWeight:800,fontSize:11,flexShrink:0}}>{CONFIG.orgShort}</div>
         <div style={{minWidth:0}}>
           <div title={CONFIG.boardTitle} style={{fontWeight:700,fontSize:12,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{CONFIG.boardTitle}</div>
           <div style={{fontSize:9,color:C.textSoft,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{CONFIG.orgName} · fiktiv · E1 · E2 · E3</div>
         </div>
-      </div>
+      </button>
       <div style={{display:'flex',gap:2,background:C.bg,padding:3,borderRadius:8,border:`1px solid ${C.border}`}}>
         {tabs.map(t=>(
           <button key={t.id} onClick={()=>setView(t.id)} title={foreground&&foreground.includes(t.id)?'Im Vordergrund dieser Perspektive':''} style={{background:view===t.id?C.surface:'transparent',border:`1px solid ${view===t.id?C.border:'transparent'}`,borderRadius:5,padding:'3px 8px',cursor:'pointer',fontFamily:'inherit',boxShadow:view===t.id?'0 1px 3px rgba(0,0,0,.07)':'none',opacity:!foreground||foreground.includes(t.id)||view===t.id?1:.5}}>
@@ -1453,8 +1454,8 @@ export default function App() {
   return (
     <BoardCtx.Provider value={ctx}>
     <div style={{fontFamily:'"Segoe UI",system-ui,sans-serif',background:C.bg,minHeight:'100vh',color:C.text,fontSize:13}}>
-      <style>{`.addbtnsm:hover{border-color:${C.teal}!important;color:${C.teal}!important;background:${C.tealP}!important} button:disabled{cursor:not-allowed}`}</style>
-      <TopBar view={curView} setView={setView} tabs={tabs} todayISO={todayISO} openSession={()=>setModal({type:'session'})} openAdmin={()=>setModal({type:'admin'})}
+      <style>{`.addbtnsm:hover{border-color:${C.teal}!important;color:${C.teal}!important;background:${C.tealP}!important} button:disabled{cursor:not-allowed} .homebtn:hover{background:${C.tealP}!important}`}</style>
+      <TopBar view={curView} setView={setView} tabs={tabs} todayISO={todayISO} onHome={()=>{setModal(null);setModeration(null);setView('cockpit');window.scrollTo(0,0);}} openSession={()=>setModal({type:'session'})} openAdmin={()=>setModal({type:'admin'})}
         perspective={rules.perspectiveEnabled?perspective:'gl'} setPerspective={setPerspective} showPerspective={rules.perspectiveEnabled} foreground={foreground}/>
       {persp.mode!=='gl'&&<div style={{background:C.navyP,borderBottom:`1px solid ${C.navy}33`,padding:'5px 16px',fontSize:11,color:C.navy}}>👁 Perspektive <strong>{persp.mode==='op'?'Operativ':`Einheit ${unit(persp.unitId).name}`}</strong>: {persp.mode==='op'?'Massnahmen und Aktivitäten im Vordergrund (Monat, Woche).':'Objekte der Einheit und alles mit einer Abhängigkeit zu ihr.'} Filter, keine Berechtigung.</div>}
       {migrated&&curView==='cockpit'&&<div style={{background:C.amberP,borderBottom:`1px solid ${C.amber}55`,padding:'5px 16px',fontSize:11}}>Daten aus v9 am {formatShort(migrated.at)} übernommen. {migrated.deps} von {migrated.depsDemo} Demo-Abhängigkeiten passten zu den übernommenen Objekten. Für die vollständige v10-Demo: ⚙ Admin › Demo › Demo zurücksetzen.</div>}
