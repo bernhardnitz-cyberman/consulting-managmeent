@@ -34,4 +34,4 @@ Vercel erkennt Vite automatisch (Build `npm run build`, Output `dist`). Jeder Pu
 jeder andere Branch erzeugt eine Preview. Die Seite ist für Suchmaschinen gesperrt (`noindex`, `robots.txt`).
 
 Dokumente: `docs/BRIEFING-energie.md`, `docs/KONZEPT.md`, `docs/INVENTAR-v8.md`, `docs/RUECKMELDUNG-v9.md`,
-`docs/BRIEFING-v10-fuehrungsebenen.md`, `docs/PLAN-v10.md`, `docs/RUECKMELDUNG-v10.md`.
+`docs/BRIEFING-v10-fuehrungsebenen.md`, `docs/PLAN-v10.md`, `docs/RUECKMELDUNG-v10.md`; Prozess-Steuerung: `docs/RUECKMELDUNG-v10-F.md`; Innovationspipeline: `docs/BRIEFING-v10-innovationspipeline.md`, `docs/RUECKMELDUNG-v10-G.md`.

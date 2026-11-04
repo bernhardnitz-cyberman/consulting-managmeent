@@ -168,7 +168,8 @@ export function ventureNeeds(ventures, today, competence) {
   ventures.filter(v => ['aktiv', 'gehalten'].includes(v.status)).forEach(v => {
     const g = gateFor(v);
     const refuted = (v.assumptions || []).filter(a => a.critical && a.status === 'widerlegt');
-    if (refuted.length && g) out.push({ id:`venture:refuted:${v.id}`, ventureId:v.id, gateId:g, presetDecision:'zurueck', title:`Gate-Bedarf ${v.title}: kritische Annahme widerlegt – zurück oder beenden?`, source:`Pipeline ${v.phase} · «${refuted[0].text}»`, since:refuted[0].lastTestedAt || today, instance:gateInstance(v, g, competence), unitId:v.ownerUnit, type:'gate', useCase:'UC2', context:{ ventureId:v.id, unitId:v.ownerUnit } });
+    const lastGate = (v.gates || []).map(x => x.date).sort().at(-1);
+    if (refuted.length && g && !(lastGate && lastGate >= (refuted[0].lastTestedAt || '0000'))) out.push({ id:`venture:refuted:${v.id}`, ventureId:v.id, gateId:g, presetDecision:'zurueck', title:`Gate-Bedarf ${v.title}: kritische Annahme widerlegt – zurück oder beenden?`, source:`Pipeline ${v.phase} · «${refuted[0].text}»`, since:refuted[0].lastTestedAt || today, instance:gateInstance(v, g, competence), unitId:v.ownerUnit, type:'gate', useCase:'UC2', context:{ ventureId:v.id, unitId:v.ownerUnit } });
     else if (g && v.nextGateDue && v.nextGateDue <= addDays(today, 45)) out.push({ id:`venture:gate:${v.id}:${g}:${v.nextGateDue}`, ventureId:v.id, gateId:g, title:`${gateLabel(g, v)} fällig: ${v.title}`, source:`Pipeline ${v.phase}${v.status === 'gehalten' ? ` · gehalten (${v.holdCount}×), Wiedervorlage` : ''}`, since:v.nextGateDue, instance:gateInstance(v, g, competence), unitId:v.ownerUnit, type:'gate', useCase:'UC2', context:{ ventureId:v.id, unitId:v.ownerUnit } });
   });
   return out;

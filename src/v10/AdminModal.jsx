@@ -8,6 +8,8 @@ import { FORMAT_META, FORMAT_ORDER, normalizeCadence } from './cadence.js';
 import { DIRECTION_LABELS, kpiStatus } from './kpis.js';
 import { monthsOfQuarter, MONTH_NAMES, CONFIG, getTodayISO, isValidISO } from './config.js';
 import { SegTabs } from './ui.jsx';
+import { DEFAULT_GATE_CRITERIA, DEFAULT_REVIEWERS, DEFAULT_PIPELINE_SETTINGS } from './pipeline.js';
+import { PipelineAdmin } from './PipelineViews.jsx';
 
 const inp = { ...s.input, marginBottom:0 };
 const num = { ...inp, width:80, textAlign:'center', padding:'5px 8px' };
@@ -23,6 +25,8 @@ export const INIT_ADMIN = {
   },
   scoreDefaults: { ziel:7.0, skala_max:10 },
   rules: DEFAULT_RULES,
+  // EMR setzt bewusst mehr Kern als der Referenzwert 70-20-10 (regionales EVU, Versorgungsauftrag)
+  pipeline: { ...DEFAULT_PIPELINE_SETTINGS, target:{ kern:75, angrenzend:20, transformativ:5 }, criteria:DEFAULT_GATE_CRITERIA, reviewers:DEFAULT_REVIEWERS },
 };
 const SWIM_MODE_LABELS = { entscheid:'Entscheidungsmodus', einheit:'Einheit', hf:'Handlungsfeld' };
 
@@ -33,7 +37,8 @@ export function normalizeAdmin(a) {
   if (!x.wip && x.wipLimits) {
     wip.entscheid = Object.fromEntries(Object.entries(x.wipLimits).map(([k, v]) => [k.startsWith('swimlane_') ? `lane_${k.slice(9)}` : k, v]));
   }
-  return { ...INIT_ADMIN, ...x, wip, scoreDefaults:{ ...INIT_ADMIN.scoreDefaults, ...(x.scoreDefaults || {}) }, rules:{ ...DEFAULT_RULES, ...(x.rules || {}) } };
+  return { ...INIT_ADMIN, ...x, wip, scoreDefaults:{ ...INIT_ADMIN.scoreDefaults, ...(x.scoreDefaults || {}) }, rules:{ ...DEFAULT_RULES, ...(x.rules || {}) },
+    pipeline:{ ...INIT_ADMIN.pipeline, ...(x.pipeline || {}), target:{ ...INIT_ADMIN.pipeline.target, ...(x.pipeline?.target || {}) }, criteria:{ ...DEFAULT_GATE_CRITERIA, ...(x.pipeline?.criteria || {}) }, reviewers:{ ...DEFAULT_REVIEWERS, ...(x.pipeline?.reviewers || {}) } } };
 }
 
 function Hint({ children }) { return <div style={{fontSize:12,color:C.textMid,marginBottom:14,lineHeight:1.5}}>{children}</div>; }
@@ -70,7 +75,7 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
 
   return (<>
     <div style={{marginBottom:16}}>
-      <SegTabs value={tab} onChange={setTab} tabs={[['rhythmus','🔄 Rhythmus & Gremien'],['org','🏢 Organisation'],['caps','🧱 Capabilities'],['kpi','📊 KPIs'],['wip','🚦 WIP-Limits'],['regeln','🔗 Regeln'],['kompetenzen','⚖️ Kompetenzen'],['score','⭐ Score'],['demo','🧪 Demo']]}/>
+      <SegTabs value={tab} onChange={setTab} tabs={[['rhythmus','🔄 Rhythmus & Gremien'],['org','🏢 Organisation'],['caps','🧱 Capabilities'],['kpi','📊 KPIs'],['wip','🚦 WIP-Limits'],['regeln','🔗 Regeln'],['kompetenzen','⚖️ Kompetenzen'],['pipeline','🧪 Pipeline'],['score','⭐ Score'],['demo','🧪 Demo']]}/>
     </div>
 
     {tab==='rhythmus'&&(<>
@@ -190,7 +195,7 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
 
     {tab==='kompetenzen'&&(<>
       <Hint>Kompetenzmatrix: Welche Instanz beschliesst welchen Beschlusstyp. Liegt ein Beschluss ausserhalb der Kompetenz der laufenden Session, wird er automatisch zur Vorlage an die zuständige Instanz.</Hint>
-      {Object.entries(DECISION_TYPES).map(([k,label])=>{ const r = { ...DEFAULT_COMPETENCE[k], ...((dAdmin.competence||{})[k]||{}) };
+      {Object.entries(DECISION_TYPES).filter(([k])=>k!=='gate').map(([k,label])=>{ const r = { ...DEFAULT_COMPETENCE[k], ...((dAdmin.competence||{})[k]||{}) };
         const setR = (patch) => setAdmin(p=>({...p,competence:{...(p.competence||{}),[k]:{...r,...patch}}}));
         return (
           <div key={k} style={{...row,marginBottom:6}}>
@@ -200,6 +205,8 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
           </div>
         ); })}
     </>)}
+
+    {tab==='pipeline'&&<PipelineAdmin draft={dAdmin.pipeline} setDraft={(fn)=>setAdmin(p=>({...p,pipeline:fn(p.pipeline)}))}/>}
 
     {tab==='kpi'&&(<>
       <Hint>Alle Werte sind fiktiv. Ampel: «höher» grün ab Ziel, gelb ab Schwelle; «tiefer» grün bis Ziel, gelb bis Schwelle; «Korridor» grün zwischen Ziel und Ziel max., gelb bis Schwelle (Abstand) ausserhalb. Trend: 6 Monatswerte, kommagetrennt.</Hint>

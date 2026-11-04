@@ -9,7 +9,8 @@ import { buildBoardReport } from './report.js';
 import { formatDate, formatMonthYear, monthKey } from './config.js';
 import { CadenceCalendar, Panel, SegTabs, ProgressBar, PersonAvatar, IniStatusBadge, AgendaList } from './ui.jsx';
 import { useBoard } from './ctx.js';
-import { GoalBreakdownBadge, TeilstrategienOverview, DepAgendaPanel, DependencyMatrix, UnitLoadPanel, CapacityConflicts, GatePipeline, CapabilityHeatmap } from './LevelViews.jsx';
+import { GoalBreakdownBadge, TeilstrategienOverview, DepAgendaPanel, DependencyMatrix, UnitLoadPanel, CapacityConflicts, CapabilityHeatmap } from './LevelViews.jsx';
+import { PortfolioPanel } from './PipelineViews.jsx';
 
 const inp = { ...s.input, marginBottom:0 };
 const sel = { ...inp, cursor:'pointer' };
@@ -371,7 +372,7 @@ export function HalfYearView({ reviews, setReviews, initiatives, cards, kpis, st
         </div>
         <select value={period} onChange={e=>setPeriod(e.target.value)} style={{...sel,width:140,padding:'5px 8px'}}>{periods.map(p=><option key={p} value={p}>{p}{p===nextPeriod?' (nächstes)':''}</option>)}</select>
         <div style={{marginLeft:'auto',display:'flex',gap:8}}>
-          <SegTabs value={tab} onChange={setTab} size={11} tabs={[['portfolio','📊 Portfolio'],['abh','🔗 Abhängigkeiten'],['ressourcen','⚙️ Ressourcen'],['teilstrategien','🧩 Teilstrategien'],['produkte','🚀 Produkte'],['capabilities','🧱 Capabilities'],['kpi','🎯 KPI-Bilanz'],['bericht','📝 Bericht VR'],['zusammenarbeit','🤝 Zusammenarbeit'],['agenda','📋 Agenda']]}/>
+          <SegTabs value={tab} onChange={setTab} size={11} tabs={[['portfolio','📊 Portfolio'],['abh','🔗 Abhängigkeiten'],['ressourcen','⚙️ Ressourcen'],['teilstrategien','🧩 Teilstrategien'],['produkte','🧪 Pipeline'],['capabilities','🧱 Capabilities'],['kpi','🎯 KPI-Bilanz'],['bericht','📝 Bericht VR'],['zusammenarbeit','🤝 Zusammenarbeit'],['agenda','📋 Agenda']]}/>
           <button onClick={()=>startModeration(inAnnual?'annual':'halfyear')} style={{...s.btn(FORMAT_META.halfyear.pale,FORMAT_META.halfyear.color,`1px solid ${FORMAT_META.halfyear.color}55`),fontWeight:700}}>▶ Moderation</button>
         </div>
       </div>
@@ -393,7 +394,7 @@ export function HalfYearView({ reviews, setReviews, initiatives, cards, kpis, st
         <Panel title="Abhängigkeitsmatrix"><DependencyMatrix initialMode="E1"/></Panel>
       </>)}
       {tab==='teilstrategien'&&<Panel title="Teilstrategien gegen den Fortschritt prüfen" sub="«nicht operationalisiert» = Beitrag zu einem Jahresziel ohne Initiative" color={C.green}><TeilstrategienOverview/></Panel>}
-      {tab==='produkte'&&<Panel title="Produkt-Pipeline nach Gate" sub="Produktinitiativen bleiben im Markt sichtbar, bis der Post-Launch-KPI zwei Perioden erfasst ist"><GatePipeline/></Panel>}
+      {tab==='produkte'&&<PortfolioPanel/>}
       {tab==='capabilities'&&<Panel title="Capability-Heatmap" sub="Capabilities × Handlungsfelder: aufbauend (▲) versus nutzend (●)"><CapabilityHeatmap/></Panel>}
 
       {tab==='ressourcen'&&(<>

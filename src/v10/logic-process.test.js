@@ -86,3 +86,29 @@ describe('Ausrichtung', () => {
     expect(new Set(a.gaps.map(g => g.kind))).toEqual(new Set(['ziel', 'ts', 'initiative', 'beitrag']));
   });
 });
+
+describe('Paket G: Pipeline in der Prozess-Steuerung', () => {
+  const PV = (over = {}) => P({ ventures:D.ventures, ...over });
+  it('Formate enthalten Gates: Quartal G2/G4, Halbjahr Balance und G3/G5, Monat nur GL, eigene Gate-Sitzung', () => {
+    expect(FORMAT_FLOWS.quarterly.map(s => s.id)).toContain('gates');
+    expect(FORMAT_FLOWS.halfyear.map(s => s.id)).toEqual(expect.arrayContaining(['balance', 'gates']));
+    expect(FORMAT_FLOWS.monthly.find(s => s.id === 'gates').glOnly).toBe(true);
+    expect(FORMAT_FLOWS.gate.map(s => s.phase)).toEqual(['vorbereiten', 'beurteilen', 'ableiten']);
+  });
+  it('Gate-Vorbereitung zeigt die Muss-Kriterien als kritische Punkte (LEG: Netz fehlt, Viability)', () => {
+    const checks = PREP_CHECKS('gate', PV(), { ventureId:'v1', gateId:'G3' });
+    const s = prepSummary(checks);
+    expect(s.ready).toBe(false);
+    expect(checks.some(c => /fehlt Netz/.test(c.text) && c.status === 'kritisch')).toBe(true);
+  });
+  it('Gate-Bedarfe erscheinen unter den Beschlussbedarfen', () => {
+    const needs = decisionNeeds({ ...PV(), capPeriod:'quarter' });
+    expect(needs.some(n => n.ventureId === 'v4' && n.presetDecision === 'zurueck')).toBe(true);
+  });
+  it('Widerlegte Annahme erzeugt keinen Bedarf mehr, sobald ein späteres Gate entschieden hat', () => {
+    const v4 = D.ventures.find(v => v.id === 'v4');
+    const later = { ...v4, gates:[...(v4.gates || []), { gateId:'G2', date:T, decision:'zurueck' }] };
+    const needs = decisionNeeds({ ...PV({ ventures:D.ventures.map(v => v.id === 'v4' ? later : v) }), capPeriod:'quarter' });
+    expect(needs.some(n => n.id === 'venture:refuted:v4')).toBe(false);
+  });
+});

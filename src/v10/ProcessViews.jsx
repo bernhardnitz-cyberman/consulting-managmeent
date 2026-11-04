@@ -12,12 +12,14 @@ import { useBoard } from './ctx.js';
 import { Panel, SegTabs, ProgressBar, PersonAvatar, IniStatusBadge } from './ui.jsx';
 import { UnitChip, DependencyMatrix, DepAgendaPanel, UnitLoadPanel, CapacityConflicts, CapabilityHeatmap, DepList, TeilstrategienOverview, UnitView, useOpenItem } from './LevelViews.jsx';
 import { buildBoardReport } from './report.js';
+import { GatesStep, GateForm, PortfolioPanel, ExplorationStrand } from './PipelineViews.jsx';
 
 const inp = { ...s.input, marginBottom:0 };
 const sel = { ...inp, cursor:'pointer' };
 export const PHASE_COLOR = { vorbereiten:'#5B7A99', beurteilen:'#7A68A6', ableiten:'#2F8F8A', abgeschlossen:'#8A9AAA' };
-const fmeta = (t) => t === 'tsreview' ? { ...TSREVIEW_META, color:C.green, pale:C.greenP } : FORMAT_META[t] || {};
-const ftitle = (t) => t === 'tsreview' ? TSREVIEW_META.label : formatTitle(t);
+const GATE_FMT = { label:'Gate-Sitzung', icon:'🧪', question:'Weiter, zurück, halten, beenden oder umwandeln?' };
+const fmeta = (t) => t === 'tsreview' ? { ...TSREVIEW_META, color:C.green, pale:C.greenP } : t === 'gate' ? { ...GATE_FMT, color:C.violet, pale:C.violetP } : FORMAT_META[t] || {};
+const ftitle = (t) => t === 'tsreview' ? TSREVIEW_META.label : t === 'gate' ? GATE_FMT.label : formatTitle(t);
 
 // ══ KLEINE BAUSTEINE ═════════════════════════════════════════════
 export function UCChip({ uc, long }) {
@@ -123,7 +125,7 @@ export function NeedsList({ needs, max, compact }) {
             <div style={{fontSize:10,color:C.textSoft}}>{n.source} · {ageLabel(n.age)} · zuständig {INSTANCE_LABEL[n.instance]||n.instance}{n.agenda?` · auf Agenda ${ftitle(n.agenda.format)} ${formatShort(n.agenda.date)}`:''}</div>
           </div>
           {n.age>30&&<span style={{...s.tag(C.coral,C.coralP)}}>{n.age} Tage</span>}
-          <button onClick={()=>B.setModal({type:'vorlage',need:n})} style={{...s.btn(C.navy),padding:'4px 10px',fontSize:11}}>Vorlage öffnen</button>
+          <button onClick={()=>B.setModal(n.ventureId?{type:'gate',ventureId:n.ventureId,gateId:n.gateId,presetDecision:n.presetDecision,needId:n.id,instance:n.id.startsWith('vorlage:')?n.instance:undefined}:{type:'vorlage',need:n})} style={{...s.btn(C.navy),padding:'4px 10px',fontSize:11}}>{n.ventureId?'Gate-Vorlage öffnen':'Vorlage öffnen'}</button>
           {!n.agenda&&<button onClick={()=>B.putOnAgenda(n)} style={{...s.btn(C.bg,C.navy,`1px solid ${C.navy}44`),padding:'4px 10px',fontSize:11}}>Ins Format</button>}
         </div>
       ))}
@@ -344,7 +346,8 @@ export function AusrichtungView() {
       <Head title="🎯 Ausrichtung" uc={['UC1','UC3']} sub="Ist die Strategie über alle Ebenen heruntergebrochen? Teilen wir Annahmen und Umfeld?"
         right={<SegTabs value={sub} onChange={setSub} size={11} tabs={[['kaskade','Kaskade & Lücken'],['kontext','Annahmen & Umfeld'],['bilanz','Jahresbilanz'],['teilstrategien','Teilstrategien']]}/>}/>
       {sub!=='teilstrategien'&&<div style={{marginBottom:12}}><AlignmentNumbers/></div>}
-      {sub==='kaskade'&&<Panel title="Alignment-Kaskade" sub="Handlungsfelder und Jahresziele → Teilstrategien → Initiativen → Massnahmen. Jede Lücke hat eine schliessende Aktion." right={<UCChip uc="UC1" long/>}><AlignmentCascade/></Panel>}
+      {sub==='kaskade'&&<><Panel title="Alignment-Kaskade" sub="Handlungsfelder und Jahresziele → Teilstrategien → Initiativen → Massnahmen. Jede Lücke hat eine schliessende Aktion." right={<UCChip uc="UC1" long/>}><AlignmentCascade/></Panel>
+        <Panel title="Explorations-Strang je Handlungsfeld" sub="Vorhaben der Innovationspipeline, parallel zur Umsetzungskaskade" right={<UCChip uc="UC2" long/>}><ExplorationStrand/></Panel></>}
       {sub==='kontext'&&<div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:14}}>
         <Panel title="Strategische Annahmen" sub="Status und Bearbeiter je Annahme" right={<UCChip uc="UC3" long/>}><AssumptionsEditor/></Panel>
         <Panel title="Umfeld" sub="Gemeinsam bearbeitetes Bild, mit letzter Änderung" right={<UCChip uc="UC3" long/>}><EnvironmentEditor/></Panel>
@@ -507,10 +510,10 @@ export function GuidedRun() {
   const B = useBoard();
   const run = B.run;
   const session = B.sessions.find(x => x.id === run.sessionId);
-  const flow = FORMAT_FLOWS[session.type];
+  const flow = FORMAT_FLOWS[session.type].filter(st => !(st.glOnly && session.unitId));
   const [idx, setIdx] = useState(() => Math.max(0, flow.findIndex(st => !(session.completedSteps || []).includes(st.id))));
   const step = flow[idx];
-  const checks = B.prepFor(session.type, { date:session.date, type:session.type, cycle:session.cycle }, session.unitId);
+  const checks = B.prepFor(session.type, { date:session.date, type:session.type, cycle:session.cycle }, session.unitId, { ventureId:session.ventureId, gateId:session.gateId });
   const sum = prepSummary(checks, session.overrides || []);
   const m = fmeta(session.type);
   const upS = (patch) => B.setSessions(p => p.map(x => x.id === session.id ? { ...x, ...(typeof patch === 'function' ? patch(x) : patch) } : x));
@@ -525,7 +528,7 @@ export function GuidedRun() {
         <span style={{fontSize:18}}>{m.icon}</span>
         <div style={{flex:1}}>
           <div style={{fontWeight:700,fontSize:14}}>Durchführung: {ftitle(session.type)}{session.unitId?` · ${unit(session.unitId).name}`:''} · {formatDate(session.date)}</div>
-          <div style={{fontSize:11,opacity:.85}}>{session.type==='tsreview'?'Einheitsleitung':formatGremium(session.type)} · Phase {phaseLabel(session.phase, session.type)} · {done} von {flow.length} Schritten</div>
+          <div style={{fontSize:11,opacity:.85}}>{session.type==='tsreview'?'Einheitsleitung':session.type==='gate'?(session.instance||'GL'):formatGremium(session.type)} · Phase {phaseLabel(session.phase, session.type)} · {done} von {flow.length} Schritten</div>
         </div>
         <button onClick={()=>B.setRun(null)} style={{...s.btn('rgba(255,255,255,.2)','white','1px solid rgba(255,255,255,.4)')}}>Unterbrechen</button>
       </div>
@@ -618,6 +621,9 @@ function StepView({ step, session, checks, upS, outputs }) {
   if (v === 'alignment') return <><div style={{marginBottom:10}}><AlignmentNumbers small/></div><Panel title="Lücken in der Kaskade" right={<UCChip uc="UC1" long/>}><AlignmentCascade/></Panel></>;
   if (v === 'capacity') return <><Panel title="Kapazität der Einheiten" right={<UCChip uc="UC4" long/>}><UnitLoadPanel/><div style={{marginTop:8}}><CapacityConflicts/></div></Panel><Panel title="Zusagen und Abhängigkeiten"><DepAgendaPanel format="halfyear"/></Panel></>;
   if (v === 'decisions') return <DecisionsStep session={session}/>;
+  if (v === 'gates') return <GatesStep session={session}/>;
+  if (v === 'balance') return <PortfolioPanel/>;
+  if (v === 'gate') return <Panel title="Gate-Entscheid" sub="Genau ein Entscheid, protokolliert als Beschluss"><GateForm ventureId={session.ventureId} gateId={session.gateId} session={session}/></Panel>;
   if (v === 'expectations') return <ExpectationsStep session={session} ar={ar} upAR={upAR} upS={upS}/>;
   if (v === 'auftraege') return <AuftraegeStep session={session} upS={upS}/>;
   if (v === 'unitStatus') return <UnitStatusStep session={session}/>;
@@ -745,7 +751,7 @@ function DecisionsStep({ session }) {
         {own.map(d=><div key={d.id} style={{fontSize:11,marginBottom:3}}>{d.kind==='vorlage_an'?`➜ Vorlage an ${d.forwardedTo}`:d.kind==='beschluss'?'✓ Beschluss':d.kind}: {d.decisionText}</div>)}
         {own.length===0&&<div style={{fontSize:11,color:C.textSoft}}>Noch kein Beschluss. Mindestens ein Beschluss, eine Kenntnisnahme oder ein Auftrag ist für den Abschluss nötig.</div>}
       </Panel>
-      {open&&<Panel title="Vorlage"><VorlageForm key={open.id} need={open} session={session} onDone={()=>setOpen(null)}/></Panel>}
+      {open&&<Panel title={open.ventureId?'Gate-Vorlage':'Vorlage'}>{open.ventureId?<GateForm key={open.id} ventureId={open.ventureId} gateId={open.gateId} presetDecision={open.presetDecision} needId={open.id} session={session} onDone={()=>setOpen(null)}/>:<VorlageForm key={open.id} need={open} session={session} onDone={()=>setOpen(null)}/>}</Panel>}
     </div>
   );
 }

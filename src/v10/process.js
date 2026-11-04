@@ -6,6 +6,7 @@ import { addDays, addMonths, makeISO, monthOf, yearOf, monthKey, parseISO, fisca
 import { yearEvents } from './cadence.js';
 import { contributionGaps, sustainabilityOk, pruefauftraege, unitLoad, periodKey } from './deps.js';
 import { kpiStatus } from './kpis.js';
+import { ventureNeeds, gateFor, maturityChecks, missingReviewers, gateLabel } from './pipeline.js';
 
 export const USE_CASES = {
   UC1: { label:'Strategie-Review',                          short:'Strategie prüfen',   tiers:'E1 und E2' },
@@ -27,7 +28,7 @@ export function phaseLabel(phase, format) {
 // ── Formate inkl. Teilstrategie-Review ──
 export const PROCESS_FORMATS = ['annual', 'halfyear', 'quarterly', 'tsreview', 'monthly', 'weekly'];
 export const TSREVIEW_META = { label:'Teilstrategie-Review', short:'TS-Review', icon:'🧩', tiers:[2], question:'Wirkt unsere Übersetzung der Strategie?', duration:'½ Tag', freq:'1× jährlich je Einheit' };
-export const SESSION_INSTANCE = { annual:'GL', halfyear:'GL', quarterly:'GL', tsreview:'EINHEIT', monthly:'EINHEIT', weekly:'EINHEIT' };
+export const SESSION_INSTANCE = { gate:'GL', annual:'GL', halfyear:'GL', quarterly:'GL', tsreview:'EINHEIT', monthly:'EINHEIT', weekly:'EINHEIT' };
 export const TS_REVIEW_LEAD_DAYS = 35;   // 4 bis 6 Wochen vor dem Strategiereview
 export const TS_PHASE_DAYS = 42;          // 4 bis 6 Wochen nach dem Strategiereview
 
@@ -83,7 +84,9 @@ export function flaggedCapabilities(P) {
   const th = P.rules?.capThreshold || 2;
   return (P.capabilities || []).filter(c => {
     const l = P.initiatives.filter(i => i.status !== 'gestoppt').flatMap(i => (i.capabilities || []).filter(x => x.capId === c.id));
-    return l.filter(x => x.mode === 'uses').length >= th && !l.some(x => x.mode === 'builds');
+    const v = (P.ventures || []).filter(x => ['aktiv', 'gehalten'].includes(x.status)).flatMap(x => (x.capabilities || []).filter(y => y.capabilityId === c.id).map(y => ({ mode: y.builds ? 'builds' : 'uses' })));
+    const all = [...l, ...v];
+    return all.filter(x => x.mode === 'uses').length >= th && !all.some(x => x.mode === 'builds');
   });
 }
 
@@ -117,6 +120,8 @@ export function PREP_CHECKS(format, P, ctx = {}) {
       item('kapazitaet', 'Kapazität aller Einheiten erfasst', L2(P).every(u => u.capacityFte > 0), { link:{ view:'zusagen' } }),
       item('zusagen', 'Zusagen zwischen Einheiten haben Status und Fälligkeit', P.A.list.filter(d => d.active && d.crossUnit).every(d => d.neededBy || d.type === 'wirkt_auf'), { link:{ view:'zusagen' } }),
       item('umsetzung', `Umsetzungsstand der Beschlüsse aktuell${overdue.length ? ` (${overdue.length} überfällig)` : ''}`, overdue.length === 0, { link:{ view:'beschluesse' } }),
+      ...pipelinePrep(P, ['G3', 'G5'], addDays(event.date || today, 45)),
+      item('balance', 'Portfolio-Balance der Pipeline berechnet und Explorationsbudget aktuell', (P.ventures || []).length > 0, { link:{ view:'pipeline', sub:'portfolio' } }),
       item('ts', 'Teilstrategien verabschiedet', L2(P).every(u => P.teilstrategien.some(t => t.unitId === u.id && t.status === 'verabschiedet')), { link:{ view:'ausrichtung' } }),
     ];
   }
@@ -127,10 +132,21 @@ export function PREP_CHECKS(format, P, ctx = {}) {
     return [
       item('ressorts', 'Ressort-Updates aller Einheiten', missingRes.length === 0, { critical:true, link:{ view:'cockpit', sub:'ressorts' } }),
       item('massnahmen', 'Massnahmen des Quartals haben Termin und Verantwortung', qCards.every(c => c.owner && c.dueDate), { link:{ view:'formate', sub:'monthly' } }),
+      ...pipelinePrep(P, ['G2', 'G4'], addDays(event.date || today, 45)),
       item('crossunit', 'Offene Abhängigkeiten zwischen Einheiten haben Status und Fälligkeit', P.A.list.filter(d => d.open && d.crossUnit).every(d => d.neededBy || d.type === 'wirkt_auf'), { link:{ view:'zusagen' } }),
     ];
   }
   const uid = ctx.unitId;
+  if (format === 'gate') {
+    const v = (P.ventures || []).find(x => x.id === ctx.ventureId);
+    const g = ctx.gateId || (v && gateFor(v));
+    if (!v || !g) return [];
+    const pc = { deps:P.deps, criteria:P.pipeline?.criteria, reviewers:P.pipeline?.reviewers };
+    return [
+      ...maturityChecks(v, g, pc).map(c => item(`muss-${c.id}`, c.text, c.ok, { critical:true, ownerUnit:v.ownerUnit, link:{ view:'pipeline', ventureId:v.id } })),
+      item('score', 'Scorecard-Vorschlag des Teams liegt vor', Object.keys((v.scoreDraft || {})[g] || {}).length > 0, { ownerUnit:v.ownerUnit, link:{ view:'pipeline', ventureId:v.id } }),
+    ];
+  }
   if (format === 'tsreview') {
     const ts = P.teilstrategien.find(t => t.unitId === uid);
     const inis = P.initiatives.filter(i => ts && i.tsId === ts.id);
@@ -173,6 +189,16 @@ export function prepSummary(checks, overrides = []) {
   return { done, total:checks.length, critical:critical.length, criticalOpen:critical, ready: critical.length === 0 };
 }
 
+// Pipeline-Punkte für Quartal und Halbjahr: fällige Gates mit offenen Muss-Kriterien
+function pipelinePrep(P, gates, horizon) {
+  const pc = { deps:P.deps, criteria:P.pipeline?.criteria, reviewers:P.pipeline?.reviewers };
+  const due = (P.ventures || []).filter(v => ['aktiv', 'gehalten'].includes(v.status) && v.pathType !== 'leicht' && gates.includes(gateFor(v)) && (!v.nextGateDue || v.nextGateDue <= horizon));
+  return due.map(v => { const g = gateFor(v); const open = maturityChecks(v, g, pc).filter(c => !c.ok); const miss = missingReviewers(v, g, pc.reviewers);
+    const score = Object.keys((v.scoreDraft || {})[g] || {}).length > 0;
+    const why = [open.length ? `${open.length} Muss offen${miss.length ? `, Stellungnahme fehlt: ${miss.join(', ')}` : ''}` : '', score ? '' : 'Scorecard leer'].filter(Boolean).join('; ');
+    return item(`gate-${v.id}`, `${gateLabel(g, v)} ${v.title}: Gate-Unterlagen vollständig${why ? ` (${why})` : ''}`, open.length === 0 && score, { ownerUnit:v.ownerUnit, link:{ view:'pipeline', ventureId:v.id } }); });
+}
+
 // ══ SCHRITTFOLGEN: FORMAT_FLOWS ══════════════════════════════════
 const S = (id, phase, useCase, title, view, required = null) => ({ id, phase, useCase, title, view, required });
 export const FORMAT_FLOWS = {
@@ -194,6 +220,8 @@ export const FORMAT_FLOWS = {
     S('ausrichtung', 'beurteilen', 'UC1', 'Ausrichtung prüfen: Lücken in der Kaskade', 'alignment'),
     S('portfolio', 'beurteilen', 'UC2', 'Portfolio beurteilen: Fortschritt, Gate, Wirkung', 'portfolioReview'),
     S('zusagen', 'beurteilen', 'UC4', 'Zusagen und Kapazitätskonflikte beurteilen', 'capacity'),
+    S('balance', 'beurteilen', 'UC2', 'Portfolio-Balance der Pipeline: Ambition und Explorationsbudget', 'balance'),
+    S('gates', 'ableiten', 'UC5', 'Gates: G3 und G5', 'gates'),
     S('beschluesse', 'ableiten', 'UC5', 'Beschlüsse: weiter, beschleunigen, pausieren, stoppen; Kapazität zuteilen', 'decisions', 'decision'),
     S('auftraege', 'ableiten', 'UC6', 'Aufträge, Zusagen, Bericht an den VR freigeben', 'auftraege'),
     S('checkout', 'ableiten', null, 'Check-out', 'checkout'),
@@ -203,6 +231,7 @@ export const FORMAT_FLOWS = {
     S('stand', 'beurteilen', 'UC2', 'Stand je Einheit, Guidance-Bedarf', 'unitStatus'),
     S('abh', 'beurteilen', 'UC4', 'Abhängigkeiten des Quartals erkennen', 'deps'),
     S('zusagen', 'ableiten', 'UC6', 'Zusagen vereinbaren, Guidance festhalten', 'agreements'),
+    S('gates', 'ableiten', 'UC5', 'Gates: G2 und G4, leichte Pfade zur Kenntnis', 'gates'),
     S('beschluesse', 'ableiten', 'UC5', 'Beschlüsse', 'decisions', 'decision'),
     S('checkout', 'ableiten', null, 'Check-out', 'checkout'),
   ],
@@ -219,7 +248,13 @@ export const FORMAT_FLOWS = {
     S('stand', 'beurteilen', 'UC2', 'Stand der Massnahmen beurteilen', 'unitStatus'),
     S('abh', 'beurteilen', 'UC4', 'Was brauchen wir von anderen?', 'deps'),
     S('zusagen', 'ableiten', 'UC6', 'Zusagen vereinbaren', 'agreements'),
+    { ...S('gates', 'ableiten', 'UC5', 'Pipeline: Wiedervorlagen und Ad-hoc-Gates', 'gates'), glOnly:true },
     S('auftraege', 'ableiten', 'UC6', 'Aufträge festhalten', 'auftraege'),
+    S('checkout', 'ableiten', null, 'Check-out', 'checkout'),
+  ],
+  gate: [
+    S('prep', 'vorbereiten', null, 'Gate-Unterlagen prüfen', 'prep'),
+    S('gate', 'beurteilen', 'UC2', 'Gate beurteilen und entscheiden', 'gate', 'decision'),
     S('checkout', 'ableiten', null, 'Check-out', 'checkout'),
   ],
   weekly: [
@@ -242,7 +277,7 @@ export function sessionOutputs(session, decisions, tsReviews) {
 // ══ KOMPETENZMATRIX (8.3) ════════════════════════════════════════
 export const INSTANCES = ['EINHEIT', 'CEO', 'GL', 'VR'];
 export const INSTANCE_LABEL = { EINHEIT:'Einheitsleitung', CEO:'CEO', GL:'Geschäftsleitung', VR:'Verwaltungsrat' };
-export const DECISION_TYPES = { freigabe:'Freigabe', stopp:'Stopp', priorisierung:'Priorisierung', ressource:'Ressource', budget:'Budget', ziel:'Jahresziel', teilstrategie:'Teilstrategie', zusage:'Zusage zwischen Einheiten', sonstiges:'Sonstiges' };
+export const DECISION_TYPES = { freigabe:'Freigabe', stopp:'Stopp', priorisierung:'Priorisierung', ressource:'Ressource', budget:'Budget', ziel:'Jahresziel', teilstrategie:'Teilstrategie', zusage:'Zusage zwischen Einheiten', gate:'Gate-Entscheid', sonstiges:'Sonstiges' };
 export const DEFAULT_COMPETENCE = {
   freigabe:{ instance:'GL' }, stopp:{ instance:'GL' }, priorisierung:{ instance:'GL' }, ressource:{ instance:'GL' },
   budget:{ instance:'GL', thresholdVR:500 }, ziel:{ instance:'GL' }, teilstrategie:{ instance:'GL' }, zusage:{ instance:'EINHEIT' }, sonstiges:{ instance:'EINHEIT' },
@@ -310,7 +345,10 @@ export function decisionNeeds(N) {
   // Vorlagen an andere Instanz
   N.decisions.filter(d => d.kind === 'vorlage_an' && d.status === 'offen').forEach(d => push({
     id:`vorlage:${d.id}`, title:`Vorlage an ${d.forwardedTo}: ${d.decisionText || d.proposalText}`, source:`aus ${d.format || 'Register'}`, since:d.date, instance:d.forwardedTo, unitId:'GL', type:d.type,
+    ventureId:d.ventureId || undefined, gateId:d.gateId || undefined,
     context:{ decisionId:d.id, amount:d.amount }, useCase:'UC5' }));
+  // Gate-Bedarfe aus der Innovationspipeline
+  ventureNeeds(N.ventures || [], today, N.competence).forEach(push);
   const agenda = new Map((N.agendaItems || []).map(a => [a.needId, a]));
   return out.map(n => ({ ...n, agenda: agenda.get(n.id) || null })).sort((a, b) => b.age - a.age);
 }
@@ -333,7 +371,7 @@ export function alignment(P) {
     ...goals.filter(g => !covered.has(g.id)).map(g => ({ kind:'ziel', id:g.id, text:`Jahresziel ohne Beitrag: ${g.text}`, unitId:g.ownerUnit || 'GL', action:'Beitrag beauftragen' })),
     ...P.teilstrategien.filter(t => t.status !== 'verabschiedet' || pa.some(p => p.unitId === t.unitId && p.open)).map(t => ({ kind:'ts', id:t.id, text:`Teilstrategie ${t.unitId}: ${t.status !== 'verabschiedet' ? `Status ${t.status}` : ''}${pa.some(p => p.unitId === t.unitId && p.open) ? `${t.status !== 'verabschiedet' ? ', ' : ''}offener Prüfauftrag` : ''}`, unitId:t.unitId, action:'Teilstrategie prüfen' })),
     ...inis.filter(i => !withMn.includes(i)).map(i => ({ kind:'initiative', id:i.id, text:`Initiative ohne Massnahmen: ${i.title}`, unitId:i.unitId, action:'Massnahme planen' })),
-    ...P.teilstrategien.flatMap(t => contributionGaps(t, P.initiatives).map(c => ({ kind:'beitrag', id:`${t.id}:${c.goalId}`, text:`Beitrag ${t.unitId} zu «${(goals.find(g => g.id === c.goalId) || {}).text || c.goalId}» ohne Initiative`, unitId:t.unitId, action:'Initiative anlegen', goalId:c.goalId, tsId:t.id }))),
+    ...P.teilstrategien.flatMap(t => contributionGaps(t, P.initiatives, P.ventures || []).map(c => ({ kind:'beitrag', id:`${t.id}:${c.goalId}`, text:`Beitrag ${t.unitId} zu «${(goals.find(g => g.id === c.goalId) || {}).text || c.goalId}» ohne Initiative`, unitId:t.unitId, action:'Initiative anlegen', goalId:c.goalId, tsId:t.id }))),
   ];
   return {
     goals:{ ok: goals.filter(g => covered.has(g.id)).length, total: goals.length },

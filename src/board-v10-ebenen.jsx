@@ -8,7 +8,9 @@ import {
   PERSONS, HFS, UNITS, CAPABILITIES, SWIMLANES, COLS, COL_NEXT, AKT_STATUS, Q_ITEMS, INI_STATUS, KASKADE_META, CAPACITY_LIMITS, HIDDEN_INI_STATUS, PORTFOLIO_DECISIONS,
   RT, DEFAULT_ORG, INI_KINDS, GATES, applyOrg, applyRuntime, genId, hf, person, unit, glMembers, personsOfUnit, unitsL2, colDef, swimDef, allAktDone, allMassnahmenDone, capacityFor, capacityDays, usedDays,
 } from './v10/org.js';
-import { analyze, VIEW_FORMAT } from './v10/deps.js';
+import { analyze, VIEW_FORMAT, nextDepId } from './v10/deps.js';
+import { PipelineView, VentureDetail, GateForm, PostLaunchBlock } from './v10/PipelineViews.jsx';
+import { applyGateDecision, gateLabel, GATE_DECISIONS, DEFAULT_GATE_CRITERIA, DEFAULT_REVIEWERS, DEFAULT_PIPELINE_SETTINGS } from './v10/pipeline.js';
 import { readV9, migrateV9 } from './v10/migrate.js';
 import { BoardCtx, parsePerspective, FOREGROUND } from './v10/ctx.js';
 import { DependencyDialog, ItemDepsSection, DepAgendaPanel, UnitView, RessortUnitCard, DecisionRegister, PerspectiveSelect, UnitChip, TierChip, UnitLoadPanel, DependencyMatrix } from './v10/LevelViews.jsx';
@@ -192,7 +194,7 @@ function InitiativeModal({ ini, defaultHf, defaultUnit, goals, teilstrategien, y
         <div><label style={s.label}>Bis</label><input type="month" style={inp} value={f.to} onChange={e=>up({to:e.target.value})}/></div>
         <div><label style={s.label}>Budget (kCHF)</label><input type="number" min="0" style={inp} value={f.budget||0} onChange={e=>up({budget:Number(e.target.value)||0})}/></div>
         <div style={{gridColumn:'1/-1'}}><label style={s.label}>Beteiligte Einheiten</label><div style={{display:'flex',gap:10,flexWrap:'wrap',fontSize:12}}>{UNITS.filter(u=>u.id!==f.unitId).map(u=><label key={u.id}><input type="checkbox" checked={(f.participatingUnits||[]).includes(u.id)} onChange={e=>up({participatingUnits:e.target.checked?[...(f.participatingUnits||[]),u.id]:(f.participatingUnits||[]).filter(x=>x!==u.id)})}/> {u.id}</label>)}</div></div>
-        <div><label style={s.label}>Art</label><select style={sel} value={f.kind} onChange={e=>up({kind:e.target.value})}>{Object.entries(INI_KINDS).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>
+        <div><label style={s.label}>Art</label><select style={sel} value={f.kind} onChange={e=>up({kind:e.target.value})}>{Object.entries(INI_KINDS).filter(([k])=>k!=='produkt'||f.kind==='produkt').map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>
         {f.kind==='produkt'&&<div><label style={s.label}>Gate</label><select style={sel} value={f.gate||'exploration'} onChange={e=>up({gate:e.target.value})}>{GATES.map(g=><option key={g.id} value={g.id}>{g.label}</option>)}</select></div>}
         {f.kind==='produkt'&&<div><label style={s.label}>Post-Launch-KPI (Bezeichnung / Ziel)</label><div style={{display:'flex',gap:4}}><input style={inp} value={f.postLaunchKpi?.label||''} onChange={e=>up({postLaunchKpi:{periods:[],target:0,...(f.postLaunchKpi||{}),label:e.target.value}})}/><input type="number" style={{...inp,width:80}} value={f.postLaunchKpi?.target||0} onChange={e=>up({postLaunchKpi:{periods:[],label:'',...(f.postLaunchKpi||{}),target:Number(e.target.value)||0}})}/></div></div>}
         {f.kind==='pruefung'&&<div><label style={s.label}>Ergebnis des Prüffelds</label><select style={sel} value={f.outcome||'offen'} onChange={e=>up({outcome:e.target.value})}><option value="offen">offen</option><option value="weiterverfolgen">weiterverfolgen</option><option value="beenden">beenden</option></select></div>}
@@ -1177,6 +1179,7 @@ function CockpitView({ ressorts, cards, setView, kpis, cadence, todayISO, initia
             </div>
           </div>
         </div>
+        <PostLaunchBlock/>
         {kpis.filter(noLever).length>0&&(
           <div style={{background:C.amberP,border:`1px solid ${C.amber}55`,borderRadius:10,padding:'8px 14px',marginBottom:14}}>
             <div style={{fontSize:11,fontWeight:700,color:C.amber,marginBottom:4}}>Kein Hebel in der Kaskade: KPI ausserhalb Ziel ohne zugeordnetes Vorhaben</div>
@@ -1321,6 +1324,7 @@ export default function App() {
   const [deps,        setDeps]        = usePersisted('deps', demo.deps);
   const [decisionsRaw, setDecisions]  = usePersisted('decisions', demo.decisions);
   const [tsReviews,   setTsReviews]   = usePersisted('tsReviews', demo.tsReviews || []);
+  const [ventures,    setVentures]    = usePersisted('ventures', demo.ventures || []);
   const [annualReviews, setAnnualReviews] = usePersisted('annualReviews', demo.annualReviews || []);
   const [agendaItems, setAgendaItems] = usePersisted('agendaItems', demo.agendaItems || []);
   const [perspective, setPerspectiveRaw] = usePersisted('perspective', 'gl');
@@ -1344,7 +1348,9 @@ export default function App() {
   const decisions = decisionsRaw.map(normalizeDecision);
 
   // Abhängigkeiten analysieren (abgeleitete Attribute und Propagation, zur Laufzeit)
-  const S = { cards, initiatives, goals, teilstrategien, deps, units:UNITS, hfs:HFS, today:todayISO, settings:{ riskDays:rules.riskDays, staleWeeks:rules.staleWeeks, capPeriod:rules.capPeriod } };
+  const pipelineSettings = { ...DEFAULT_PIPELINE_SETTINGS, ...(admin.pipeline || {}) };
+  const pipeCtx = { deps, criteria: pipelineSettings.criteria || DEFAULT_GATE_CRITERIA, reviewers: pipelineSettings.reviewers || DEFAULT_REVIEWERS };
+  const S = { cards, initiatives, ventures, goals, teilstrategien, deps, units:UNITS, hfs:HFS, today:todayISO, settings:{ riskDays:rules.riskDays, staleWeeks:rules.staleWeeks, capPeriod:rules.capPeriod } };
   const A = analyze(S);
 
   // Perspektive (Filter, keine Berechtigung)
@@ -1358,20 +1364,20 @@ export default function App() {
   const setPerspective = (p) => { setPerspectiveRaw(p); const pp = parsePerspective(p); if (pp.unitId) setUnitTab(pp.unitId); setView('steuerung'); };
 
   // ── Prozess-Steuerung (Paket F) ──
-  const P = { cards, initiatives, goals, teilstrategien, deps, decisions, ressorts, tsReviews, strategy, units:UNITS, hfs:HFS, capabilities:CAPABILITIES, today:todayISO, rules, A, kpis };
-  const prepFor = (format, event, unitId) => PREP_CHECKS(format, P, { event, unitId });
-  const needs = decisionNeeds({ ...P, capPeriod:rules.capPeriod, agendaItems });
+  const P = { cards, initiatives, ventures, pipeline:pipeCtx, goals, teilstrategien, deps, decisions, ressorts, tsReviews, strategy, units:UNITS, hfs:HFS, capabilities:CAPABILITIES, today:todayISO, rules, A, kpis };
+  const prepFor = (format, event, unitId, extra = {}) => PREP_CHECKS(format, P, { event, unitId, ...extra });
+  const needs = decisionNeeds({ ...P, capPeriod:rules.capPeriod, agendaItems, competence });
   const needsForPersp = persp.mode === 'gl' ? needs.filter(n => ['GL', 'CEO', 'VR'].includes(n.instance)) : persp.mode === 'unit' ? needs.filter(n => n.unitId === persp.unitId || n.context?.unitId === persp.unitId) : [];
   const alignmentData = computeAlignment(P);
   const unitIdsL2 = unitsL2().map(u => u.id);
   const openRun = (e) => {
     if (!e) return;
     const u = e.unitId || ((e.type === 'monthly' || e.type === 'weekly') ? persp.unitId : null);
-    const key = sessionKey(e.type, e.date, u);
+    const key = e.type === 'gate' ? `gate:${e.date}:${e.ventureId}:${e.gateId}` : sessionKey(e.type, e.date, u);
     let sess = sessions.find(x => x.key === key);
     if (!sess) {
       const annualDate = e.type === 'tsreview' ? addDays(e.date, TS_REVIEW_LEAD_DAYS) : e.date;
-      sess = { id:genId(), key, type:e.type, date:e.date, unitId:u || null, cycle:e.cycle || Number(annualDate.slice(0,4)), phase:'vorbereiten', completedSteps:[], overrides:[], followUps:[], startedAt:todayISO,
+      sess = { id:genId(), key, type:e.type, date:e.date, unitId:u || null, ventureId:e.ventureId || null, gateId:e.gateId || null, instance:e.instance || null, cycle:e.cycle || Number(annualDate.slice(0,4)), phase:'vorbereiten', completedSteps:[], overrides:[], followUps:[], startedAt:todayISO,
         participants: e.type === 'tsreview' || e.type === 'monthly' || e.type === 'weekly' ? personsOfUnit(u || 'GL').map(p=>p.id) : glMembers().map(p=>p.id), highlights:'', decisions:'', open:'', score:null };
       setSessions(p => [...p, sess]);
       if (e.type === 'annual') setAnnualReviews(p => [...p, { id:genId(), year:Number(e.date.slice(0,4)), sessionId:sess.id, assumptionRatings:[], hfRatings:[], tsAppraisals:[], expectations:[], completedAt:null }]);
@@ -1386,6 +1392,7 @@ export default function App() {
     if (link.action === 'tsreview') { openRun(link.event); return; }
     setRun(null); setModal(null);
     if (link.unitId) setUnitTab(link.unitId);
+    if (link.ventureId) { setView('pipeline'); setModal({ type:'venture', ventureId:link.ventureId }); return; }
     if (link.sub) setSubNav(x => ({ ...x, [link.view]: link.sub }));
     if (link.view === 'ausrichtung' && link.unitId) setSubNav(x => ({ ...x, ausrichtung:'teilstrategien' }));
     setView(link.view);
@@ -1415,6 +1422,26 @@ export default function App() {
     if (opt === 'freigeben' && d.itemId) setInitiatives(p => p.map(i => i.id === d.itemId ? { ...i, status:'aktiv' } : i));
     if (ctx.ressortEntry) setRessorts(p => ({ ...p, [ctx.unitId]: { ...(p[ctx.unitId] || {}), entscheide:((p[ctx.unitId] || {}).entscheide || []).filter(e => e.id !== ctx.ressortEntry) } }));
     if (ctx.decisionId && opt.startsWith('umsetzung bestätigen')) setDecisions(p => p.map(x => x.id === ctx.decisionId ? { ...x, status:'umgesetzt' } : x));
+  };
+  // Gate-Entscheid (Paket G): Beschluss mit Kompetenzprüfung, wirkt auf Vorhaben, Abhängigkeiten (ab G3) und Kaskade (Umwandeln)
+  const applyGate = (ventureId, gateId, decision, p, session, instance, comp) => {
+    const v = ventures.find(x => x.id === ventureId); if (!v) return;
+    const forwarded = !comp.ok;
+    const id = genId();
+    const text = `${gateLabel(gateId, v)} «${v.title}»: ${GATE_DECISIONS[decision]?.label}${p.note ? ` – ${p.note}` : ''}`;
+    setDecisions(x => [...x, { id, date:todayISO, sessionId:session?.id || null, format:session?.type || 'adhoc', tier: instance === 'EINHEIT' ? 2 : 1, unitId:v.ownerUnit, itemId:v.id,
+      dependencyId:null, proposalId:null, needId:p.needId || null, kind: forwarded ? 'vorlage_an' : 'beschluss', decidedBy:instance, type:'gate', gateId, ventureId:v.id, option:decision,
+      proposalText:'', decisionText:text, deviation:(p.overrides || []).length ? `Übersteuert: ${p.overrides.join(', ')}` : '', owner:v.lead || '', dueDate:null,
+      status: forwarded ? 'offen' : 'umgesetzt', forwardedTo: forwarded ? comp.required : null, amount: Number(p.budget) || null }]);
+    if (forwarded) return;
+    if (p.needId?.startsWith('vorlage:')) setDecisions(x => x.map(d => d.id === p.needId.slice(8) ? { ...d, status:'umgesetzt' } : d));
+    const ts = teilstrategien.find(t => t.unitId === v.ownerUnit);
+    const goalId = v.goalId || (ts?.contributions || []).find(c => goals.find(g => g.id === c.goalId)?.hf === v.hf)?.goalId || '';
+    const base = nextDepId(deps);
+    const r = applyGateDecision(v, gateId, decision, { ...p, decisionId:id }, { today:todayISO, depIdBase:base, format:session?.type, tsId:ts?.id || '', goalId });
+    setVentures(x => x.map(y => y.id === v.id ? r.venture : y));
+    if (r.deps.length) { const n0 = Number(base.replace(/\D/g, '')); setDeps(x => [...x, ...r.deps.map((d, i) => ({ ...d, id:`DEP-${String(n0 + i).padStart(4, '0')}` }))]); }
+    if (r.initiative) setInitiatives(x => [...x, r.initiative]);
   };
   const setFollowUpDone = (sid, fid) => setSessions(p => p.map(x => x.id !== sid ? x : { ...x, followUps:(x.followUps || []).map(f => f.id === fid ? { ...f, status:'erledigt' } : f) }));
   const expectationFor = (uid) => { const r = annualReviews.filter(x => (x.expectations || []).some(e => e.unitId === uid && e.text)).sort((a,b)=>String(b.completedAt||'9').localeCompare(String(a.completedAt||'9')))[0]; return r ? r.expectations.find(e => e.unitId === uid).text : null; };
@@ -1460,6 +1487,7 @@ export default function App() {
     { id:'steuerung',   label:'🧭 Steuerung',  sub: nxt ? `${FORMAT_META[nxt.type]?.short||''} ${daysUntil(todayISO,nxt.date)<0?'überfällig':`in ${daysUntil(todayISO,nxt.date)} T.`}` : 'Start' },
     { id:'ausrichtung', label:'🎯 Ausrichtung', sub:`${alignmentData.goals.ok}/${alignmentData.goals.total} Ziele` },
     { id:'vorhaben',    label:'🚀 Vorhaben',    sub:`${initiatives.filter(i=>i.status==='aktiv').length} aktiv` },
+    { id:'pipeline',    label:'🧪 Pipeline',    sub:`${ventures.filter(v=>['aktiv','gehalten'].includes(v.status)).length} in Prüfung` },
     { id:'zusagen',     label:'🤝 Zusagen',     sub:`${openDeps} offen` },
     { id:'beschluesse', label:'⚖️ Beschlüsse',  sub:`${needs.length} Bedarfe` },
     { id:'formate',     label:'🗓 Formate',     sub:'5 Stationen' },
@@ -1470,8 +1498,8 @@ export default function App() {
   const runSession = run ? sessions.find(x => x.id === run.sessionId) : null;
   const viewFormat = runSession?.type === 'tsreview' ? 'monthly' : runSession?.type || VIEW_FORMAT[curView] || 'monthly';
 
-  const modalTitles={ admin:'⚙ Admin-Einstellungen', newInitiative:'Vorhaben vorschlagen (E2)', editInitiative:'Initiative (E2)', newThema:'Massnahme planen (E3)', quality:'Qualitätscheck', retro:'Retrospektive durchführen', session:'Treffen festhalten', scoreInput:'Ziel-Abfrage', viewCard:'Massnahme (E3)', capacity:'Kapazität planen', newDep:'Abhängigkeit erfassen', depAgenda:'Agendapunkt Abhängigkeiten', vorlage:'Vorlage beschliessen' };
-  const modalWide={admin:true,quality:true,retro:true,capacity:true,viewCard:true,newInitiative:true,editInitiative:true,newDep:true,depAgenda:true,vorlage:true};
+  const modalTitles={ venture:'Vorhaben der Innovationspipeline', gate:'Gate-Entscheid', admin:'⚙ Admin-Einstellungen', newInitiative:'Vorhaben vorschlagen (E2)', editInitiative:'Initiative (E2)', newThema:'Massnahme planen (E3)', quality:'Qualitätscheck', retro:'Retrospektive durchführen', session:'Treffen festhalten', scoreInput:'Ziel-Abfrage', viewCard:'Massnahme (E3)', capacity:'Kapazität planen', newDep:'Abhängigkeit erfassen', depAgenda:'Agendapunkt Abhängigkeiten', vorlage:'Vorlage beschliessen' };
+  const modalWide={venture:true,gate:true,admin:true,quality:true,retro:true,capacity:true,viewCard:true,newInitiative:true,editInitiative:true,newDep:true,depAgenda:true,vorlage:true};
   const defaultFormat = runSession?.type || (replacedBy(cadence, quarterOf(todayISO))?.type) || 'quarterly';
   const close=()=>setModal(modal?.back||null);
   const loadScenario = () => {
@@ -1492,7 +1520,7 @@ export default function App() {
     </>
   );
 
-  const ctx = { S, A, todayISO, viewFormat, rules, deps, setDeps, teilstrategien, setTeilstrategien, initiatives, setInitiatives, cards, setCards, goals, decisions, setDecisions, ressorts, setRessorts,
+  const ctx = { ventures, setVentures, pipelineSettings, pipeCtx, applyGate, S, A, todayISO, viewFormat, rules, deps, setDeps, teilstrategien, setTeilstrategien, initiatives, setInitiatives, cards, setCards, goals, decisions, setDecisions, ressorts, setRessorts,
     persp, setModal, modal, setView, unitTab:persp.unitId||unitTab, setUnitTab, strategyYear,
     cadence, strategy, setStrategy, sessions, setSessions, tsReviews, setTsReviews, annualReviews, setAnnualReviews, agendaItems, kpis, competence,
     prepFor, isDone, needs, needsForPersp, alignment:alignmentData, openRun, openStation:openRun, navigate, putOnAgenda, createDecision, setFollowUpDone, expectationFor, run, setRun, subNav };
@@ -1509,6 +1537,7 @@ export default function App() {
       {curView==='steuerung'  &&<SteuerungView/>}
       {curView==='ausrichtung'&&<AusrichtungView key={JSON.stringify(subNav.ausrichtung||'')}/>}
       {curView==='vorhaben'   &&<VorhabenView/>}
+      {curView==='pipeline'   &&<PipelineView key={JSON.stringify(subNav.pipeline||'')}/>}
       {curView==='zusagen'    &&<ZusagenView key={JSON.stringify(subNav.zusagen||'')}/>}
       {curView==='beschluesse'&&<BeschluesseView/>}
       {curView==='formate'    &&<FormateView key={JSON.stringify(subNav.formate||'')} renderWorkView={renderWorkView}/>}
@@ -1543,6 +1572,8 @@ export default function App() {
               {modal.type==='newDep'        && <DependencyDialog fromId={modal.fromId} onClose={close}/>}
               {modal.type==='depAgenda'     && <DepAgendaPanel format={modal.format} unitFilter={persp.unitId}/>}
               {modal.type==='vorlage'       && <VorlageForm need={modal.need} session={runSession} onDone={()=>setModal(null)}/>}
+              {modal.type==='venture'       && <VentureDetail ventureId={modal.ventureId} onClose={()=>setModal(null)}/>}
+              {modal.type==='gate'          && <GateForm ventureId={modal.ventureId} gateId={modal.gateId} presetDecision={modal.presetDecision} needId={modal.needId} instanceOverride={modal.instance} session={runSession} onDone={()=>setModal(null)}/>}
             </div>
           </div>
         </div>

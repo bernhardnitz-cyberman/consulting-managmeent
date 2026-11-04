@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { C, s } from './theme.js';
-import { UNITS, HFS, CAPABILITIES, TIER_META, UNIT_KINDS, GATES, KASKADE_META, unit, hf, person, personsOfUnit, unitsL2 } from './org.js';
+import { UNITS, HFS, CAPABILITIES, TIER_META, UNIT_KINDS, KASKADE_META, unit, hf, person, personsOfUnit, unitsL2 } from './org.js';
 import { DEP_TYPES, DEP_STATUS, FORMAT_TIERS, agendaBlocks, unitPairs, pairSummary, pruefauftraege, dependentsTree, unitLoad,
   contributionGaps, sustainabilityOk, nextDepId, riskSuggestions, decisionSuggestions, unitDepCounts } from './deps.js';
 import { formatShort, addMonths, quarterLabel, monthKey, monthName, addDays } from './config.js';
@@ -378,7 +378,7 @@ export function TeilstrategieEditor({ ts }) {
   const { upTs } = useTsHelpers();
   const goals = B.goals;
   const inis = B.initiatives.filter(i => i.tsId === ts.id);
-  const gaps = contributionGaps(ts, B.initiatives).map(c => c.goalId);
+  const gaps = contributionGaps(ts, B.initiatives, B.ventures || []).map(c => c.goalId);
   const pa = pruefauftraege({ ...B.S, units:UNITS }, B.A).filter(p => p.unitId === ts.unitId);
   const unitItems = [...B.A.idx.values()].filter(x => x.unitId === ts.unitId && (x.kind === 'initiative' || x.kind === 'massnahme'));
   const nhOk = sustainabilityOk(ts, B.initiatives, B.cards);
@@ -464,7 +464,7 @@ export function TeilstrategienOverview({ compact }) {
     <table style={{width:'100%',borderCollapse:'collapse',fontSize:12}}>
       <thead><tr style={{background:C.bg}}>{['Einheit','Status','Leitsatz','Beiträge','nicht operationalisiert','Prüfaufträge offen',...(B.rules.nachhaltigkeitRule?['Nachhaltigkeit']:[]),''].map(h=><th key={h} style={{textAlign:'left',padding:'6px 8px',fontSize:10,color:C.textSoft}}>{h}</th>)}</tr></thead>
       <tbody>{rows.map(t=>{
-        const gaps = contributionGaps(t, B.initiatives).length; const open = pa.filter(p=>p.unitId===t.unitId&&p.open).length; const nh = sustainabilityOk(t, B.initiatives, B.cards);
+        const gaps = contributionGaps(t, B.initiatives, B.ventures || []).length; const open = pa.filter(p=>p.unitId===t.unitId&&p.open).length; const nh = sustainabilityOk(t, B.initiatives, B.cards);
         return (
           <tr key={t.id} style={{borderTop:`1px solid ${C.border}`}}>
             <td style={{padding:'6px 8px'}}><UnitChip id={t.unitId}/> {unit(t.unitId).name}</td>
@@ -520,67 +520,13 @@ export function UnitView({ RessortSlot }) {
   );
 }
 
-// ══ PRODUKT-PIPELINE (8.3) ═══════════════════════════════════════
-export function GatePipeline() {
-  const B = useBoard();
-  const openItem = useOpenItem();
-  const [showDone, setShowDone] = useState(false);
-  const up = (id, patch) => B.setInitiatives(prev => prev.map(i => i.id === id ? { ...i, ...patch } : i));
-  const prods = B.initiatives.filter(i => i.kind === 'produkt');
-  const pruef = B.initiatives.filter(i => i.kind === 'pruefung');
-  const finished = (i) => i.gate === 'markt' && (i.postLaunchKpi?.periods || []).length >= 2;
-  const addPeriod = (i, period, value) => up(i.id, { postLaunchKpi:{ ...(i.postLaunchKpi || { label:'KPI', target:0 }), periods:[...(i.postLaunchKpi?.periods || []), { period, value:Number(value) }] } });
-  return (
-    <div>
-      <div style={{display:'grid',gridTemplateColumns:`repeat(${GATES.length},1fr)`,gap:8}}>
-        {GATES.map(g=>(
-          <div key={g.id} style={{background:C.bg,borderRadius:8,padding:8,minHeight:120}}>
-            <div style={{...s.caps,marginBottom:6,color:C.textMid}}>{g.label}</div>
-            {prods.filter(i=>i.gate===g.id&&(showDone||!finished(i))).map(i=>{
-              const k = i.postLaunchKpi; const per = k?.periods || [];
-              return (
-                <div key={i.id} style={{...s.card(unit(i.unitId).color),cursor:'default'}}>
-                  <div onClick={()=>openItem({kind:'initiative',id:i.id})} style={{fontSize:11,fontWeight:600,cursor:'pointer'}}>{i.title}</div>
-                  <div style={{display:'flex',gap:4,margin:'4px 0'}}><UnitChip id={i.unitId} small/><span style={{fontSize:9,color:C.textSoft}}>{hf(i.hf).short}</span></div>
-                  <select value={i.gate} onChange={e=>up(i.id,{gate:e.target.value})} style={{...sel,padding:'2px 4px',fontSize:10}}>{GATES.map(x=><option key={x.id} value={x.id}>{x.label}</option>)}</select>
-                  {i.gate==='markt'&&k&&(
-                    <div style={{fontSize:10,marginTop:4}}>
-                      <div>{k.label}: Ziel {k.target}</div>
-                      {per.map((p,j)=><div key={j} style={{color:C.textMid}}>{p.period}: {p.value}</div>)}
-                      {per.length<2&&<PeriodAdder onAdd={(p,v)=>addPeriod(i,p,v)}/>}
-                      {finished(i)&&<div style={{color:C.green,fontWeight:700}}>✓ 2 Perioden erfasst</div>}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        ))}
-      </div>
-      <label style={{fontSize:11,color:C.textMid,display:'flex',gap:6,marginTop:8}}><input type="checkbox" checked={showDone} onChange={e=>setShowDone(e.target.checked)}/> Initiativen im Markt mit zwei erfassten Perioden einblenden</label>
-      <div style={{...s.caps,margin:'14px 0 6px'}}>Prüffelder</div>
-      {pruef.length===0&&<div style={{fontSize:11,color:C.textSoft}}>Keine Prüffelder.</div>}
-      {pruef.map(i=>(
-        <div key={i.id} style={{display:'flex',gap:8,alignItems:'center',padding:'5px 8px',background:C.bg,borderRadius:6,marginBottom:4,fontSize:12}}>
-          <UnitChip id={i.unitId}/><span onClick={()=>openItem({kind:'initiative',id:i.id})} style={{flex:1,cursor:'pointer'}}>{i.title}</span>
-          <select value={i.outcome||'offen'} onChange={e=>up(i.id,{outcome:e.target.value, ...(e.target.value==='beenden'?{status:'abgeschlossen',completed:B.todayISO}:{})})} style={{...sel,width:160,padding:'3px 6px',fontSize:11}}>
-            <option value="offen">offen</option><option value="weiterverfolgen">weiterverfolgen</option><option value="beenden">beenden</option>
-          </select>
-        </div>
-      ))}
-    </div>
-  );
-}
-function PeriodAdder({ onAdd }) {
-  const [p, setP] = useState(''); const [v, setV] = useState('');
-  return <div style={{display:'flex',gap:3,marginTop:3}}><input placeholder="Periode" value={p} onChange={e=>setP(e.target.value)} style={{...inp,padding:'2px 4px',fontSize:9}}/><input placeholder="Wert" type="number" value={v} onChange={e=>setV(e.target.value)} style={{...inp,padding:'2px 4px',fontSize:9,width:50}}/><button onClick={()=>{if(p&&v!==''){onAdd(p,v);setP('');setV('');}}} style={{...s.btn(C.teal),padding:'2px 6px',fontSize:9}}>+</button></div>;
-}
-
 // ══ CAPABILITY-HEATMAP (8.4) ═════════════════════════════════════
 export function CapabilityHeatmap() {
   const B = useBoard();
   const th = B.rules.capThreshold || 2;
-  const inis = B.initiatives.filter(i => i.status !== 'gestoppt');
+  // Initiativen und aktive Vorhaben der Innovationspipeline gemeinsam
+  const inis = [...B.initiatives.filter(i => i.status !== 'gestoppt'),
+    ...(B.ventures || []).filter(v => ['aktiv', 'gehalten'].includes(v.status)).map(v => ({ id:v.id, hf:v.hf, title:`${v.title} (Pipeline ${v.phase})`, capabilities:(v.capabilities || []).map(c => ({ capId:c.capabilityId, mode:c.builds ? 'builds' : 'uses' })) }))];
   const cell = (capId, hfId) => {
     const l = inis.filter(i => (!hfId || i.hf === hfId)).flatMap(i => (i.capabilities || []).filter(c => c.capId === capId).map(c => ({ ...c, ini:i })));
     return { builds: l.filter(c => c.mode === 'builds'), uses: l.filter(c => c.mode === 'uses') };
@@ -602,7 +548,7 @@ export function CapabilityHeatmap() {
           );
         })}</tbody>
       </table>
-      <div style={{fontSize:10,color:C.textSoft,marginTop:6}}>▲ Initiativen, die die Capability aufbauen · ● Initiativen, die sie nutzen. ⚠ = mindestens {th} nutzen sie, keine baut sie auf (Schwelle im Admin › Regeln).</div>
+      <div style={{fontSize:10,color:C.textSoft,marginTop:6}}>▲ Initiativen und Pipeline-Vorhaben, die die Capability aufbauen · ● die sie nutzen. ⚠ = mindestens {th} nutzen sie, keine baut sie auf (Schwelle im Admin › Regeln).</div>
     </div>
   );
 }

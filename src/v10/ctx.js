@@ -20,7 +20,7 @@ export function parsePerspective(p) {
 }
 
 export const FOREGROUND = {
-  gl:   ['steuerung', 'ausrichtung', 'vorhaben', 'zusagen', 'beschluesse', 'formate', 'cockpit'],
-  unit: ['steuerung', 'ausrichtung', 'zusagen', 'formate'],
+  gl:   ['steuerung', 'ausrichtung', 'vorhaben', 'pipeline', 'zusagen', 'beschluesse', 'formate', 'cockpit'],
+  unit: ['steuerung', 'ausrichtung', 'pipeline', 'zusagen', 'formate'],
   op:   ['steuerung', 'formate'],
 };
