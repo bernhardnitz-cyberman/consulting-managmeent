@@ -48,7 +48,7 @@ Stand 4. November 2026 · Branch `claude/v10-prozess`
 - **Use-Case-Zuordnung:** Tabs, Schritte, Bedarfe und Panels tragen ihren Use Case. Nicht jede einzelne Schaltfläche ist markiert. Die Zuordnung im Code liegt in `FORMAT_FLOWS` und `decisionNeeds`.
 - **Planungsjahr:** Nach dem Strategiereview wird die Jahresstrategie (Jahresziele) nicht automatisch auf das Folgejahr umgestellt.
 - **Vorlage an den VR:** Bleibt im Register offen, bis jemand den Status setzt. Einen VR-Prozess gibt es nicht.
-- **Grösse:** Hauptdatei rund 1700 Zeilen, `ProcessViews.jsx` rund 750, `process.js` rund 330.
+- **Grösse:** Hauptdatei rund 1550 Zeilen, `ProcessViews.jsx` rund 880, `process.js` rund 340.
 
 ## 4. Prüfungen
 
