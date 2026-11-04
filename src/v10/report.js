@@ -1,5 +1,5 @@
 import { CONFIG, formatDate } from './config.js';
-import { HFS, PERSONS, decisionDef, person } from './org.js';
+import { HFS, UNITS, decisionDef } from './org.js';
 import { kpiStatus, fmtNum } from './kpis.js';
 import { hfProgress } from './rollup.js';
 
@@ -52,9 +52,9 @@ export function buildBoardReport({ period, todayISO, annualStrategy, initiatives
   L.push('');
 
   L.push('5. Entscheidungs- und Informationsbedarf');
-  const urgent = PERSONS.map(p => [p.id, ressorts?.[p.id]]).filter(([, r]) => r?.entscheid);
+  const urgent = UNITS.flatMap(u => ((ressorts?.[u.id] || {}).entscheide || []).map(e => [u, e]));
   if (!urgent.length) L.push('- Kein Entscheidungsbedarf gemeldet.');
-  urgent.forEach(([pid, r]) => L.push(`- ${r.entscheidUrgent ? 'Entscheid' : 'Zur Kenntnis'} (${person(pid).role}): ${r.entscheid}`));
+  urgent.forEach(([u, e]) => L.push(`- ${e.urgent ? 'Entscheid' : 'Zur Kenntnis'} (${u.name}): ${e.text}`));
   L.push('');
   L.push('Alle Werte im Prototyp sind fiktiv.');
   return L.join('\n');

@@ -1,4 +1,4 @@
-import { FORMAT_META, formatTitle } from './cadence.js';
+import { FORMAT_META, formatTitle, formatGremium } from './cadence.js';
 import { PERSONS, moderatorId } from './org.js';
 
 // ══ AGENDEN ══════════════════════════════════════════════════════
@@ -10,10 +10,10 @@ const QUARTERLY_PLANNING = [
     moderation:'Konkrete Vorhaben für das nächste Quartal und den ersten Monat planen. Je Swimlane (Gemeinsame Themen, CEO-Entscheidungen, Bereichsthemen): Welche Massnahmen nehmen wir in Angriff? Wer trägt die Verantwortung? Kapazitäten prüfen, nicht mehr einplanen als realistisch möglich.',
     hinweis:'Übernommen aus dem Quartals-Workshop, weil dieses Format ihn im laufenden Quartal ersetzt.',
     actions:[{ type:'newThema' }, { type:'newInitiative' }] },
-  { id:'p2', tag:'Planung', title:'Abhängigkeiten & Abstimmungen', duration:30,
-    moderation:'Wer braucht was von wem? Schnittstellen zwischen Netz, Produktion, Markt und Finanzen explizit benennen. Ergebnis: klare Vereinbarungen, wer bis wann was liefert.',
+  { id:'p2', tag:'Planung', title:'Abhängigkeiten zwischen Einheiten vereinbaren', duration:30,
+    moderation:'Wer liefert wem? Einheiten-Abhängigkeiten aus den Monatstreffen und strategische Abhängigkeiten durchgehen und vereinbaren (Status «vereinbart»). Was nicht vereinbart werden kann, eskalieren.',
     hinweis:'Die meisten Verzögerungen entstehen aus ungeklärten Abhängigkeiten, nicht aus fehlendem Willen.',
-    actions:[] },
+    actions:[{ type:'deps' }, { type:'view:deps' }] },
 ];
 
 const BASE = {
@@ -47,6 +47,9 @@ const BASE = {
       { id:'a9', tag:'Tag 2', title:'Initiativen-Portfolio priorisieren (Wirkung vs. Machbarkeit)', duration:60,
         moderation:'Jede Initiative auf Wirkung und Machbarkeit (1 bis 5) einschätzen. Danach Portfolio-Entscheid je Initiative: weiterführen, beschleunigen, pausieren oder stoppen. Diese Entscheide gelten als Halbjahres-Entscheid des zweiten Halbjahres.',
         hinweis:'Ohne Stopp-Entscheide wächst das Portfolio, bis nichts mehr fertig wird.', actions:[{ type:'view:year' }] },
+      { id:'a9b', tag:'Tag 2', title:'Strategische Abhängigkeiten zwischen Handlungsfeldern', duration:30,
+        moderation:'Welche Handlungsfelder bedingen einander? Für jede strategische Abhängigkeit (Typ «wirkt auf» oder «benötigt Ressource») einen Eintrag erfassen. Daraus entstehen Prüfaufträge in den Teilstrategien der betroffenen Einheiten. Danach die hereingetragenen E1-Abhängigkeiten durchgehen.',
+        hinweis:'Abhängigkeiten zwischen Handlungsfeldern sind der häufigste Grund, warum Teilstrategien nicht zusammenpassen.', actions:[{ type:'deps' }, { type:'view:deps' }] },
       { id:'a10', tag:'Tag 2', title:'Übergabe an den Budgetprozess', duration:30,
         moderation:'Liste der strategisch begründeten Budgetanträge je Handlungsfeld festhalten. Hinweis an alle: Die Tarife für das Folgejahr sind bereits publiziert (bis 31. August); diese Strategie wirkt auf das Budget des Folgejahres und auf die Tarife frühestens im übernächsten Jahr.',
         hinweis:'Strategie steuert das Budget, nicht umgekehrt.', actions:[{ type:'view:year' }] },
@@ -63,6 +66,9 @@ const BASE = {
       { id:'h2', tag:'Portfolio', title:'Portfolio-Review aller Initiativen', duration:90,
         moderation:'Jede Initiative kurz: Fortschritt, Wirkung, Ressourcenbedarf. Danach Entscheid je Initiative: weiterführen, beschleunigen, pausieren oder stoppen, mit Begründung. Pausierte und gestoppte Initiativen verschwinden aus dem Monats-Kanban.',
         hinweis:'Jeder Entscheid braucht eine Begründung, sonst wird er im nächsten Review wieder geöffnet.', actions:[{ type:'view:halfyear' }] },
+      { id:'h2b', tag:'Portfolio', title:'Übergreifende Prioritäten und Abhängigkeiten', duration:45,
+        moderation:'Abhängigkeitsmatrix E1 und Kapazitätskonflikte der Einheiten: Wo übersteigen die Anforderungen anderer Einheiten die Kapazität? Welche Einheit priorisiert wie? Eskalierte Abhängigkeiten entscheiden. Teilstrategien gegen den Fortschritt prüfen.',
+        hinweis:'Hier wird die Spannung zwischen Leistungserbringer und Marktbereich entschieden, nicht in der Wochenrunde.', actions:[{ type:'deps' }, { type:'view:deps' }, { type:'view:unit' }] },
       { id:'h3', tag:'Ressourcen', title:'Ressourcen-Abgleich', duration:45,
         moderation:'Kapazität je Person und Budget je Initiative gegen das Portfolio stellen. Wo passt es nicht? Was folgt daraus für die Entscheide aus dem Portfolio-Review?',
         hinweis:'', actions:[{ type:'view:halfyear' }] },
@@ -118,6 +124,9 @@ const BASE = {
       { id:'m3', tag:'Score', title:'⭐ Score-Abfrage Leitgedanke', duration:15, moderation:'Monatliche Messung zum Leitgedanken. Trend besprechen: Hat sich etwas verändert? Warum?', hinweis:'', actions:[{ type:'scoreInput' }] },
       { id:'m4', tag:'Rückblick', title:'Board-Status Vormonat', duration:30, moderation:'Welche Massnahmen wurden abgeschlossen, welche überziehen, wo gibt es Blocker? Nur Status, keine Rechtfertigungen.', hinweis:'', actions:[{ type:'session' }] },
       { id:'m5', tag:'Planung', title:'Fokus nächster Monat', duration:45, moderation:'Welche Massnahmen nehmen wir diesen Monat an? Kapazitäten prüfen, Swimlane-Zuordnung bestätigen.', hinweis:'Nicht mehr als zwei bis drei neue Massnahmen je Swimlane.', actions:[{ type:'newThema' }] },
+      { id:'m5b', tag:'Abhängigkeiten', title:'Abhängigkeiten: Was brauchen wir von anderen?', duration:20,
+        moderation:'Neue Abhängigkeiten zu anderen Einheiten identifizieren und hereingetragene prüfen. Verdichtete Einheiten-Abhängigkeiten durchgehen: Was ist vereinbart, was gefährdet?',
+        hinweis:'', actions:[{ type:'deps' }] },
       { id:'m6', tag:'Entscheide', title:'Offene Entscheidungspunkte', duration:30, moderation:'Entscheidungen aus den Ressort-Updates strukturiert behandeln: Entscheid formulieren, Kontext kurz, Entscheid. Was länger als 5 Minuten braucht, bekommt einen eigenen Termin.', hinweis:'', actions:[] },
       { id:'m7', tag:'Abschluss', title:'Check-out & Dokumentation', duration:10, moderation:'Ein-Satz-Check-out. Treffen dokumentieren, nächsten Termin bestätigen.', hinweis:'', actions:[{ type:'session' }] },
     ],
@@ -126,11 +135,14 @@ const BASE = {
     intro:'Geführte Wochenrunde · 2 Stunden · Operative Steuerung',
     steps: [
       { id:'w1', tag:'Einstieg', title:'Energie-Check', duration:5, moderation:'Energie 1 bis 3, eine Zahl. Hat jemand etwas Dringendes, das die Agenda verändert?', hinweis:'Wer 1 sagt, hat oft einen Blocker, der alle betrifft.', actions:[] },
-      { id:'w2', tag:'Status', title:'Status-Runde', duration:45, moderation:'Jede Person: Was habe ich letzte Woche gemacht, was kommt diese Woche, wo bin ich blockiert? Board live aktualisieren. Höchstens 8 Minuten pro Person.', hinweis:'Nur aktive Massnahmen besprechen.', actions:[] },
+      { id:'w2', tag:'Status', title:'Status-Runde', duration:35, moderation:'Jede Person: Was habe ich letzte Woche gemacht, was kommt diese Woche, wo bin ich blockiert? Board live aktualisieren. Höchstens 8 Minuten pro Person.', hinweis:'Nur aktive Massnahmen besprechen.', actions:[] },
       { id:'w3', tag:'Blocker', title:'Blocker & Abhängigkeiten', duration:25, moderation:'Wer wartet auf wen? Was nicht in 2 Minuten lösbar ist, bekommt einen eigenen Termin.', hinweis:'', actions:[] },
+      { id:'w3b', tag:'Blocker', title:'Abhängigkeiten erfassen', duration:5,
+        moderation:'Jeden Blocker als Abhängigkeit erfassen: Typ (liefert, blockiert, benötigt Entscheid, benötigt Ressource) und Ziel zuordnen. Was andere Einheiten betrifft, geht automatisch ins Monatstreffen.',
+        hinweis:'', actions:[{ type:'deps' }] },
       { id:'w4', tag:'Kapazität', title:'Kapazitäten klären', duration:10, moderation:'Wer hat Luft, wer ist am Limit? Was kann verschoben oder delegiert werden?', hinweis:'', actions:[] },
       { id:'w5', tag:'Entscheide', title:'Abstimmungen', duration:20, moderation:'Nur was heute entschieden werden muss. Je Entscheid: Worum geht es, wer entscheidet, Ergebnis festhalten.', hinweis:'', actions:[] },
-      { id:'w6', tag:'Ausblick', title:'Nächste Woche planen', duration:10, moderation:'Neue Aktivitäten einplanen, Prioritäten setzen, Commitments aussprechen.', hinweis:'', actions:[{ type:'newThema' }] },
+      { id:'w6', tag:'Ausblick', title:'Nächste Woche planen', duration:5, moderation:'Neue Aktivitäten einplanen, Prioritäten setzen, Commitments aussprechen.', hinweis:'', actions:[{ type:'newThema' }] },
       { id:'w7', tag:'Abschluss', title:'Check-out & Dokumentation', duration:5, moderation:'Eine Sache, die ich mitnehme. Treffen kurz dokumentieren.', hinweis:'', actions:[{ type:'session' }] },
     ],
   },
@@ -153,8 +165,11 @@ export function agendaFor(type, cadence) {
     const plan = QUARTERLY_PLANNING.map(st => ({ ...st, tag: planTag }));
     steps = [...steps.slice(0, -1), ...plan, steps[steps.length - 1]];
   }
+  steps = [...steps, { id:`${type}-dec`, tag:'Abschluss', title:'Entscheide festhalten', duration:10,
+    moderation:'Entscheidungsbedarf aus den Ressort-Updates durchgehen und ins Entscheidungsregister übernehmen: Entscheid, Kenntnisnahme oder vertagt, mit Verantwortung und Termin. Ein Entscheid zu einer Abhängigkeit «benötigt Entscheid» erledigt diese.',
+    hinweis:'Was nicht im Register steht, ist nicht entschieden.', actions:[{ type:'decisions' }] }];
   return {
-    type, label: formatTitle(type), color: meta.color, icon: meta.icon, intro: base.intro,
+    type, label: formatTitle(type), color: meta.color, icon: meta.icon, intro: `${base.intro} · Gremium: ${formatGremium(type)}`,
     steps: steps.map(st => ({ ...st, moderation: fill(st.moderation), hinweis: fill(st.hinweis) })),
   };
 }

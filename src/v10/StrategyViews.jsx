@@ -8,6 +8,8 @@ import { goalProgress, hfProgress, initiativeProgress } from './rollup.js';
 import { buildBoardReport } from './report.js';
 import { formatDate, formatMonthYear, monthKey } from './config.js';
 import { CadenceCalendar, Panel, SegTabs, ProgressBar, PersonAvatar, IniStatusBadge, AgendaList } from './ui.jsx';
+import { useBoard } from './ctx.js';
+import { GoalBreakdownBadge, TeilstrategienOverview, DepAgendaPanel, DependencyMatrix, UnitLoadPanel, CapacityConflicts, GatePipeline, CapabilityHeatmap } from './LevelViews.jsx';
 
 const inp = { ...s.input, marginBottom:0 };
 const sel = { ...inp, cursor:'pointer' };
@@ -113,7 +115,9 @@ export function PortfolioDecisions({ period, date, source, reviews, setReviews, 
 
 // ══ VIEW «JAHR»: Jahresstrategie ═════════════════════════════════
 export function YearView({ strategy, setStrategy, initiatives, cards, scores, kpis, cadence, todayISO, setView, startModeration, reviews, setReviews, onApplyDecision, onAddHf }) {
+  const B = useBoard();
   const [tab, setTab] = useState('overview');
+  const [depHf, setDepHf] = useState(HFS[0]?.id);
   const up = (patch) => setStrategy(p=>({ ...p, ...patch }));
   const year = strategy.year || planningYear(cadence, todayISO);
   const annualEvent = yearEvents(cadence, year - 1).find(e=>e.type==='annual') || nextEvent(cadence, todayISO, 'annual');
@@ -150,7 +154,7 @@ export function YearView({ strategy, setStrategy, initiatives, cards, scores, kp
           <div style={{fontSize:11,color:C.textMid}}>Gesetzt im {formatTitle('annual')}{annualEvent?` (${formatMonthYear(annualEvent.date)})`:''} · Kernfrage: {FORMAT_META.annual.question}</div>
         </div>
         <div style={{marginLeft:'auto',display:'flex',gap:8}}>
-          <SegTabs value={tab} onChange={setTab} tabs={[['overview','🎯 Überblick & Ziele'],['umfeld','🌍 Umfeld & Annahmen'],['portfolio','📊 Portfolio'],['budget','💰 Budgetanträge'],['agenda','📋 Agenda']]}/>
+          <SegTabs value={tab} onChange={setTab} size={11} tabs={[['overview','🎯 Überblick & Ziele'],['teilstrategien','🧩 Teilstrategien'],['abh','🔗 Abhängigkeiten E1'],['umfeld','🌍 Umfeld & Annahmen'],['portfolio','📊 Portfolio'],['budget','💰 Budget'],['agenda','📋 Agenda']]}/>
           <button onClick={()=>startModeration('annual')} style={{...s.btn(FORMAT_META.annual.pale,FORMAT_META.annual.color,`1px solid ${FORMAT_META.annual.color}55`),fontWeight:700}}>▶ Moderation</button>
         </div>
       </div>
@@ -190,8 +194,9 @@ export function YearView({ strategy, setStrategy, initiatives, cards, scores, kp
                   const k = kpis.find(x=>x.id===g.kpiId);
                   const ks = k ? kpiStatus(k) : null;
                   return (
-                    <div key={g.id} style={{display:'grid',gridTemplateColumns:'1fr 170px 150px 120px 130px 26px',gap:6,alignItems:'center',marginBottom:6}}>
+                    <div key={g.id} style={{display:'grid',gridTemplateColumns:'1fr 120px 150px 130px 110px 130px 26px',gap:6,alignItems:'center',marginBottom:6}}>
                       <input style={{...inp,fontSize:12,padding:'6px 8px'}} value={g.text} placeholder="Messbares Jahresziel" onChange={e=>setGoal(g.id,{text:e.target.value})}/>
+                      <div title="Beitragende Teilstrategien"><GoalBreakdownBadge goalId={g.id}/></div>
                       <select style={{...sel,fontSize:11,padding:'5px 6px'}} value={g.kpiId||''} onChange={e=>setGoal(g.id,{kpiId:e.target.value})}>
                         <option value="">— ohne KPI —</option>
                         {kpis.map(x=><option key={x.id} value={x.id}>{x.label}</option>)}
@@ -213,6 +218,21 @@ export function YearView({ strategy, setStrategy, initiatives, cards, scores, kp
           );
         })}
         <button onClick={onAddHf} style={{...s.btn(C.tealP,C.tealD,`1px solid ${C.tealM}`)}}>+ Neues Handlungsfeld setzen</button>
+      </>)}
+
+      {tab==='teilstrategien'&&(
+        <Panel title={`Teilstrategien ${year}`} sub="Je Einheit: Leitsatz, Beiträge zu Jahreszielen, Lücken, Prüfaufträge. Teilstrategie-Phase 4 bis 6 Wochen nach dem Strategiereview." color={C.green}>
+          <TeilstrategienOverview/>
+          <div style={{fontSize:11,color:C.textMid,marginTop:10}}>Jahresziele ohne Beitrag einer Teilstrategie: {(strategy.goals||[]).filter(g=>!B.teilstrategien.some(t=>(t.contributions||[]).some(c=>c.goalId===g.id))).map(g=><span key={g.id} style={{...s.tag(C.coral,C.coralP),marginRight:4}}>{hf(g.hf).short} · {g.text}</span>)}</div>
+        </Panel>
+      )}
+
+      {tab==='abh'&&(<>
+        <Panel title="Strategische Abhängigkeiten zwischen Handlungsfeldern" sub="Erfassen im Strategiereview (Typ «wirkt auf» oder «benötigt Ressource»). Erzeugt Prüfaufträge in den Teilstrategien." color={C.navy}
+          right={<div style={{display:'flex',gap:6}}><select value={depHf} onChange={e=>setDepHf(e.target.value)} style={{...sel,width:200,padding:'4px 6px',fontSize:11}}>{HFS.map(h=><option key={h.id} value={h.id}>{h.label}</option>)}</select><button onClick={()=>B.setModal({type:'newDep',fromId:depHf})} style={{...s.btn(C.navy),padding:'4px 10px',fontSize:11}}>+ Abhängigkeit</button></div>}>
+          <DepAgendaPanel format="annual"/>
+        </Panel>
+        <Panel title="Abhängigkeitsmatrix"><DependencyMatrix initialMode="E1"/></Panel>
       </>)}
 
       {tab==='umfeld'&&(
@@ -351,7 +371,7 @@ export function HalfYearView({ reviews, setReviews, initiatives, cards, kpis, st
         </div>
         <select value={period} onChange={e=>setPeriod(e.target.value)} style={{...sel,width:140,padding:'5px 8px'}}>{periods.map(p=><option key={p} value={p}>{p}{p===nextPeriod?' (nächstes)':''}</option>)}</select>
         <div style={{marginLeft:'auto',display:'flex',gap:8}}>
-          <SegTabs value={tab} onChange={setTab} tabs={[['portfolio','📊 Portfolio'],['ressourcen','⚙️ Ressourcen'],['kpi','🎯 KPI-Bilanz'],['bericht','📝 Bericht VR'],['zusammenarbeit','🤝 Zusammenarbeit'],['agenda','📋 Agenda']]}/>
+          <SegTabs value={tab} onChange={setTab} size={11} tabs={[['portfolio','📊 Portfolio'],['abh','🔗 Abhängigkeiten'],['ressourcen','⚙️ Ressourcen'],['teilstrategien','🧩 Teilstrategien'],['produkte','🚀 Produkte'],['capabilities','🧱 Capabilities'],['kpi','🎯 KPI-Bilanz'],['bericht','📝 Bericht VR'],['zusammenarbeit','🤝 Zusammenarbeit'],['agenda','📋 Agenda']]}/>
           <button onClick={()=>startModeration(inAnnual?'annual':'halfyear')} style={{...s.btn(FORMAT_META.halfyear.pale,FORMAT_META.halfyear.color,`1px solid ${FORMAT_META.halfyear.color}55`),fontWeight:700}}>▶ Moderation</button>
         </div>
       </div>
@@ -368,12 +388,24 @@ export function HalfYearView({ reviews, setReviews, initiatives, cards, kpis, st
         </Panel>
       )}
 
+      {tab==='abh'&&(<>
+        <Panel title="Übergreifende Prioritäten und Abhängigkeiten" sub="Strategische Abhängigkeiten (E1), eskalierte und zeitlich überfällige, dazu Kapazitätskonflikte" color={C.navy}><DepAgendaPanel format="halfyear"/></Panel>
+        <Panel title="Abhängigkeitsmatrix"><DependencyMatrix initialMode="E1"/></Panel>
+      </>)}
+      {tab==='teilstrategien'&&<Panel title="Teilstrategien gegen den Fortschritt prüfen" sub="«nicht operationalisiert» = Beitrag zu einem Jahresziel ohne Initiative" color={C.green}><TeilstrategienOverview/></Panel>}
+      {tab==='produkte'&&<Panel title="Produkt-Pipeline nach Gate" sub="Produktinitiativen bleiben im Markt sichtbar, bis der Post-Launch-KPI zwei Perioden erfasst ist"><GatePipeline/></Panel>}
+      {tab==='capabilities'&&<Panel title="Capability-Heatmap" sub="Capabilities × Handlungsfelder: aufbauend (▲) versus nutzend (●)"><CapabilityHeatmap/></Panel>}
+
       {tab==='ressourcen'&&(<>
+        <Panel title="Auslastung Einheiten" sub="Eigene Massnahmen und Leistungen für andere Einheiten gegen verfügbare FTE" color={C.navy}>
+          <UnitLoadPanel/>
+          <div style={{marginTop:8}}><CapacityConflicts/></div>
+        </Panel>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:14}}>
-          <Panel title={`Kapazität ${formatMonthYear(todayISO)}`} sub="Verfügbare Tage (ohne Bereichsintern) gegen offene Massnahmen aktiver Initiativen">
+          <Panel title={`Kapazität je Person ${formatMonthYear(todayISO)}`} sub="Verfügbare Tage (ohne Bereichsintern) gegen offene Massnahmen aktiver Initiativen">
             <table style={{width:'100%',borderCollapse:'collapse',fontSize:12}}>
               <thead><tr style={{background:C.bg}}>{['Person','verfügbar','geplant','Auslastung'].map(h=><th key={h} style={{textAlign:'left',padding:'6px 8px',fontSize:10,color:C.textSoft}}>{h}</th>)}</tr></thead>
-              <tbody>{PERSONS.map(p=>{
+              <tbody>{PERSONS.filter(p=>p.gl||visibleCards.some(c=>c.col!=='done'&&c.owner===p.id)).map(p=>{
                 const days = capacityDays(cap[p.id]);
                 const used = visibleCards.filter(c=>c.col!=='done'&&c.owner===p.id).reduce((sum,c)=>sum+(c.effort||1),0);
                 const pct = days.available ? Math.round(used/days.available*100) : 0;

@@ -47,3 +47,11 @@ export function ensureSchema() {
   const stale = Object.keys(ls).filter(k => k.startsWith(PREFIX) && !k.startsWith(NS));
   stale.forEach(k => ls.removeItem(k));
 }
+
+// Ist der v10-Speicher noch leer? (Auslöser für die Migration aus v9)
+export function isEmpty() {
+  const ls = storage();
+  if (!ls) return false;
+  return !Object.keys(ls).some(k => k.startsWith(PREFIX));
+}
+export function rawStorage() { return storage(); }

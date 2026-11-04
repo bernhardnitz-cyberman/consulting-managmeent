@@ -97,7 +97,8 @@ describe('Agenden', () => {
   it('Planungsteil wird nur beim Ersetzen übernommen', () => {
     expect(agendaFor('halfyear', c).steps.some(s => s.id === 'p1')).toBe(true);
     expect(agendaFor('halfyear', { ...c, replaceQuarterly:false }).steps.some(s => s.id === 'p1')).toBe(false);
-    expect(agendaFor('halfyear', c).steps.at(-1).id).toBe('h7');
+    expect(agendaFor('halfyear', c).steps.at(-2).id).toBe('h7');
+    expect(agendaFor('halfyear', c).steps.at(-1).title).toBe('Entscheide festhalten');
   });
   it('Wochenrunde dauert 2 Stunden', () => {
     expect(totalMinutes(agendaFor('weekly', c).steps)).toBe(120);

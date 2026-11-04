@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, Legend } from 'recharts';
 import { C, s } from './theme.js';
-import { PERSONS, Q_ITEMS, AKT_STATUS, KASKADE_META, RT, hf, person, iniStatusDef } from './org.js';
-import { FORMAT_META, formatTitle, yearEvents, monthFormats } from './cadence.js';
+import { Q_ITEMS, AKT_STATUS, KASKADE_META, RT, hf, person, iniStatusDef, glMembers } from './org.js';
+import { FORMAT_META, formatTitle, yearEvents, monthFormats, tsPhaseMonths } from './cadence.js';
 import { MONTH_SHORT, fiscalStartMonth, fiscalYearOf, monthOf, formatShort, CONFIG, WEEKDAYS } from './config.js';
 
 // ══ KLEINE BAUSTEINE ═════════════════════════════════════════════
@@ -18,8 +18,9 @@ export function PrioTag({ prio }) {
 }
 
 export function QualityProgress({ checks }) {
-  const total = PERSONS.length * Q_ITEMS.length;
-  const done = PERSONS.reduce((sum,p) => sum + Q_ITEMS.filter(q=>checks[p.id]?.[q.id]).length, 0);
+  const G = glMembers();
+  const total = G.length * Q_ITEMS.length;
+  const done = G.reduce((sum,p) => sum + Q_ITEMS.filter(q=>checks[p.id]?.[q.id]).length, 0);
   const pct = total ? Math.round(done/total*100) : 0;
   return (
     <div style={{display:'flex',alignItems:'center',gap:5,flex:1}}>
@@ -155,7 +156,7 @@ export function ScoreChart({ scores, width = 860, height = 260 }) {
         <Legend wrapperStyle={{fontSize:11}}/>
         <ReferenceLine y={RT.scoreZiel} stroke={C.teal} strokeDasharray="6 3" label={{value:`Ziel ${RT.scoreZiel}`,position:'right',fontSize:10,fill:C.teal}}/>
         <Line type="monotone" dataKey="avg" name="Ø Gesamt" stroke={C.text} strokeWidth={2.5} dot={<FormatDot/>} activeDot={{r:7}} isAnimationActive={false}/>
-        {PERSONS.map(p=><Line key={p.id} type="monotone" dataKey={p.id} name={p.id} stroke={p.color} strokeWidth={1.5} dot={{r:2}} strokeDasharray="4 2" connectNulls isAnimationActive={false}/>)}
+        {glMembers().map(p=><Line key={p.id} type="monotone" dataKey={p.id} name={p.id} stroke={p.color} strokeWidth={1.5} dot={{r:2}} strokeDasharray="4 2" connectNulls isAnimationActive={false}/>)}
       </LineChart>
       <div style={{display:'flex',gap:14,fontSize:10,color:C.textMid,marginTop:4,flexWrap:'wrap'}}>
         <span>Markierung Ø Gesamt:</span>
@@ -214,6 +215,12 @@ export function CadenceCalendar({ cadence, todayISO, onOpen, initialYear }) {
               })}
             </div>
           ))}
+          <div style={{...grid,marginTop:3}}>
+            <div style={{fontSize:11,fontWeight:600,color:C.green,display:'flex',alignItems:'center'}}>🧩 Teilstrategie-Phase</div>
+            {months.map(m=>(
+              <div key={m}>{tsPhaseMonths(cadence).includes(m)&&<button onClick={()=>onOpen?.('unit')} title="4 bis 6 Wochen nach dem Strategiereview: Entwurf, Abstimmung zwischen den Einheiten, Verabschiedung durch die GL" style={{width:'100%',minHeight:30,border:`1px dashed ${C.green}`,background:C.greenP,color:C.green,borderRadius:6,cursor:'pointer',fontSize:10,fontWeight:700,fontFamily:'inherit'}}>🧩 Teilstrategien</button>}</div>
+            ))}
+          </div>
           <div style={{...grid,marginTop:3}}>
             <div style={{fontSize:11,fontWeight:600,color:FORMAT_META.monthly.color,display:'flex',alignItems:'center'}}>{FORMAT_META.monthly.icon} {formatTitle('monthly')}</div>
             {months.map(m=>{

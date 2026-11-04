@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { C, s } from './theme.js';
-import { COLS, SWIMLANES, PERSON_COLORS, HF_COLORS } from './org.js';
+import { COLS, SWIMLANES, PERSON_COLORS, HF_COLORS, UNIT_KINDS, DEFAULT_UNITS, DEFAULT_CAPABILITIES, HFS, UNITS } from './org.js';
+import { DEFAULT_RULES } from './ctx.js';
+import { DEFAULT_GREMIEN } from './cadence.js';
 import { FORMAT_META, FORMAT_ORDER, normalizeCadence } from './cadence.js';
 import { DIRECTION_LABELS, kpiStatus } from './kpis.js';
 import { monthsOfQuarter, MONTH_NAMES, CONFIG, getTodayISO, isValidISO } from './config.js';
@@ -11,24 +13,45 @@ const num = { ...inp, width:80, textAlign:'center', padding:'5px 8px' };
 const row = { display:'flex', alignItems:'center', gap:12, padding:'8px 12px', background:C.bg, borderRadius:7, border:`1px solid ${C.border}` };
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
+const WIP_COLS = { analyse:3, geplant:3, bearbeitung:3, qualitaet:3, retro:3 };
 export const INIT_ADMIN = {
-  wipLimits: { analyse:3, geplant:3, bearbeitung:3, qualitaet:3, retro:3, swimlane_gemeinsam:6, swimlane_ceo:2, swimlane_bereichsspezifisch:8 },
+  wip: {
+    entscheid: { ...WIP_COLS, lane_gemeinsam:8, lane_ceo:2, lane_bereichsspezifisch:10 },
+    einheit:   { analyse:4, geplant:4, bearbeitung:4, qualitaet:3, retro:3, lane_GL:4, lane_NE:6, lane_EP:5, lane_MK:6, lane_FD:4 },
+    hf:        { analyse:4, geplant:4, bearbeitung:4, qualitaet:3, retro:3 },
+  },
   scoreDefaults: { ziel:7.0, skala_max:10 },
+  rules: DEFAULT_RULES,
 };
+const SWIM_MODE_LABELS = { entscheid:'Entscheidungsmodus', einheit:'Einheit', hf:'Handlungsfeld' };
+
+// Hält gespeicherte Einstellungen (auch aus v9) mit neuen Feldern in Einklang
+export function normalizeAdmin(a) {
+  const x = a || {};
+  const wip = { ...INIT_ADMIN.wip, ...(x.wip || {}) };
+  if (!x.wip && x.wipLimits) {
+    wip.entscheid = Object.fromEntries(Object.entries(x.wipLimits).map(([k, v]) => [k.startsWith('swimlane_') ? `lane_${k.slice(9)}` : k, v]));
+  }
+  return { ...INIT_ADMIN, ...x, wip, scoreDefaults:{ ...INIT_ADMIN.scoreDefaults, ...(x.scoreDefaults || {}) }, rules:{ ...DEFAULT_RULES, ...(x.rules || {}) } };
+}
 
 function Hint({ children }) { return <div style={{fontSize:12,color:C.textMid,marginBottom:14,lineHeight:1.5}}>{children}</div>; }
 function H({ children }) { return <div style={{fontSize:11,fontWeight:700,color:C.textSoft,textTransform:'uppercase',letterSpacing:'.06em',margin:'14px 0 8px'}}>{children}</div>; }
 
 export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave, onDemoToday, onReset, onClose }) {
   const [tab, setTab] = useState('rhythmus');
+  const [wipMode, setWipMode] = useState('entscheid');
   const [dAdmin, setAdmin] = useState(clone(admin));
   const [dCad, setCad] = useState(clone(cadence));
-  const [dOrg, setOrg] = useState(clone(org));
+  const [dOrg, setOrg] = useState(() => ({ units: DEFAULT_UNITS, capabilities: DEFAULT_CAPABILITIES, ...clone(org) }));
   const [dKpis, setKpis] = useState(clone(kpis));
   const [dDate, setDate] = useState(demoToday || '');
   const [confirmReset, setConfirmReset] = useState(false);
 
   const upd = (section,key,val) => setAdmin(p=>({...p,[section]:{...p[section],[key]:val}}));
+  const updWip = (key,val) => setAdmin(p=>({...p,wip:{...p.wip,[wipMode]:{...(p.wip?.[wipMode]||{}),[key]:val}}}));
+  const setUnit = (i, patch) => setOrg(p=>({ ...p, units: p.units.map((x,j)=>j===i?{...x,...patch}:x) }));
+  const setCap = (i, patch) => setOrg(p=>({ ...p, capabilities: p.capabilities.map((x,j)=>j===i?{...x,...patch}:x) }));
   const setSlot = (q, patch) => setCad(p=>({ ...p, slots: p.slots.map(sl=>sl.quarter===q?{...sl,...patch}:sl) }));
   const setPerson = (i, patch) => setOrg(p=>({ ...p, persons: p.persons.map((x,j)=>j===i?{...x,...patch}:x) }));
   const setHf = (i, patch) => setOrg(p=>({ ...p, hfs: p.hfs.map((x,j)=>j===i?{...x,...patch}:x) }));
@@ -37,14 +60,16 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
   const ids = dOrg.persons.map(p=>p.id);
   const idErrors = dOrg.persons.map((p,i)=>!/^[A-Z]{2,4}$/.test(p.id)?'2–4 Grossbuchstaben':ids.indexOf(p.id)!==i?'doppelt':null);
   const hfIds = dOrg.hfs.map(h=>h.id);
-  const valid = idErrors.every(e=>!e) && dOrg.persons.length>0 && dOrg.hfs.length>0 && new Set(hfIds).size===hfIds.length;
+  const unitIds = dOrg.units.map(u=>u.id);
+  const unitErrors = dOrg.units.map((u,i)=>!/^[A-Z]{2,4}$/.test(u.id)?'2–4 Grossbuchstaben':unitIds.indexOf(u.id)!==i?'doppelt':null);
+  const valid = idErrors.every(e=>!e) && unitErrors.every(e=>!e) && dOrg.units.some(u=>Number(u.level)===1) && dOrg.persons.length>0 && dOrg.hfs.length>0 && new Set(hfIds).size===hfIds.length;
   const annualCount = dCad.slots.filter(sl=>sl.type==='annual').length;
 
   const save = () => { if (!valid) return; onSave({ admin:dAdmin, cadence:normalizeCadence(dCad), org:dOrg, kpis:dKpis.map(k=>({...k, actual:Number(k.actual), target:Number(k.target), warn:Number(k.warn), targetMax:k.targetMax===''||k.targetMax==null?undefined:Number(k.targetMax)})) }); };
 
   return (<>
     <div style={{marginBottom:16}}>
-      <SegTabs value={tab} onChange={setTab} tabs={[['rhythmus','🔄 Rhythmus'],['org','🏢 Organisation'],['kpi','📊 KPIs'],['wip','🚦 WIP-Limits'],['score','⭐ Score'],['demo','🧪 Demo']]}/>
+      <SegTabs value={tab} onChange={setTab} tabs={[['rhythmus','🔄 Rhythmus & Gremien'],['org','🏢 Organisation'],['caps','🧱 Capabilities'],['kpi','📊 KPIs'],['wip','🚦 WIP-Limits'],['regeln','🔗 Regeln'],['score','⭐ Score'],['demo','🧪 Demo']]}/>
     </div>
 
     {tab==='rhythmus'&&(<>
@@ -68,6 +93,16 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
         ))}
       </div>
       {annualCount!==1&&<div style={{fontSize:11,color:C.coral,marginTop:6}}>Hinweis: {annualCount===0?'Kein':'Mehr als ein'} Jahres-Strategiereview geplant. Empfohlen ist genau einer.</div>}
+      <H>Formate und Gremien</H>
+      <Hint>Je Format ein frei benennbares Gremium. Reine Beschriftung: So lässt sich zeigen, dass ein bestehendes Gremium (z. B. «Strategiekreis» oder «Projektboard») einem Format entspricht.</Hint>
+      <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:10}}>
+        {FORMAT_ORDER.map(t=>(
+          <div key={t}><label style={s.label}>{FORMAT_META[t].icon} {dCad.titles?.[t]||FORMAT_META[t].label} · trägt {FORMAT_META[t].tiers.map(x=>`E${x}`).join('+')}</label>
+            <input style={inp} value={dCad.gremien?.[t]??DEFAULT_GREMIEN[t]} onChange={e=>setCad(p=>({...p,gremien:{...(p.gremien||{}),[t]:e.target.value}}))}/></div>
+        ))}
+      </div>
+      <label style={{...row,cursor:'pointer',marginBottom:6}}><input type="checkbox" checked={!!dAdmin.rules?.glMonthly} onChange={e=>upd('rules','glMonthly',e.target.checked)}/><span style={{flex:1,fontSize:12,fontWeight:600}}>Zusätzliches kurzes GL-Monatstreffen</span><span style={{fontSize:11,color:C.textSoft}}>nur aggregierte Ressort-Updates und eskalierte Abhängigkeiten</span></label>
+      <label style={{...row,cursor:'pointer'}}><input type="checkbox" checked={!!dAdmin.rules?.perspectiveEnabled} onChange={e=>upd('rules','perspectiveEnabled',e.target.checked)}/><span style={{flex:1,fontSize:12,fontWeight:600}}>Perspektiven-Schalter in der Kopfzeile</span><span style={{fontSize:11,color:C.textSoft}}>Filter, keine Berechtigung</span></label>
       <H>Titel der Formate (Agenda, Protokolle, Verlauf, Kalender)</H>
       <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8}}>
         {FORMAT_ORDER.map(t=>(
@@ -78,8 +113,21 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
     </>)}
 
     {tab==='org'&&(<>
-      <H>Rollen der Geschäftsleitung</H>
-      <Hint>Kürzel (2–4 Grossbuchstaben) dienen als Avatar. Ein Kürzel, das bereits Karten oder Initiativen hat, kann nicht geändert oder entfernt werden. ⭐ = moderiert die Formate.</Hint>
+      <H>Einheiten</H>
+      <Hint>Einheiten sind Stammdaten. Ebene 1 = Gremium der Gesamtstrategie (genau eines empfohlen), Ebene 2 = Einheit mit Teilstrategie. Kapazität in FTE je Periode, Grundlage für Auslastung und Eskalation.</Hint>
+      {dOrg.units.map((u,i)=>{ const used = usage.units?.[u.id] || 0; return (
+        <div key={i} style={{...row,marginBottom:6}}>
+          <div style={{width:70}}><input style={{...inp,padding:'5px 6px',fontWeight:700,borderColor:unitErrors[i]?C.coral:C.border}} disabled={used>0} value={u.id} onChange={e=>setUnit(i,{id:e.target.value.toUpperCase()})}/>{unitErrors[i]&&<div style={{fontSize:9,color:C.coral}}>{unitErrors[i]}</div>}</div>
+          <input style={{...inp,width:220,padding:'5px 8px'}} value={u.name} onChange={e=>setUnit(i,{name:e.target.value})} placeholder="Name"/>
+          <select style={{...inp,width:150,padding:'5px 6px'}} value={u.kind} onChange={e=>setUnit(i,{kind:e.target.value})}>{Object.entries(UNIT_KINDS).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
+          <select style={{...inp,width:70,padding:'5px 6px'}} value={u.level} onChange={e=>setUnit(i,{level:Number(e.target.value)})}><option value={1}>E1</option><option value={2}>E2</option></select>
+          <select style={{...inp,width:90,padding:'5px 6px'}} value={u.lead||''} onChange={e=>setUnit(i,{lead:e.target.value})}>{dOrg.persons.map(p=><option key={p.id} value={p.id}>{p.id}</option>)}</select>
+          <input type="number" step="0.5" min="0" title="Kapazität FTE" style={{...inp,width:70,padding:'5px 6px',textAlign:'right'}} value={u.capacityFte??0} onChange={e=>setUnit(i,{capacityFte:Number(e.target.value)||0})}/><span style={{fontSize:10,color:C.textSoft}}>FTE</span>
+          <button disabled={used>0} title={used>0?`${used} Verweise`:'entfernen'} onClick={()=>setOrg(o=>({...o,units:o.units.filter((_,j)=>j!==i)}))} style={{background:'none',border:`1px solid ${C.border}`,borderRadius:5,cursor:used>0?'not-allowed':'pointer',color:used>0?C.border:C.textSoft,padding:'2px 8px'}}>×</button>
+        </div>); })}
+      <button onClick={()=>setOrg(o=>({...o,units:[...o.units,{id:'',name:'',kind:'ressort',level:2,lead:o.persons[0]?.id,capacityFte:5}]}))} style={{...s.btn(C.bg,C.textMid,`1px dashed ${C.border}`),padding:'4px 10px',fontSize:11}}>+ Einheit</button>
+      <H>Personen</H>
+      <Hint>Personen gehören zu Einheiten. GL-Mitglieder (GL) bilden das Gremium für Qualitätscheck und Ziel-Abfrage. Kürzel (2–4 Grossbuchstaben) mit Verweisen sind gesperrt. ⭐ = moderiert die Formate.</Hint>
       {dOrg.persons.map((p,i)=>{
         const used = usage.persons[p.id] || 0;
         return (
@@ -89,6 +137,8 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
               <input style={{...inp,padding:'5px 6px',fontWeight:700,borderColor:idErrors[i]?C.coral:C.border}} disabled={used>0} value={p.id} onChange={e=>setPerson(i,{id:e.target.value.toUpperCase()})}/>
               {idErrors[i]&&<div style={{fontSize:9,color:C.coral}}>{idErrors[i]}</div>}
             </div>
+            <select style={{...inp,width:70,padding:'5px 6px'}} value={p.unitId||''} onChange={e=>setPerson(i,{unitId:e.target.value})}>{dOrg.units.map(u=><option key={u.id} value={u.id}>{u.id}</option>)}</select>
+            <label style={{fontSize:11,whiteSpace:'nowrap'}}><input type="checkbox" checked={!!p.gl} onChange={e=>setPerson(i,{gl:e.target.checked})}/> GL</label>
             <input style={{...inp,width:220,padding:'5px 8px'}} value={p.role} onChange={e=>setPerson(i,{role:e.target.value})} placeholder="Rolle"/>
             <input style={{...inp,flex:1,padding:'5px 8px',fontSize:11}} value={p.area} onChange={e=>setPerson(i,{area:e.target.value})} placeholder="Verantwortungsbereich"/>
             <label title="Moderation" style={{fontSize:13,cursor:'pointer'}}><input type="radio" name="mod" checked={!!p.mod} onChange={()=>setOrg(o=>({...o,persons:o.persons.map((x,j)=>({...x,mod:j===i}))}))}/>⭐</label>
@@ -96,7 +146,7 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
           </div>
         );
       })}
-      <button onClick={()=>setOrg(o=>({...o,persons:[...o.persons,{id:'',role:'',area:''}]}))} style={{...s.btn(C.bg,C.textMid,`1px dashed ${C.border}`),padding:'4px 10px',fontSize:11}}>+ Rolle</button>
+      <button onClick={()=>setOrg(o=>({...o,persons:[...o.persons,{id:'',role:'',area:'',unitId:o.units[1]?.id||o.units[0]?.id,gl:false}]}))} style={{...s.btn(C.bg,C.textMid,`1px dashed ${C.border}`),padding:'4px 10px',fontSize:11}}>+ Rolle</button>
 
       <H>Handlungsfelder</H>
       {dOrg.hfs.map((h,i)=>{
@@ -112,6 +162,29 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
         );
       })}
       <button onClick={()=>setOrg(o=>{ const n=Math.max(0,...o.hfs.map(h=>Number((h.id.match(/\d+/)||[0])[0])))+1; return {...o,hfs:[...o.hfs,{id:`HF${n}`,name:'Neues Handlungsfeld',focus:''}]}; })} style={{...s.btn(C.bg,C.textMid,`1px dashed ${C.border}`),padding:'4px 10px',fontSize:11}}>+ Handlungsfeld</button>
+    </>)}
+
+    {tab==='caps'&&(<>
+      <Hint>Capabilities als Stammdaten. Initiativen referenzieren 1–3 davon als «baut auf» oder «nutzt». Die Heatmap im Halbjahr markiert Capabilities, die viele nutzen, aber keine aufbaut.</Hint>
+      {dOrg.capabilities.map((c,i)=>(
+        <div key={c.id} style={{...row,marginBottom:6}}>
+          <span style={{width:50,fontSize:11,color:C.textSoft}}>{c.id}</span>
+          <input style={{...inp,padding:'5px 8px'}} value={c.name} onChange={e=>setCap(i,{name:e.target.value})}/>
+          <button onClick={()=>setOrg(o=>({...o,capabilities:o.capabilities.filter((_,j)=>j!==i)}))} style={{background:'none',border:`1px solid ${C.border}`,borderRadius:5,cursor:'pointer',color:C.textSoft,padding:'2px 8px'}}>×</button>
+        </div>
+      ))}
+      <button onClick={()=>setOrg(o=>({...o,capabilities:[...o.capabilities,{id:`cap${Date.now().toString(36)}`,name:'Neue Capability'}]}))} style={{...s.btn(C.bg,C.textMid,`1px dashed ${C.border}`),padding:'4px 10px',fontSize:11}}>+ Capability</button>
+    </>)}
+
+    {tab==='regeln'&&(<>
+      <Hint>Parameter der Abhängigkeitslogik und der Prüfregeln. Wirken sofort auf Propagation, Markierungen und Checks.</Hint>
+      <div style={{display:'flex',flexDirection:'column',gap:6}}>
+        <div style={row}><span style={{flex:1,fontSize:12}}>«gefährdet», wenn Fälligkeit näher als … Tage (und nicht vereinbart)</span><input type="number" min="1" style={num} value={dAdmin.rules.riskDays} onChange={e=>upd('rules','riskDays',parseInt(e.target.value)||21)}/></div>
+        <div style={row}><span style={{flex:1,fontSize:12}}>Zeitregel: offen seit mehr als … Wochen → eine Ebene höher sichtbar</span><input type="number" min="1" style={num} value={dAdmin.rules.staleWeeks} onChange={e=>upd('rules','staleWeeks',parseInt(e.target.value)||4)}/></div>
+        <div style={row}><span style={{flex:1,fontSize:12}}>Periode für Kapazität und Eskalation</span><select style={{...inp,width:140}} value={dAdmin.rules.capPeriod} onChange={e=>upd('rules','capPeriod',e.target.value)}><option value="quarter">Quartal</option><option value="month">Monat</option></select></div>
+        <label style={{...row,cursor:'pointer'}}><input type="checkbox" checked={!!dAdmin.rules.nachhaltigkeitRule} onChange={e=>upd('rules','nachhaltigkeitRule',e.target.checked)}/><span style={{flex:1,fontSize:12}}>Nachhaltigkeits-Check: jede Teilstrategie braucht mindestens eine Initiative oder Massnahme mit 🌱</span></label>
+        <div style={row}><span style={{flex:1,fontSize:12}}>Capability-Heatmap: markieren ab … nutzenden Initiativen ohne Aufbau</span><input type="number" min="1" style={num} value={dAdmin.rules.capThreshold} onChange={e=>upd('rules','capThreshold',parseInt(e.target.value)||2)}/></div>
+      </div>
     </>)}
 
     {tab==='kpi'&&(<>
@@ -144,19 +217,20 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
     </>)}
 
     {tab==='wip'&&(<>
-      <Hint>WIP-Limits bestimmen, wie viele Karten gleichzeitig in einer Spalte (je Swimlane) bzw. offen in einer Swimlane sein dürfen. <strong>0 = kein Limit.</strong></Hint>
+      <Hint>WIP-Limits gelten je Swimlane-Modus getrennt: Spalten je Swimlane-Zelle und offene Karten je Swimlane. <strong>0 = kein Limit.</strong></Hint>
+      <div style={{marginBottom:10}}><SegTabs value={wipMode} onChange={setWipMode} size={11} tabs={Object.entries(SWIM_MODE_LABELS)}/></div>
       <H>Kanban-Spalten (je Swimlane-Zelle)</H>
       <div style={{display:'flex',flexDirection:'column',gap:6}}>
         {COLS.filter(c=>c.id!=='done').map(c=>(
           <div key={c.id} style={row}><span style={{flex:1,fontSize:12}}>{c.label}</span>
-            <input type="number" min="0" max="20" style={num} value={dAdmin.wipLimits[c.id]??0} onChange={e=>upd('wipLimits',c.id,parseInt(e.target.value)||0)}/><span style={{fontSize:11,color:C.textSoft}}>Karten</span></div>
+            <input type="number" min="0" max="20" style={num} value={dAdmin.wip?.[wipMode]?.[c.id]??0} onChange={e=>updWip(c.id,parseInt(e.target.value)||0)}/><span style={{fontSize:11,color:C.textSoft}}>Karten</span></div>
         ))}
       </div>
       <H>Swimlanes (offene Karten gesamt)</H>
       <div style={{display:'flex',flexDirection:'column',gap:6}}>
-        {SWIMLANES.map(sl=>(
+        {(wipMode==='einheit'?(dOrg.units.length?dOrg.units:UNITS).map(u=>({id:u.id,label:u.name,icon:'🏢'})):wipMode==='hf'?HFS.map(h=>({id:h.id,label:h.label,icon:'🎯'})):SWIMLANES).map(sl=>(
           <div key={sl.id} style={row}><span style={{flex:1,fontSize:12}}>{sl.icon} {sl.label}</span>
-            <input type="number" min="0" max="40" style={num} value={dAdmin.wipLimits[`swimlane_${sl.id}`]??0} onChange={e=>upd('wipLimits',`swimlane_${sl.id}`,parseInt(e.target.value)||0)}/><span style={{fontSize:11,color:C.textSoft}}>Karten</span></div>
+            <input type="number" min="0" max="40" style={num} value={dAdmin.wip?.[wipMode]?.[`lane_${sl.id}`]??0} onChange={e=>updWip(`lane_${sl.id}`,parseInt(e.target.value)||0)}/><span style={{fontSize:11,color:C.textSoft}}>Karten</span></div>
         ))}
       </div>
     </>)}

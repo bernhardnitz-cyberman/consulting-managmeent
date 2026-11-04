@@ -6,16 +6,17 @@ import {
 
 // ══ STEUERUNGSRHYTHMUS: fünf Formate ═════════════════════════════
 export const FORMAT_META = {
-  annual:    { label:'Jahres-Strategiereview', short:'Strategie',  icon:'🧭', color:C.navy,   pale:C.navyP,   freq:'1× jährlich',  duration:'2 Tage (Klausur)', question:'Stimmt unsere Richtung noch?',                              level:'Handlungsfelder, Jahresziele, Leitgedanke', view:'year' },
-  halfyear:  { label:'Halbjahres-Review',      short:'Halbjahr',   icon:'⚖️', color:C.violet, pale:C.violetP, freq:'2× jährlich',  duration:'1 Tag',            question:'Ist unser Portfolio richtig priorisiert und finanziert?', level:'Initiativen-Portfolio, Ressourcen',         view:'halfyear' },
-  quarterly: { label:'Quartals-Workshop',      short:'Quartal',    icon:'🗓', color:C.teal,   pale:C.tealP,   freq:'4× jährlich',  duration:'1 bis 2 Tage',     question:'Was steuern wir im nächsten Quartal?',                    level:'Initiativen → Massnahmen',                  view:'quarterly' },
-  monthly:   { label:'Monatstreffen',          short:'Monat',      icon:'📋', color:C.blue,   pale:C.blueP,   freq:'monatlich',    duration:'½ bis 1 Tag',      question:'Was planen wir diesen Monat?',                            level:'Massnahmen, Kapazität',                     view:'monthly' },
-  weekly:    { label:'Wochenrunde',            short:'Woche',      icon:'⚡', color:C.amber,  pale:C.amberP,  freq:'wöchentlich',  duration:'2 Stunden',        question:'Was läuft, was blockiert?',                               level:'Aktivitäten',                               view:'weekly' },
+  annual:    { label:'Jahres-Strategiereview', short:'Strategie',  icon:'🧭', color:C.navy,   pale:C.navyP,   freq:'1× jährlich',  duration:'2 Tage (Klausur)', question:'Stimmt unsere Richtung noch?',                              level:'Handlungsfelder, Jahresziele, Leitgedanke', view:'year', tiers:[1], participants:'GL, optional Einheitsleitungen an Tag 2', question2:'Welche Handlungsfelder bedingen einander?' },
+  halfyear:  { label:'Halbjahres-Review',      short:'Halbjahr',   icon:'⚖️', color:C.violet, pale:C.violetP, freq:'2× jährlich',  duration:'1 Tag',            question:'Ist unser Portfolio richtig priorisiert und finanziert?', level:'Initiativen-Portfolio, Ressourcen',         view:'halfyear', tiers:[1], participants:'GL, Einheitsleitungen', question2:'Ist das Portfolio über alle Einheiten richtig priorisiert und finanziert?' },
+  quarterly: { label:'Quartals-Workshop',      short:'Quartal',    icon:'🗓', color:C.teal,   pale:C.tealP,   freq:'4× jährlich',  duration:'1 bis 2 Tage',     question:'Was steuern wir im nächsten Quartal?',                    level:'Initiativen → Massnahmen',                  view:'quarterly', tiers:[1,2], participants:'GL, Einheitsleitungen', question2:'Wer liefert wem?' },
+  monthly:   { label:'Monatstreffen',          short:'Monat',      icon:'📋', color:C.blue,   pale:C.blueP,   freq:'monatlich',    duration:'½ bis 1 Tag',      question:'Was planen wir diesen Monat?',                            level:'Massnahmen, Kapazität',                     view:'monthly', tiers:[2], participants:'Einheitsleitung, Massnahmenverantwortliche', question2:'Was brauchen wir von anderen?' },
+  weekly:    { label:'Wochenrunde',            short:'Woche',      icon:'⚡', color:C.amber,  pale:C.amberP,  freq:'wöchentlich',  duration:'2 Stunden',        question:'Was läuft, was blockiert?',                               level:'Aktivitäten',                               view:'weekly', tiers:[3], participants:'Teams', question2:'Blocker erfassen, Typ und Ziel zuordnen' },
 };
 export const FORMAT_ORDER = ['annual', 'halfyear', 'quarterly', 'monthly', 'weekly'];
 export const BIG_FORMATS = ['annual', 'halfyear', 'quarterly'];
 
 export const DEFAULT_TITLES = Object.fromEntries(FORMAT_ORDER.map(t => [t, FORMAT_META[t].label]));
+export const DEFAULT_GREMIEN = { annual:'Geschäftsleitung', halfyear:'Geschäftsleitung', quarterly:'GL und Einheitsleitungen', monthly:'Einheitsleitung', weekly:'Team' };
 
 export const DEFAULT_CADENCE = {
   replaceQuarterly: true,
@@ -26,6 +27,7 @@ export const DEFAULT_CADENCE = {
     { quarter:'Q4', type:'quarterly', month:12 },
   ],
   titles: DEFAULT_TITLES,
+  gremien: DEFAULT_GREMIEN,
 };
 
 export function normalizeCadence(c) {
@@ -37,9 +39,10 @@ export function normalizeCadence(c) {
     const type = ['annual', 'halfyear', 'quarterly'].includes(found.type) ? found.type : 'quarterly';
     return { quarter:q, type, month };
   });
-  return { replaceQuarterly: base.replaceQuarterly !== false, slots, titles: { ...DEFAULT_TITLES, ...(base.titles || {}) } };
+  return { replaceQuarterly: base.replaceQuarterly !== false, slots, titles: { ...DEFAULT_TITLES, ...(base.titles || {}) }, gremien: { ...DEFAULT_GREMIEN, ...(base.gremien || {}) } };
 }
 
+export function formatGremium(type) { return RT.gremien?.[type] || DEFAULT_GREMIEN[type] || ''; }
 export function formatTitle(type) { return RT.titles?.[type] || FORMAT_META[type]?.label || type; }
 
 export function slotForQuarter(cadence, q) { return cadence.slots.find(sl => sl.quarter === `Q${q}`); }
@@ -107,3 +110,10 @@ export function monthFormats(cadence, fiscalYear, month) {
   return { big, monthlyIntegrated: big.length > 0 };
 }
 
+
+// Teilstrategie-Phase (6.2): 4 bis 6 Wochen nach dem Jahres-Strategiereview
+export function tsPhaseMonths(cadence) {
+  const a = cadence.slots.find(sl => sl.type === 'annual');
+  if (!a) return [];
+  return [(a.month % 12) + 1];
+}

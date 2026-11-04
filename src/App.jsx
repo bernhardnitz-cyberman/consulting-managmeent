@@ -1,1 +1,1 @@
-export { default } from './board-v9-energie.jsx';
+export { default } from './board-v10-ebenen.jsx';
