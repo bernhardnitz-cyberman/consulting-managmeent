@@ -64,12 +64,12 @@ describe('KPI-Ampel', () => {
 
 describe('Demo-Daten und Rollup', () => {
   const D = buildDemoData(T);
-  it('enthält 12–16 Karten über alle Spalten, Swimlanes, HF und 5 Personen', () => {
+  it('enthält Karten über alle Spalten, Swimlanes, HF und 5 Einheiten', () => {
     expect(D.cards.length).toBeGreaterThanOrEqual(12);
     expect(new Set(D.cards.map(c => c.col)).size).toBe(6);
     expect(new Set(D.cards.map(c => c.swimlane)).size).toBe(3);
     expect(new Set(D.cards.map(c => c.hf)).size).toBe(5);
-    expect(new Set(D.cards.map(c => c.owner)).size).toBe(5);
+    expect(new Set(D.cards.map(c => c.unitId)).size).toBe(5);
   });
   it('keine hart codierten Jahreszahlen: Daten liegen um den Stichtag', () => {
     const D2 = buildDemoData('2030-05-20');
@@ -82,10 +82,10 @@ describe('Demo-Daten und Rollup', () => {
   });
   it('Rollup je Initiative, Ziel, HF', () => {
     const ini8 = D.initiatives.find(i => i.id === 'ini8');
-    expect(initiativeProgress(ini8, D.cards)).toEqual({ done:1, total:2, pct:50 });
+    expect(initiativeProgress(ini8, D.cards)).toEqual({ done:1, total:3, pct:33 });
     const g10 = D.annualStrategy.goals.find(g => g.id === 'g10');
-    expect(goalProgress(g10, D.initiatives, D.cards).pct).toBe(50);
-    expect(hfProgress('HF5', D.initiatives, D.cards).total).toBe(3);
+    expect(goalProgress(g10, D.initiatives, D.cards).pct).toBe(33);
+    expect(hfProgress('HF5', D.initiatives, D.cards).total).toBe(4);
   });
   it('Halbjahres-Entscheide der zwei letzten Reviews', () => {
     expect(D.halfYearReviews.map(r => r.period)).toEqual(['H1 2026', 'H2 2026']);

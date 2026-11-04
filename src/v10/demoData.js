@@ -1,4 +1,4 @@
-import { addDays, addMonths, monthKey, quarterLabel, makeISO, CONFIG } from './config.js';
+import { addDays, addMonths, monthKey, quarterLabel, makeISO, CONFIG, quarterOf, monthsOfQuarter, monthOf, yearOf } from './config.js';
 import { DEFAULT_CADENCE, lastEvents, nextEvent, periodOfEvent, planningYear, portfolioReviewTypes } from './cadence.js';
 
 // ══ BEISPIELDATEN «Energie Musterregion AG» ══════════════════════
@@ -8,7 +8,7 @@ import { DEFAULT_CADENCE, lastEvents, nextEvent, periodOfEvent, planningYear, po
 const ALL_TRUE = { understood:true, documented:true, decision:true, delegation:true, nextSteps:true, risks:true, communication:true };
 const qAll = (ids) => Object.fromEntries(ids.map(id => [id, { ...ALL_TRUE }]));
 
-export function buildDemoData(T, cadence = DEFAULT_CADENCE) {
+function buildBase(T, cadence = DEFAULT_CADENCE) {
   const d = (n) => addDays(T, n);
   const m = (n) => monthKey(addMonths(T, n));
   const PY = planningYear(cadence, T);
@@ -203,3 +203,150 @@ export function buildDemoData(T, cadence = DEFAULT_CADENCE) {
 
 export const DEMO_NOTE = `Alle Daten sind fiktiv (${CONFIG.orgName}).`;
 export { makeISO };
+
+// ══ v10: Einheiten, Teams, Teilstrategien, Abhängigkeiten ════════
+const OWNER_MAP = { CEO:'CEO', NE:'NPL', EP:'PRO', MK:'VTR', FD:'CTR' };
+
+function quarterStart(T, k = 0) {
+  const m0 = monthsOfQuarter(quarterOf(T))[0];
+  const y = m0 > monthOf(T) ? yearOf(T) - 1 : yearOf(T);
+  return addMonths(makeISO(y, m0, 1), 3 * k);
+}
+
+export function buildDemoData(T, cadence = DEFAULT_CADENCE) {
+  const B = buildBase(T, cadence);
+  const d = (n) => addDays(T, n);
+  const nq = (n) => addDays(quarterStart(T, 1), n);   // Tage ab Beginn des nächsten Quartals
+  const m = (n) => monthKey(addMonths(T, n));
+  const PY = B.annualStrategy.year;
+
+  // ── Jahresziele mit führender Einheit, zwei neue Ziele ──
+  const goalUnit = { g1:'NE', g2:'NE', g3:'NE', g4:'EP', g5:'EP', g6:'MK', g7:'GL', g8:'MK', g9:'EP', g10:'FD', g11:'GL' };
+  const goals = [
+    ...B.annualStrategy.goals.map(g => ({ ...g, ownerUnit: goalUnit[g.id] || 'GL' })),
+    { id:'g12', hf:'HF3', text:'Neue Produkte für Wärmepumpen und Speicher im Markt', kpiId:'kunden', target:'2 Produkte lanciert', status:'auf-kurs', ownerUnit:'MK' },
+    { id:'g13', hf:'HF2', text:'Speicherangebot für Gewerbekunden geprüft', kpiId:'', target:'Entscheid GL', status:'offen', ownerUnit:'EP' },
+  ];
+
+  // ── Initiativen: Einheit, Teilstrategie, Art, Gate, Capabilities, Nachhaltigkeit ──
+  const iniX = {
+    ini1:  { unitId:'NE', goalId:'g1',  caps:[['cap1','builds'],['cap2','uses']] },
+    ini2:  { unitId:'NE', goalId:'g2',  caps:[['cap3','builds']] },
+    ini3:  { unitId:'EP', goalId:'g4',  caps:[['cap7','uses'],['cap2','uses']], nachhaltigkeit:true, nachhaltigkeitBezug:'Wesentlichkeitsthema Erneuerbare Energie' },
+    ini4:  { unitId:'EP', goalId:'g5',  kind:'pruefung', outcome:'offen', caps:[['cap7','uses']], nachhaltigkeit:true, nachhaltigkeitBezug:'Dekarbonisierung Wärme' },
+    ini5:  { unitId:'MK', goalId:'g6',  kind:'produkt', gate:'entwicklung', postLaunchKpi:{ label:'LEG-Verträge', target:3, periods:[] }, participatingUnits:['NE'], caps:[['cap4','uses'],['cap3','uses'],['cap2','uses']] },
+    ini6:  { unitId:'GL', goalId:'g7',  kind:'pruefung', outcome:'offen', participatingUnits:['MK','FD'], caps:[['cap8','uses']] },
+    ini7:  { unitId:'MK', goalId:'g8',  caps:[['cap4','uses']], nachhaltigkeit:true, nachhaltigkeitBezug:'Energieeffizienz bei Kunden' },
+    ini10: { unitId:'EP', goalId:'g9',  caps:[['cap8','builds']] },
+    ini11: { unitId:'GL', goalId:'',    caps:[] },
+    ini8:  { unitId:'FD', goalId:'g10', participatingUnits:['NE'], caps:[['cap9','builds']] },
+    ini9:  { unitId:'GL', goalId:'g11', caps:[['cap10','builds']] },
+  };
+  const tsId = (u) => `TS-${u}-${PY}`;
+  const initiatives = [
+    ...B.initiatives,
+    { id:'ini12', hf:'HF3', title:'Dynamischer Tarif für Wärmepumpen', owner:'MK', status:'aktiv', from:m(-10), to:m(2), budget:120, desc:'Zeitvariabler Tarif mit Steuerung von Wärmepumpen.', ergebnis:'Produkt im Markt', created:addDays(`${m(-10)}-01`, 0), completed:null },
+    { id:'ini13', hf:'HF2', title:'Batteriespeicher-Angebot für Gewerbe', owner:'EP', status:'geplant', from:m(2), to:m(10), budget:80, desc:'Angebot Speicher plus Optimierung für Gewerbekunden.', ergebnis:'Entscheid über Markteinführung', created:d(-5), completed:null },
+  ].map(i => {
+    const x = { ...iniX[i.id] };
+    if (i.id === 'ini12') Object.assign(x, { unitId:'MK', goalId:'g12', kind:'produkt', gate:'markt', postLaunchKpi:{ label:'Verträge Wärmepumpen-Tarif', target:400, periods:[{ period:quarterLabel(addMonths(T, -3)), value:180 }] }, caps:[['cap4','uses'],['cap5','uses'],['cap6','builds']] });
+    if (i.id === 'ini13') Object.assign(x, { unitId:'EP', goalId:'g13', kind:'produkt', gate:'exploration', postLaunchKpi:{ label:'Pilotkunden', target:5, periods:[] }, caps:[['cap5','uses'],['cap6','builds']], nachhaltigkeit:true, nachhaltigkeitBezug:'Flexibilität für erneuerbare Energie' });
+    const unitId = x.unitId || 'GL';
+    return {
+      ...i, unitId, tsId:tsId(unitId), goalId:x.goalId ?? i.goalId ?? '', participatingUnits:x.participatingUnits || [],
+      kind:x.kind || 'intern', gate:x.gate || null, outcome:x.outcome || null, postLaunchKpi:x.postLaunchKpi || null,
+      capabilities:(x.caps || []).map(([capId, mode]) => ({ capId, mode })),
+      nachhaltigkeit:!!x.nachhaltigkeit, nachhaltigkeitBezug:x.nachhaltigkeitBezug || '', verzoegert:false,
+    };
+  });
+
+  // ── Teilstrategien ──
+  const contrib = (goalId, contributionText, kpiId = null, target = null) => ({ goalId, contributionText, kpiId, target });
+  const teilstrategien = [
+    { id:tsId('GL'), unitId:'GL', year:PY, leitsatz:'Gemeinsame Initiativen der Geschäftsleitung bündeln und Entscheide rechtzeitig fällen.', status:'verabschiedet',
+      contributions:[contrib('g7','Szenarioplan Marktöffnung mit allen Einheiten erarbeiten'), contrib('g11','Arbeitgeberprofil Technik schärfen')],
+      ownPriorities:[{ id:'p1', text:'Eigentümergespräch vorbereiten' }], resourcePlan:{ fteCommitted:1.5, budget:180 }, reviewedAt:null },
+    { id:tsId('NE'), unitId:'NE', year:PY, leitsatz:'Netz vorausschauend für dezentrale Einspeisung ausbauen und Anschlussgesuche schnell bearbeiten.', status:'abgestimmt',
+      contributions:[contrib('g1','Netzentwicklungsplan 2030 erarbeiten und dem VR vorlegen','netzinv','90–105 %'), contrib('g2','Smart-Meter-Rollout Etappe 3 abschliessen','smartmeter','≥ 65 %')],
+      ownPriorities:[{ id:'p1', text:'Durchlaufzeit PV-Anschlussgesuche halbieren' }, { id:'p2', text:'Montagekapazität sichern' }], resourcePlan:{ fteCommitted:10, budget:2580 }, reviewedAt:null },
+    { id:tsId('EP'), unitId:'EP', year:PY, leitsatz:'Eigenproduktion erneuerbar ausbauen und die Grundversorgung sicher beschaffen.', status:'abgestimmt',
+      contributions:[contrib('g4','PV-Ausbau Gemeindeliegenschaften','zubau','≥ 5 MW'), contrib('g5','Machbarkeit Wärmeverbund klären'), contrib('g9','Tranchenbeschaffung umsetzen','beschaffung','≥ 90 %'), contrib('g13','Speicherangebot prüfen')],
+      ownPriorities:[{ id:'p1', text:'Lieferketten Wechselrichter absichern' }], resourcePlan:{ fteCommitted:7, budget:1390 }, reviewedAt:null },
+    { id:tsId('MK'), unitId:'MK', year:PY, leitsatz:'Mit neuen Produkten Kundinnen und Kunden für die Energiewende gewinnen.', status:'entwurf',
+      contributions:[contrib('g6','LEG-Produkt mit drei Pilotgemeinschaften'), contrib('g8','Effizienzprogramme für Haushalte und Gewerbe','effizienz','100 %'), contrib('g12','Wärmepumpen-Tarif skalieren')],
+      ownPriorities:[{ id:'p1', text:'Kundenservice für neue Produkte befähigen' }], resourcePlan:{ fteCommitted:9, budget:690 }, reviewedAt:null },
+    { id:tsId('FD'), unitId:'FD', year:PY, leitsatz:'Kritische Infrastruktur digital absichern und die Organisation datenbasiert steuern.', status:'entwurf',
+      contributions:[contrib('g10','Cyber-Resilienz Netzleitstelle nachweisen','cyber','0'), contrib('g11','Digitale Rekrutierung für Technikberufe')],
+      ownPriorities:[{ id:'p1', text:'Security Operations Center als Dienstleistung' }], resourcePlan:{ fteCommitted:5, budget:480 }, reviewedAt:null },
+  ];
+
+  // ── Massnahmen: Einheit, Team-Verantwortung, Termin, FTE-Bedarf ──
+  const cardX = {
+    c1:{ unitId:'NE', owner:'NPL', due:nq(40), fte:3.5 }, c2:{ unitId:'NE', owner:'NPL', due:nq(20), fte:2, nh:'Netzanschluss erneuerbarer Anlagen' },
+    c3:{ unitId:'NE', owner:'MES', due:nq(30), fte:1.5 }, c4:{ unitId:'NE', owner:'NPL', due:d(10), fte:1 },
+    c5:{ unitId:'EP', owner:'PRO', due:d(-30), fte:0.5 }, c6:{ unitId:'EP', owner:'PRO', due:nq(50), fte:0.5 },
+    c7:{ unitId:'EP', owner:'HAN', due:d(20), fte:0.5 }, c8:{ unitId:'MK', owner:'VTR', due:nq(25), fte:1.5 },
+    c9:{ unitId:'MK', owner:'VTR', due:nq(45), fte:1 }, c10:{ unitId:'GL', owner:'CEO', due:nq(30), fte:0.5 },
+    c11:{ unitId:'MK', owner:'EDL', due:d(40), fte:1.5, nh:'Energieeffizienz' }, c12:{ unitId:'GL', owner:'CEO', due:d(15), fte:0.3 },
+    c13:{ unitId:'FD', owner:'ICT', due:d(25), fte:0.8 }, c14:{ unitId:'FD', owner:'ICT', due:d(-21), fte:1 },
+    c15:{ unitId:'GL', owner:'CEO', due:nq(60), fte:0.3 }, c16:{ unitId:'MK', owner:'VTR', due:d(-10), fte:0.2 },
+    c17:{ unitId:'EP', owner:'PRO', due:nq(15), fte:1, nh:'Erneuerbare Eigenproduktion' },
+  };
+  const akt = (id, title, owner, col, effort = 1) => ({ id, title, owner, col, effort });
+  const newCards = [
+    { id:'c18', title:'LEG-Pilotgebiete: Netzanschluss und Messkonzept prüfen', hf:'HF1', initiativeId:'ini1', owner:'NPL', prio:'wichtig', swimlane:'gemeinsam', col:'geplant', effort:3, created:d(-14),
+      desc:'Netzseitige Prüfung für die drei LEG-Pilotgebiete von MK', aktivitaeten:[akt('a50','Netzdaten der Pilotgebiete zusammenstellen','NPL','in-arbeit',1), akt('a51','Messkonzept mit Messwesen abstimmen','MES','offen',1)] },
+    { id:'c19', title:'OT-Monitoring Etappe 2 vorbereiten', hf:'HF5', initiativeId:'ini8', owner:'ICT', prio:'mittel', swimlane:'bereichsspezifisch', col:'analyse', effort:2, created:d(-46),
+      desc:'Überwachung der Betriebsnetze ausweiten', aktivitaeten:[akt('a52','Anforderungen aus Krisenübung übernehmen','ICT','offen',1)] },
+    { id:'c20', title:'LEG-Abrechnung: Messdaten-Schnittstelle spezifizieren', hf:'HF3', initiativeId:'ini5', owner:'VTR', prio:'mittel', swimlane:'bereichsspezifisch', col:'geplant', effort:2, created:d(-16),
+      desc:'Lastgangdaten der LEG-Mitglieder für die interne Verrechnung', aktivitaeten:[akt('a53','Datenformat mit Messwesen klären','VTR','offen',0.5), akt('a54','Abrechnungslogik mit Controlling prüfen','CTR','offen',0.5)] },
+  ].map(c => ({ qChecks:{}, retro:null, log:[{ date:c.created, action:'Erstellt', by:c.owner }], completed:null, ...c }));
+  const newX = { c18:{ unitId:'NE', owner:'NPL', due:nq(20), fte:2 }, c19:{ unitId:'FD', owner:'ICT', due:nq(60), fte:1 }, c20:{ unitId:'MK', owner:'VTR', due:nq(35), fte:0.8 } };
+  const cards = [...B.cards, ...newCards].map(c => {
+    const x = cardX[c.id] || newX[c.id] || { unitId:'GL', owner:c.owner, due:d(30), fte:0.5 };
+    return {
+      ...c, unitId:x.unitId, owner:x.owner, dueDate:x.due, baselineDue:x.due, fteDemand:x.fte, verzoegert:false,
+      nachhaltigkeit:!!x.nh, nachhaltigkeitBezug:x.nh || '',
+      aktivitaeten:(c.aktivitaeten || []).map(a => ({ ...a, owner: OWNER_MAP[a.owner] ? (a.owner === c.owner || x.unitId === a.owner ? x.owner : OWNER_MAP[a.owner]) : a.owner })),
+      log:(c.log || []).map(l => ({ ...l, by: l.by ? x.owner : l.by })),
+    };
+  });
+  // Qualitätscheck-Haken gehören weiter den GL-Mitgliedern (Schlüssel CEO, NE, EP, MK, FD)
+
+  // ── Abhängigkeiten (5.6) ──
+  const annualEv = lastEvents(cadence, T, 'annual', 1)[0];
+  const dep = (o) => ({ toKind:'item', ownerPerson:null, escalatedTo:null, escalatedAt:null, note:'', fteDemand:null, links:{}, ...o });
+  const deps = [
+    dep({ id:'DEP-0001', fromId:'c2',  toId:'c1', type:'liefert',   identifiedTier:3, identifiedIn:'weekly', identifiedAt:d(-10), neededBy:nq(10), status:'offen',      ownerUnit:'NE', description:'Engpassliste aus der Lastflussanalyse für das Schnellverfahren' }),
+    dep({ id:'DEP-0002', fromId:'c9',  toId:'c8', type:'liefert',   identifiedTier:3, identifiedIn:'weekly', identifiedAt:d(-6),  neededBy:nq(30), status:'vereinbart', ownerUnit:'MK', description:'Mengengerüst der Pilotgemeinschaften für das Tarifmodell' }),
+    dep({ id:'DEP-0003', fromId:'c19', toId:'c13', type:'blockiert', identifiedTier:3, identifiedIn:'weekly', identifiedAt:d(-45), neededBy:nq(20), status:'offen',      ownerUnit:'FD', description:'Erkenntnisse der Krisenübung bestimmen die Monitoring-Anforderungen' }),
+    dep({ id:'DEP-0004', fromId:'c8',  toId:'c18', type:'liefert',  identifiedTier:3, identifiedIn:'weekly', identifiedAt:d(-12), neededBy:nq(5),  status:'gefaehrdet', ownerUnit:'NE', description:'Netzanschlussprüfung der drei LEG-Pilotgebiete; NE priorisiert nach Netzausbauplan' }),
+    dep({ id:'DEP-0005', fromId:'c20', toId:'c3', type:'liefert',   identifiedTier:3, identifiedIn:'monthly', identifiedAt:d(-15), neededBy:nq(40), status:'offen',     ownerUnit:'NE', description:'Lastgangdaten der Smart Meter für die LEG-Abrechnung' }),
+    dep({ id:'DEP-0006', fromId:'c17', toId:'c2', type:'liefert',   identifiedTier:3, identifiedIn:'weekly', identifiedAt:d(-8),  neededBy:nq(15), status:'offen',      ownerUnit:'NE', description:'Netzanschlusszusagen für acht Dachanlagen' }),
+    dep({ id:'DEP-0007', fromId:'ini5', toId:'NE', toKind:'unit', type:'benoetigt_ressource', identifiedTier:2, identifiedIn:'monthly', identifiedAt:d(-20), neededBy:nq(45), status:'offen', ownerUnit:'NE', fteDemand:4, description:'Netzplanung und Montage für den LEG-Rollout' }),
+    dep({ id:'DEP-0008', fromId:'c11', toId:'GL', toKind:'unit', type:'benoetigt_entscheid', identifiedTier:3, identifiedIn:'monthly', identifiedAt:d(-14), neededBy:d(25), status:'offen', ownerUnit:'GL', description:'Nachweiskauf als Rückfalloption für das Effizienzziel' }),
+    dep({ id:'DEP-0009', fromId:'HF2', toId:'HF4', type:'wirkt_auf', identifiedTier:1, identifiedIn:'annual', identifiedAt:annualEv ? annualEv.date : d(-50), neededBy:null, status:'offen', ownerUnit:'GL', links:{ EP:['ini3'] }, description:'Ausbau der Eigenproduktion verändert Beschaffungsbedarf und Anteil inländischer erneuerbarer Energie in der Grundversorgung' }),
+    dep({ id:'DEP-0010', fromId:'c7',  toId:'FD', toKind:'unit', type:'liefert', identifiedTier:3, identifiedIn:'quarterly', identifiedAt:d(-30), neededBy:d(12), status:'vereinbart', ownerUnit:'FD', description:'Risikobericht Controlling als Grundlage für die letzte Tranche' }),
+    dep({ id:'DEP-0011', fromId:'ini3', toId:'ini1', type:'liefert', identifiedTier:2, identifiedIn:'quarterly', identifiedAt:d(-35), neededBy:nq(60), status:'vereinbart', ownerUnit:'NE', description:'Ausbaupfad Netzebene 7 für die PV-Standorte' }),
+  ];
+
+  // ── Ressort-Updates je Einheit ──
+  const toUnit = { CEO:'GL', NE:'NE', EP:'EP', MK:'MK', FD:'FD' };
+  const ressorts = Object.fromEntries(Object.entries(B.ressorts).map(([pid, r]) => [toUnit[pid] || pid, {
+    period: monthKey(T), status:r.status, highlights:r.highlights, risiken:r.risiken, dismissed:[],
+    entscheide: r.entscheid ? [{ id:`e-${pid}`, text:r.entscheid, urgent:!!r.entscheidUrgent, itemId:null, dependencyId:null }] : [],
+  }]));
+
+  // ── Entscheidungsregister ──
+  const halfEv = lastEvents(cadence, T, ['halfyear', 'annual'], 2)[0];
+  const decisions = [
+    annualEv && { id:'dec1', date:annualEv.date, format:'annual', tier:1, unitId:'GL', itemId:null, dependencyId:null, text:`Handlungsfelder bestätigt, Jahresziele ${PY} verabschiedet`, kind:'entscheid', owner:'CEO', dueDate:null, status:'umgesetzt' },
+    annualEv && { id:'dec2', date:annualEv.date, format:'annual', tier:1, unitId:'GL', itemId:'ini9', dependencyId:null, text:'Initiative Arbeitgeberprofil Technik pausiert', kind:'entscheid', owner:'CEO', dueDate:null, status:'umgesetzt' },
+    halfEv && { id:'dec3', date:halfEv.date, format:'halfyear', tier:1, unitId:'GL', itemId:'ini2', dependencyId:null, text:'Smart-Meter-Rollout beschleunigen, externe Montage prüfen', kind:'entscheid', owner:'NE', dueDate:addDays(halfEv.date, 60), status:'offen' },
+    { id:'dec4', date:d(-20), format:'monthly', tier:2, unitId:'MK', itemId:'c11', dependencyId:null, text:'Förderprogramm Umwälzpumpen lanciert', kind:'kenntnisnahme', owner:'MK', dueDate:null, status:'umgesetzt' },
+    { id:'dec5', date:d(-50), format:'quarterly', tier:2, unitId:'NE', itemId:'c18', dependencyId:null, text:'Messkonzept LEG mit MK klären', kind:'vertagt', owner:'NE', dueDate:d(-20), status:'offen' },
+  ].filter(Boolean);
+
+  // Kapazität je Person: Vorlage für Teammitglieder ergänzt capacityFor() automatisch
+  return { ...B, initiatives, cards, ressorts, annualStrategy:{ ...B.annualStrategy, goals }, teilstrategien, deps, decisions };
+}
