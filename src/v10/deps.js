@@ -23,7 +23,8 @@ export const DEFAULT_DEP_SETTINGS = { riskDays:21, staleWeeks:4, capPeriod:'quar
 
 // Format → Ebenen, die es trägt
 export const FORMAT_TIERS = { weekly:[3], monthly:[2], quarterly:[1, 2], halfyear:[1], annual:[1] };
-export const VIEW_FORMAT = { year:'annual', halfyear:'halfyear', quarterly:'quarterly', unit:'monthly', monthly:'monthly', weekly:'weekly', deps:'monthly', cockpit:'monthly', history:'monthly' };
+export const VIEW_FORMAT = { year:'annual', halfyear:'halfyear', quarterly:'quarterly', unit:'monthly', monthly:'monthly', weekly:'weekly', deps:'monthly', cockpit:'monthly', history:'monthly',
+  steuerung:'monthly', ausrichtung:'annual', vorhaben:'quarterly', zusagen:'monthly', beschluesse:'quarterly', formate:'monthly', verlauf:'monthly' };
 
 const daysBetween = (a, b) => Math.round((parseISO(b) - parseISO(a)) / 86400000);
 

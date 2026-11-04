@@ -12,6 +12,8 @@ export const FORMAT_META = {
   monthly:   { label:'Monatstreffen',          short:'Monat',      icon:'📋', color:C.blue,   pale:C.blueP,   freq:'monatlich',    duration:'½ bis 1 Tag',      question:'Was planen wir diesen Monat?',                            level:'Massnahmen, Kapazität',                     view:'monthly', tiers:[2], participants:'Einheitsleitung, Massnahmenverantwortliche', question2:'Was brauchen wir von anderen?' },
   weekly:    { label:'Wochenrunde',            short:'Woche',      icon:'⚡', color:C.amber,  pale:C.amberP,  freq:'wöchentlich',  duration:'2 Stunden',        question:'Was läuft, was blockiert?',                               level:'Aktivitäten',                               view:'weekly', tiers:[3], participants:'Teams', question2:'Blocker erfassen, Typ und Ziel zuordnen' },
 };
+// Teilstrategie-Review je Einheit (Paket F), kein Slot im Jahreskalender
+FORMAT_META.tsreview = { label:'Teilstrategie-Review', short:'TS-Review', icon:'🧩', color:C.green, pale:C.greenP, freq:'1× jährlich je Einheit', duration:'½ Tag', question:'Wirkt unsere Übersetzung der Strategie?', level:'Teilstrategie, Initiativen', view:'formate', tiers:[2], participants:'Einheitsleitung', question2:'Was schlagen wir der GL vor?' };
 export const FORMAT_ORDER = ['annual', 'halfyear', 'quarterly', 'monthly', 'weekly'];
 export const BIG_FORMATS = ['annual', 'halfyear', 'quarterly'];
 

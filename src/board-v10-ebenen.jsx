@@ -1,4 +1,4 @@
-import { useState, useEffect, useContext } from "react";
+import { useState, useContext } from "react";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine } from "recharts";
 
 import { CONFIG, getTodayISO, setTodayOverride, hasTodayOverride, isoWeek, quarterOf, quarterLabel, monthName, monthKey, formatDate, formatShort, formatMonthYear, mondayOf, addDays, addMonths, MONTH_SHORT, MONTH_NAMES, weekdayShort, monthOf, isValidISO } from './v10/config.js';
@@ -11,9 +11,11 @@ import {
 import { analyze, VIEW_FORMAT } from './v10/deps.js';
 import { readV9, migrateV9 } from './v10/migrate.js';
 import { BoardCtx, parsePerspective, FOREGROUND } from './v10/ctx.js';
-import { DependencyDialog, ItemDepsSection, DepAgendaPanel, DepsView, UnitView, RessortUnitCard, DecisionCapture, DecisionRegister, PerspectiveSelect, UnitChip, TierChip, UnitLoadPanel, DependencyMatrix } from './v10/LevelViews.jsx';
+import { DependencyDialog, ItemDepsSection, DepAgendaPanel, UnitView, RessortUnitCard, DecisionRegister, PerspectiveSelect, UnitChip, TierChip, UnitLoadPanel, DependencyMatrix } from './v10/LevelViews.jsx';
+import { PREP_CHECKS, decisionNeeds, alignment as computeAlignment, normalizeDecision, nextFormat, cycleEvents, sessionKey, DEFAULT_COMPETENCE, hasLever, prepSummary, daysUntil, TS_REVIEW_LEAD_DAYS } from './v10/process.js';
+import { SteuerungView, AusrichtungView, VorhabenView, ZusagenView, BeschluesseView, FormateView, GuidedRun, VorlageForm, AlignmentNumbers, UCChip } from './v10/ProcessViews.jsx';
 import { DEFAULT_KPIS, normalizeKpis, kpiStatus, kpiDelta, kpiTargetLabel, fmtNum } from './v10/kpis.js';
-import { DEFAULT_CADENCE, FORMAT_META, FORMAT_ORDER, normalizeCadence, formatTitle, replacedBy, nextEvent, periodOfEvent, planningYear, portfolioReviewTypes } from './v10/cadence.js';
+import { DEFAULT_CADENCE, FORMAT_META, FORMAT_ORDER, normalizeCadence, formatTitle, replacedBy, nextEvent, planningYear } from './v10/cadence.js';
 import { agendaFor, withTimes, totalMinutes } from './v10/agendas.js';
 import { initiativeProgress, hfProgress } from './v10/rollup.js';
 import { buildDemoData } from './v10/demoData.js';
@@ -185,7 +187,7 @@ function InitiativeModal({ ini, defaultHf, defaultUnit, goals, teilstrategien, y
         <div><label style={s.label}>Beitrag zu Jahresziel</label><select style={sel} value={f.goalId||''} onChange={e=>up({goalId:e.target.value})}><option value="">— ohne Zielbezug —</option>{contribGoals.map(g=><option key={g.id} value={g.id}>{hf(g.hf).short} · {g.text.slice(0,44)}</option>)}</select></div>
         {!goal&&<div><label style={s.label}>Handlungsfeld</label><select style={sel} value={f.hf} onChange={e=>up({hf:e.target.value})}>{HFS.map(h=><option key={h.id} value={h.id}>{h.label}</option>)}</select></div>}
         <div><label style={s.label}>Verantwortlich</label><select style={sel} value={f.owner||''} onChange={e=>up({owner:e.target.value})}><option value="">— Leitung der Einheit —</option>{PERSONS.map(p=><option key={p.id} value={p.id}>{p.id} – {p.role}</option>)}</select></div>
-        <div><label style={s.label}>Status</label><select style={sel} value={f.status} onChange={e=>up({status:e.target.value})}>{INI_STATUS.map(st=><option key={st.id} value={st.id}>{st.label}</option>)}</select></div>
+        <div><label style={s.label}>Status</label><select style={sel} value={f.status} onChange={e=>up({status:e.target.value})}>{INI_STATUS.filter(st=>!['pausiert','gestoppt'].includes(st.id)||st.id===f.status).map(st=><option key={st.id} value={st.id}>{st.label}</option>)}</select><div style={{fontSize:9,color:C.textSoft}}>Pausieren und Stoppen nur über Beschluss (Vorhaben)</div></div>
         <div><label style={s.label}>Von</label><input type="month" style={inp} value={f.from} onChange={e=>up({from:e.target.value})}/></div>
         <div><label style={s.label}>Bis</label><input type="month" style={inp} value={f.to} onChange={e=>up({to:e.target.value})}/></div>
         <div><label style={s.label}>Budget (kCHF)</label><input type="number" min="0" style={inp} value={f.budget||0} onChange={e=>up({budget:Number(e.target.value)||0})}/></div>
@@ -211,6 +213,7 @@ function InitiativeModal({ ini, defaultHf, defaultUnit, goals, teilstrategien, y
           <label style={{fontSize:12,color:C.coral}}><input type="checkbox" checked={!!f.verzoegert} onChange={e=>up({verzoegert:e.target.checked})}/> ⏰ verzögert</label>
         </div>
       </div>
+      {ini&&(ini.guidance||[]).length>0&&<div style={{background:C.navyP,borderRadius:6,padding:'6px 10px',marginBottom:8,fontSize:11}}>{ini.guidance.slice().reverse().map((g,i)=><div key={i}>🧭 {g.text} <span style={{color:C.textSoft}}>({formatShort(g.date)}, {g.by})</span></div>)}</div>}
       {ini&&<ItemDepsSection itemId={ini.id}/>}
       <div style={{display:'flex',justifyContent:'flex-end',gap:8,marginTop:16,paddingTop:12,borderTop:`1px solid ${C.border}`}}>
         <button onClick={onClose} style={s.btn(C.bg,C.textMid,`1px solid ${C.border}`)}>Abbrechen</button>
@@ -374,6 +377,7 @@ function ViewCardModal({ card, initiatives, onClose, moveCard, setModal, onUpdat
           <div style={{fontSize:11,color:C.textMid}}>✅ {card.retro.gut}</div>
         </div>
       )}
+      {ini&&(ini.guidance||[]).length>0&&<div style={{background:C.navyP,borderLeft:`3px solid ${C.navy}`,borderRadius:6,padding:'6px 10px',marginBottom:8,fontSize:11}}>🧭 <strong>Guidance der GL zur Initiative:</strong> {ini.guidance.at(-1).text} <span style={{color:C.textSoft}}>({formatShort(ini.guidance.at(-1).date)}, {ini.guidance.at(-1).by})</span></div>}
       <ItemDepsSection itemId={card.id} initiativeId={card.initiativeId}/>
       {blocked&&openCount>0&&(
         <div style={{background:C.coralP,border:`1px solid ${C.coral}`,borderRadius:8,padding:'10px 14px',marginBottom:12,marginTop:10}}>
@@ -533,6 +537,7 @@ function KanbanCard({ card, initiatives, onClick }) {
         <PrioTag prio={card.prio}/>
         {(depOut+depIn)>0&&<span title={`braucht ${depOut} · wird gebraucht ${depIn}`} style={{fontSize:9,color:C.navy,fontWeight:700}}>🔗 {depOut}↗ {depIn}↙</span>}
         {hint&&<span title="Initiative liefert an andere oder braucht von anderen Einheiten" style={{fontSize:9,color:C.blue}}>↔</span>}
+        {ini&&(ini.guidance||[]).length>0&&<span title={`Guidance: ${ini.guidance.at(-1).text}`} style={{fontSize:9}}>🧭</span>}
         {card.nachhaltigkeit&&<span title="Nachhaltigkeit" style={{fontSize:9}}>🌱</span>}
         <span style={{fontSize:9,color:C.textSoft,marginLeft:'auto'}}>{card.dueDate?formatShort(card.dueDate).slice(0,6):''}</span>
         {aktTotal>0&&<span style={{fontSize:9,color:aktDone===aktTotal?C.green:aktDone>0?C.amber:C.textSoft,fontWeight:600}}>✅ {aktDone}/{aktTotal}</span>}
@@ -1117,7 +1122,7 @@ function HistoryView({ cards, sessions, scores, initiatives, reviews }) {
 }
 
 // ══ COCKPIT ══════════════════════════════════════════════════════
-function KpiCard({ kpi, mini=false }) {
+function KpiCard({ kpi, mini=false, noLever }) {
   const st = kpiStatus(kpi); const tc = AMPEL[st]; const delta = kpiDelta(kpi);
   const dc = delta.better==null?C.textSoft:delta.better?'#3B6D11':'#A32D2D';
   return (
@@ -1134,13 +1139,18 @@ function KpiCard({ kpi, mini=false }) {
         <div style={{flex:1,height:20,display:'flex',alignItems:'center'}}><Sparkline data={kpi.trend} color={tc.color}/></div>
       </div>
       <div style={{fontSize:10,color:C.textSoft,marginTop:4}}>{kpiTargetLabel(kpi)}</div>
+      {noLever&&<div style={{fontSize:9,color:C.amber,fontWeight:700,marginTop:3}}>kein Hebel in der Kaskade</div>}
     </div>
   );
 }
 
-function CockpitView({ ressorts, cards, setView, kpis, cadence, todayISO }) {
+function CockpitView({ ressorts, cards, setView, kpis, cadence, todayISO, initialTab }) {
   const B = useBoardCtx();
-  const [tab,setTab]=useState('overview');
+  const [tab,setTab]=useState(initialTab||'overview');
+  const nxt = nextFormat(cadence, todayISO, B.persp, unitsL2().map(u=>u.id), B.isDone);
+  const nsum = nxt ? prepSummary(B.prepFor(nxt.type, nxt, nxt.unitId||B.persp.unitId)) : null;
+  const atRisk = B.A.list.filter(d=>d.active&&d.crossUnit&&(d.atRisk||d.status==='gefaehrdet')).length;
+  const noLever = (k) => kpiStatus(k)!=='green' && !hasLever({ goals:B.goals, initiatives:B.initiatives }, k.id);
   const shownUnits = B.persp.unitId ? UNITS.filter(u=>u.id===B.persp.unitId) : UNITS;
   const blockedCards=cards.filter(c=>c.col!=='done'&&(c.aktivitaeten||[]).some(a=>a.col!=='done')&&(c.col==='retro'||c.col==='qualitaet'));
   const urgent=UNITS.flatMap(u=>((ressorts[u.id]||{}).entscheide||[]).filter(e=>e.urgent).map(e=>({unitId:u.id,...e})));
@@ -1155,6 +1165,30 @@ function CockpitView({ ressorts, cards, setView, kpis, cadence, todayISO }) {
       </div>
 
       {tab==='overview'&&(<>
+        <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12,marginBottom:14}}>
+          <div style={{...s.section,padding:'10px 14px'}}><div style={{display:'flex',gap:6,alignItems:'center',marginBottom:8}}><strong style={{fontSize:13}}>Ausrichtung</strong><UCChip uc="UC1"/></div><AlignmentNumbers small/></div>
+          <div style={{...s.section,padding:'10px 14px'}}>
+            <div style={{display:'flex',gap:6,alignItems:'center',marginBottom:8}}><strong style={{fontSize:13}}>Prozess</strong></div>
+            <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:8,fontSize:11}}>
+              <div onClick={()=>setView('steuerung')} style={{cursor:'pointer'}}><div style={{fontSize:16,fontWeight:700,color:C.navy}}>{nxt?`${daysUntil(todayISO,nxt.date)} T.`:'–'}</div><div style={{color:C.textMid}}>bis {nxt?formatTitle(nxt.type):'–'}</div></div>
+              <div onClick={()=>setView('steuerung')} style={{cursor:'pointer'}}><div style={{fontSize:16,fontWeight:700,color:nsum?.critical?C.coral:C.navy}}>{nsum?`${nsum.done}/${nsum.total}`:'–'}</div><div style={{color:C.textMid}}>vorbereitet{nsum?.critical?`, ${nsum.critical} kritisch`:''}</div></div>
+              <div onClick={()=>setView('beschluesse')} style={{cursor:'pointer'}}><div style={{fontSize:16,fontWeight:700,color:B.needs.length?C.coral:C.navy}}>{B.needs.length}</div><div style={{color:C.textMid}}>offene Beschlussbedarfe</div></div>
+              <div onClick={()=>setView('zusagen')} style={{cursor:'pointer'}}><div style={{fontSize:16,fontWeight:700,color:atRisk?C.coral:C.navy}}>{atRisk}</div><div style={{color:C.textMid}}>gefährdete Zusagen</div></div>
+            </div>
+          </div>
+        </div>
+        {kpis.filter(noLever).length>0&&(
+          <div style={{background:C.amberP,border:`1px solid ${C.amber}55`,borderRadius:10,padding:'8px 14px',marginBottom:14}}>
+            <div style={{fontSize:11,fontWeight:700,color:C.amber,marginBottom:4}}>Kein Hebel in der Kaskade: KPI ausserhalb Ziel ohne zugeordnetes Vorhaben</div>
+            {kpis.filter(noLever).map(k=>(
+              <div key={k.id} style={{display:'flex',gap:8,alignItems:'center',fontSize:12,marginBottom:3}}>
+                <span style={{flex:1}}>{k.label}: {fmtNum(k.actual,k.decimals)} {k.unit} ({AMPEL[kpiStatus(k)].label})</span>
+                <button onClick={()=>B.setModal({type:'newInitiative',defaultUnit:person(k.owner).unitId})} style={{...s.btn(C.bg,C.blue,`1px solid ${C.blue}55`),padding:'2px 8px',fontSize:10}}>Vorhaben anlegen</button>
+                <button onClick={()=>{const n=B.needs.find(x=>x.id===`kpi:${k.id}`); B.setModal({type:'vorlage',need:n||{id:`kpi:${k.id}`,title:`${k.label} ausserhalb Ziel`,source:'Cockpit',age:0,instance:'GL',type:'sonstiges',context:{},useCase:'UC2'}});}} style={{...s.btn(C.navy),padding:'2px 8px',fontSize:10}}>Beschluss anfordern</button>
+              </div>
+            ))}
+          </div>
+        )}
         {(urgent.length>0||blockedCards.length>0)&&(
           <div style={{background:'#FCEBEB',border:'1px solid #F7C1C1',borderRadius:10,padding:'10px 16px',marginBottom:14,display:'flex',gap:12,flexWrap:'wrap',alignItems:'center'}}>
             <div style={{fontSize:11,fontWeight:700,color:'#A32D2D'}}>⚡ Dringend</div>
@@ -1163,9 +1197,9 @@ function CockpitView({ ressorts, cards, setView, kpis, cadence, todayISO }) {
           </div>
         )}
         <div style={{...s.caps,fontSize:11,marginBottom:8}}>Gesamtsteuerung · Geschäftsleitung</div>
-        <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:8,marginBottom:14}}>{main.map(k=><KpiCard key={k.id} kpi={k}/>)}</div>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:8,marginBottom:14}}>{main.map(k=><KpiCard key={k.id} kpi={k} noLever={noLever(k)}/>)}</div>
         <div style={{...s.caps,fontSize:11,marginBottom:8}}>Ressort-Indikatoren</div>
-        <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(210px,1fr))',gap:8,marginBottom:14}}>{mini.map(k=><KpiCard key={k.id} kpi={k} mini/>)}</div>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(210px,1fr))',gap:8,marginBottom:14}}>{mini.map(k=><KpiCard key={k.id} kpi={k} mini noLever={noLever(k)}/>)}</div>
         <div style={{...s.caps,fontSize:11,marginBottom:8}}>Einheiten · Abhängigkeiten und Auslastung</div>
         <div style={{display:'grid',gridTemplateColumns:`repeat(${UNITS.length},1fr)`,gap:8,marginBottom:14}}>
           {UNITS.map(u=>{ const out=B.A.list.filter(d=>d.open&&d.crossUnit&&d.fromUnit===u.id).length; const inn=B.A.list.filter(d=>d.open&&d.crossUnit&&d.toUnit===u.id).length; const r=ressorts[u.id]||{}; const st=AMPEL[r.status]||AMPEL.amber;
@@ -1233,85 +1267,6 @@ function CockpitView({ ressorts, cards, setView, kpis, cadence, todayISO }) {
   );
 }
 
-// ══ MODERATION ═══════════════════════════════════════════════════
-const ACTION_LABELS = { deps:'🔗 Agendapunkt Abhängigkeiten öffnen', decisions:'📌 Entscheide festhalten', 'view:deps':'🔗 Abhängigkeitsmatrix öffnen', 'view:unit':'🧩 Teilstrategien öffnen', newThema:'🔧 Massnahme erfassen', newInitiative:'🚀 Initiative erfassen', scoreInput:'⭐ Score-Abfrage', session:'📋 Treffen dokumentieren', cockpit:'📊 Cockpit öffnen', 'view:year':'🧭 Ansicht «Jahr» öffnen', 'view:halfyear':'⚖️ Ansicht «Halbjahr» öffnen' };
-
-function ModerationPanel({ agenda, step, onStepChange, onClose, setModal, navigateTo }) {
-  const currentStep = agenda.steps[Math.min(step, agenda.steps.length-1)];
-  const totalSteps = agenda.steps.length;
-  const isFirst = step === 0, isLast = step === totalSteps - 1;
-  const [timerRunning, setTimerRunning] = useState(false);
-  const [timerLeft, setTimerLeft] = useState(currentStep.duration * 60);
-  useEffect(() => { setTimerRunning(false); setTimerLeft(currentStep.duration * 60); }, [step, currentStep.duration]);
-  useEffect(() => {
-    if (!timerRunning) return;
-    if (timerLeft <= 0) { setTimerRunning(false); return; }
-    const t = setTimeout(() => setTimerLeft(x => x - 1), 1000);
-    return () => clearTimeout(t);
-  }, [timerRunning, timerLeft]);
-  const mins = Math.floor(timerLeft / 60), secs = timerLeft % 60;
-  const timerPct = (timerLeft / (currentStep.duration * 60)) * 100;
-  const timerOver = timerLeft <= 0, timerWarn = timerLeft <= 60 && timerLeft > 0;
-  const timerColor = timerOver ? C.coral : timerWarn ? C.amber : agenda.color;
-  const handleAction = (action) => {
-    if (action.type === 'cockpit') { navigateTo('cockpit'); return; }
-    if (action.type.startsWith('view:')) { navigateTo(action.type.slice(5)); return; }
-    if (action.type === 'deps' || action.type === 'decisions') { setModal({ type: action.type === 'deps' ? 'depAgenda' : 'decisions', format: agenda.type }); return; }
-    setModal({ type: action.type, sessionType: agenda.type });
-  };
-  const prevTag = step > 0 ? agenda.steps[step - 1].tag : null;
-  return (
-    <div style={{position:'fixed',right:0,top:56,bottom:0,width:400,background:C.surface,borderLeft:`2px solid ${agenda.color}`,boxShadow:'-4px 0 24px rgba(0,0,0,.12)',display:'flex',flexDirection:'column',zIndex:300}}>
-      <div style={{background:agenda.color,padding:'12px 16px',flexShrink:0}}>
-        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:6}}>
-          <div style={{display:'flex',alignItems:'center',gap:8}}><span style={{fontSize:16}}>{agenda.icon}</span><div><div style={{fontSize:13,fontWeight:700,color:'white'}}>{agenda.label}</div><div style={{fontSize:10,color:'rgba(255,255,255,.8)'}}>{agenda.intro.split('·').slice(1).join('·').trim()}</div></div></div>
-          <button onClick={onClose} style={{background:'rgba(255,255,255,.2)',border:'none',borderRadius:6,color:'white',fontSize:16,cursor:'pointer',padding:'4px 8px',lineHeight:1}}>×</button>
-        </div>
-        <div style={{height:4,background:'rgba(255,255,255,.25)',borderRadius:2,overflow:'hidden'}}><div style={{height:'100%',width:`${((step+1)/totalSteps)*100}%`,background:'white',borderRadius:2,transition:'width .3s'}}/></div>
-        <div style={{display:'flex',justifyContent:'space-between',marginTop:4}}><span style={{fontSize:10,color:'rgba(255,255,255,.8)'}}>Schritt {step+1} von {totalSteps}</span><span style={{fontSize:10,color:'rgba(255,255,255,.8)'}}>{Math.round(((step+1)/totalSteps)*100)}%</span></div>
-      </div>
-      <div style={{padding:'8px 16px',background:`${agenda.color}10`,borderBottom:`1px solid ${C.border}`,display:'flex',gap:4,flexWrap:'wrap'}}>
-        {agenda.steps.map((st,i)=><div key={st.id} onClick={()=>onStepChange(i)} title={st.title} style={{width:i===step?24:8,height:8,borderRadius:4,background:i<=step?agenda.color:C.border,opacity:i===step?1:i<step?.7:.4,cursor:'pointer',transition:'all .2s',flexShrink:0}}/>)}
-      </div>
-      <div style={{flex:1,overflowY:'auto',padding:'14px 16px'}}>
-        {currentStep.tag!==prevTag&&<div style={{...s.caps,fontSize:9,color:agenda.color,marginBottom:6}}>— {currentStep.tag} —</div>}
-        <div style={{fontSize:16,fontWeight:700,marginBottom:4,lineHeight:1.3}}>{currentStep.title}</div>
-        <div style={{fontSize:11,color:C.textSoft,marginBottom:14}}>{currentStep.duration} Minuten</div>
-        <div style={{background:timerOver?C.coralP:timerWarn?C.amberP:`${agenda.color}0D`,border:`1px solid ${timerColor}40`,borderRadius:10,padding:'12px 16px',marginBottom:14}}>
-          <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:8}}>
-            <span style={{fontSize:11,fontWeight:700,color:timerColor,textTransform:'uppercase',letterSpacing:'.06em'}}>{timerOver?'⏰ Zeit abgelaufen':timerWarn?'⚡ Letzte Minute':'⏱ Timer'}</span>
-            <div style={{display:'flex',gap:6}}>
-              <button onClick={()=>{ if (timerOver) { setTimerLeft(currentStep.duration*60); setTimerRunning(false); } else setTimerRunning(r=>!r); }} style={{...s.btn(timerRunning?C.amberP:timerColor,timerRunning?C.amber:'white','none'),padding:'4px 12px',fontSize:11}}>{timerRunning?'⏸ Pause':timerOver?'↺ Reset':timerLeft<currentStep.duration*60?'▶ Weiter':'▶ Start'}</button>
-              {!timerOver&&<button onClick={()=>{setTimerRunning(false);setTimerLeft(currentStep.duration*60);}} style={{...s.btn(C.bg,C.textMid,`1px solid ${C.border}`),padding:'4px 8px',fontSize:11}}>↺</button>}
-            </div>
-          </div>
-          <div style={{fontSize:36,fontWeight:700,color:timerColor,textAlign:'center',lineHeight:1,marginBottom:8,fontVariantNumeric:'tabular-nums'}}>{String(mins).padStart(2,'0')}:{String(secs).padStart(2,'0')}</div>
-          <div style={{height:6,background:`${timerColor}20`,borderRadius:3,overflow:'hidden'}}><div style={{height:'100%',width:`${timerPct}%`,background:timerColor,borderRadius:3,transition:'width 1s linear'}}/></div>
-        </div>
-        <div style={{marginBottom:12}}>
-          <div style={{...s.caps,marginBottom:6}}>Moderationsanleitung</div>
-          <div style={{fontSize:12,lineHeight:1.65,background:C.bg,borderRadius:8,padding:'10px 12px',border:`1px solid ${C.border}`}}>{currentStep.moderation}</div>
-        </div>
-        {currentStep.hinweis&&<div style={{background:`${agenda.color}0D`,border:`1px solid ${agenda.color}30`,borderRadius:8,padding:'10px 12px',marginBottom:12,display:'flex',gap:8}}><span style={{fontSize:14}}>💡</span><div style={{fontSize:11,color:C.textMid,lineHeight:1.6,fontStyle:'italic'}}>{currentStep.hinweis}</div></div>}
-        {currentStep.actions.length>0&&(
-          <div>
-            <div style={{...s.caps,marginBottom:6}}>Direkte Aktionen</div>
-            <div style={{display:'flex',flexDirection:'column',gap:6}}>
-              {currentStep.actions.map((action,i)=><button key={i} onClick={()=>handleAction(action)} style={{...s.btn(agenda.color),textAlign:'left',padding:'9px 14px',fontSize:12,borderRadius:8,display:'flex',alignItems:'center',gap:8}}><span style={{flex:1}}>{ACTION_LABELS[action.type]||action.type}</span><span style={{opacity:.7}}>→</span></button>)}
-            </div>
-          </div>
-        )}
-      </div>
-      <div style={{padding:'12px 16px',borderTop:`1px solid ${C.border}`,background:C.bg,flexShrink:0,display:'flex',gap:8}}>
-        <button onClick={()=>onStepChange(step-1)} disabled={isFirst} style={{...s.btn(C.bg,isFirst?C.border:C.textMid,`1px solid ${C.border}`),flex:1,opacity:isFirst?.4:1}}>← Zurück</button>
-        {isLast
-          ? <button onClick={onClose} style={{...s.btn(agenda.color),flex:2,fontWeight:700}}>✓ Abschliessen</button>
-          : <button onClick={()=>onStepChange(step+1)} style={{...s.btn(agenda.color),flex:2}}>Weiter → <span style={{opacity:.8,fontSize:10}}>{agenda.steps[step+1]?.title.substring(0,22)}</span></button>}
-      </div>
-    </div>
-  );
-}
-
 // ══ TOPBAR ═══════════════════════════════════════════════════════
 function TopBar({ view, setView, tabs, openSession, openAdmin, todayISO, perspective, setPerspective, showPerspective, foreground, onHome }) {
   return (
@@ -1347,7 +1302,7 @@ export default function App() {
   const todayISO = today();
   const [demo] = useState(() => buildDemoData(todayISO, normalizeCadence(load('cadence', DEFAULT_CADENCE))));
 
-  const [view,        setView]        = usePersisted('view', 'cockpit');
+  const [view,        setView]        = usePersisted('view', 'steuerung');
   const [org,         setOrg]         = usePersisted('org', DEFAULT_ORG);
   const [kpisRaw,     setKpis]        = usePersisted('kpis', DEFAULT_KPIS);
   const [cadenceRaw,  setCadence]     = usePersisted('cadence', DEFAULT_CADENCE);
@@ -1364,13 +1319,17 @@ export default function App() {
   const [monthFocus,  setMonthFocus]  = usePersisted('monthFocus', demo.monthFocus);
   const [teilstrategien, setTeilstrategien] = usePersisted('teilstrategien', demo.teilstrategien);
   const [deps,        setDeps]        = usePersisted('deps', demo.deps);
-  const [decisions,   setDecisions]   = usePersisted('decisions', demo.decisions);
+  const [decisionsRaw, setDecisions]  = usePersisted('decisions', demo.decisions);
+  const [tsReviews,   setTsReviews]   = usePersisted('tsReviews', demo.tsReviews || []);
+  const [annualReviews, setAnnualReviews] = usePersisted('annualReviews', demo.annualReviews || []);
+  const [agendaItems, setAgendaItems] = usePersisted('agendaItems', demo.agendaItems || []);
   const [perspective, setPerspectiveRaw] = usePersisted('perspective', 'gl');
   const [unitTab,     setUnitTab]     = usePersisted('unitTab', 'NE');
   const [swimMode,    setSwimMode]    = usePersisted('swimMode', 'entscheid');
+  const [run,         setRun]         = usePersisted('run', null);
   const [migrated]                    = usePersisted('migrated', null);
+  const [subNav,      setSubNav]      = useState({});
   const [modal,       setModal]       = useState(null);
-  const [moderation,  setModeration]  = useState(null);
 
   // Stammdaten und Laufzeitwerte vor dem Rendern der Kinder anwenden
   applyOrg(org);
@@ -1378,9 +1337,11 @@ export default function App() {
   const kpis = normalizeKpis(kpisRaw);
   const admin = normalizeAdmin(adminRaw);
   const rules = admin.rules;
+  const competence = { ...DEFAULT_COMPETENCE, ...(admin.competence || {}) };
   applyRuntime({ motto: strategy.leitgedanke || '', scoreZiel: admin.scoreDefaults?.ziel ?? 7, scoreMax: admin.scoreDefaults?.skala_max ?? 10, titles: cadence.titles, gremien: cadence.gremien });
   const goals = strategy.goals || [];
   const strategyYear = strategy.year || planningYear(cadence, todayISO);
+  const decisions = decisionsRaw.map(normalizeDecision);
 
   // Abhängigkeiten analysieren (abgeleitete Attribute und Propagation, zur Laufzeit)
   const S = { cards, initiatives, goals, teilstrategien, deps, units:UNITS, hfs:HFS, today:todayISO, settings:{ riskDays:rules.riskDays, staleWeeks:rules.staleWeeks, capPeriod:rules.capPeriod } };
@@ -1394,7 +1355,69 @@ export default function App() {
   const visCards = cards.filter(cardVisible);
   const visInis = initiatives.filter(iniVisible);
   const foreground = rules.perspectiveEnabled ? FOREGROUND[persp.mode] : null;
-  const setPerspective = (p) => { setPerspectiveRaw(p); const pp = parsePerspective(p); if (pp.unitId) setUnitTab(pp.unitId); setView(FOREGROUND[pp.mode][0]); };
+  const setPerspective = (p) => { setPerspectiveRaw(p); const pp = parsePerspective(p); if (pp.unitId) setUnitTab(pp.unitId); setView('steuerung'); };
+
+  // ── Prozess-Steuerung (Paket F) ──
+  const P = { cards, initiatives, goals, teilstrategien, deps, decisions, ressorts, tsReviews, strategy, units:UNITS, hfs:HFS, capabilities:CAPABILITIES, today:todayISO, rules, A, kpis };
+  const prepFor = (format, event, unitId) => PREP_CHECKS(format, P, { event, unitId });
+  const needs = decisionNeeds({ ...P, capPeriod:rules.capPeriod, agendaItems });
+  const needsForPersp = persp.mode === 'gl' ? needs.filter(n => ['GL', 'CEO', 'VR'].includes(n.instance)) : persp.mode === 'unit' ? needs.filter(n => n.unitId === persp.unitId || n.context?.unitId === persp.unitId) : [];
+  const alignmentData = computeAlignment(P);
+  const unitIdsL2 = unitsL2().map(u => u.id);
+  const openRun = (e) => {
+    if (!e) return;
+    const u = e.unitId || ((e.type === 'monthly' || e.type === 'weekly') ? persp.unitId : null);
+    const key = sessionKey(e.type, e.date, u);
+    let sess = sessions.find(x => x.key === key);
+    if (!sess) {
+      const annualDate = e.type === 'tsreview' ? addDays(e.date, TS_REVIEW_LEAD_DAYS) : e.date;
+      sess = { id:genId(), key, type:e.type, date:e.date, unitId:u || null, cycle:e.cycle || Number(annualDate.slice(0,4)), phase:'vorbereiten', completedSteps:[], overrides:[], followUps:[], startedAt:todayISO,
+        participants: e.type === 'tsreview' || e.type === 'monthly' || e.type === 'weekly' ? personsOfUnit(u || 'GL').map(p=>p.id) : glMembers().map(p=>p.id), highlights:'', decisions:'', open:'', score:null };
+      setSessions(p => [...p, sess]);
+      if (e.type === 'annual') setAnnualReviews(p => [...p, { id:genId(), year:Number(e.date.slice(0,4)), sessionId:sess.id, assumptionRatings:[], hfRatings:[], tsAppraisals:[], expectations:[], completedAt:null }]);
+      if (e.type === 'tsreview') setTsReviews(p => [...p, { id:genId(), unitId:u, year:strategyYear, cycle:sess.cycle, sessionId:sess.id, contributionRatings:[], initiativeRatings:[], segmentChange:'', proposals:[], completedAt:null }]);
+    }
+    setModal(null); setRun({ sessionId:sess.id });
+  };
+  const nextOfType = (type, unitId) => cycleEvents(cadence, todayISO, 13, unitIdsL2).find(e => e.type === type && e.date >= todayISO && (!unitId || !e.unitId || e.unitId === unitId));
+  const startModeration = (type) => { const e = nextOfType(type, persp.unitId) || (type === 'weekly' ? nextFormat(cadence, todayISO, { mode:'op', unitId:persp.unitId }, unitIdsL2) : null); if (e) openRun({ ...e, unitId: e.unitId || persp.unitId }); };
+  const navigate = (link) => {
+    if (!link) return;
+    if (link.action === 'tsreview') { openRun(link.event); return; }
+    setRun(null); setModal(null);
+    if (link.unitId) setUnitTab(link.unitId);
+    if (link.sub) setSubNav(x => ({ ...x, [link.view]: link.sub }));
+    if (link.view === 'ausrichtung' && link.unitId) setSubNav(x => ({ ...x, ausrichtung:'teilstrategien' }));
+    setView(link.view);
+  };
+  const putOnAgenda = (n) => {
+    const target = ['GL', 'CEO', 'VR'].includes(n.instance) ? nextFormat(cadence, todayISO, { mode:'gl' }, unitIdsL2) : nextOfType('monthly');
+    if (!target) return;
+    const key = sessionKey(target.type, target.date, ['GL','CEO','VR'].includes(n.instance) ? null : n.unitId);
+    setAgendaItems(p => [...p.filter(a => a.needId !== n.id), { needId:n.id, format:target.type, date:target.date, key, addedAt:todayISO }]);
+  };
+  // Beschluss fassen mit Kompetenzprüfung (8.3) und Wirkung auf Kaskade, Abhängigkeiten und Vorschläge
+  const createDecision = (need, f, session, instance, comp) => {
+    const forwarded = !comp.ok;
+    const kind = forwarded ? 'vorlage_an' : f.kind;
+    const ctx = need.context || {};
+    const d = { id:genId(), date:todayISO, sessionId:session?.id || null, format:session?.type || 'adhoc', tier: instance === 'EINHEIT' ? 2 : 1, unitId: ctx.unitId || need.unitId || 'GL',
+      itemId:ctx.itemId || null, dependencyId:ctx.dependencyId || null, proposalId:ctx.proposalId || null, needId:need.id, kind, decidedBy:instance, type:f.type,
+      proposalText:f.proposalText, decisionText:f.decisionText, deviation:f.deviation, owner:f.owner, dueDate:f.dueDate || null,
+      status: kind === 'kenntnisnahme' ? 'umgesetzt' : 'offen', forwardedTo: forwarded ? comp.required : null, amount: f.amount === '' ? null : Number(f.amount) || null, option:f.option };
+    setDecisions(p => [...p, d]);
+    if (kind !== 'beschluss') return;
+    const opt = (f.option || '').toLowerCase();
+    if (d.dependencyId && (need.id.startsWith('dep:') || need.id.startsWith('strat:') || need.id.startsWith('ressort:'))) setDeps(p => p.map(x => x.id === d.dependencyId ? { ...x, status: need.id.startsWith('strat:') ? 'vereinbart' : 'erledigt' } : x));
+    if (d.proposalId) setTsReviews(p => p.map(r => ({ ...r, proposals:(r.proposals || []).map(x => x.id !== d.proposalId ? x : { ...x, status: opt.startsWith('ablehn') ? 'abgelehnt' : opt.startsWith('verändert') || opt.includes('änderung') ? 'veraendert' : 'angenommen', glNote: x.glNote || d.decisionText }) })));
+    const pd = PORTFOLIO_DECISIONS.find(x => x.label.toLowerCase() === opt);
+    if (pd && d.itemId && initiatives.some(i => i.id === d.itemId)) setInitiatives(p => p.map(i => i.id === d.itemId ? { ...i, status:pd.status, portfolioDecision:pd.id } : i));
+    if (opt === 'freigeben' && d.itemId) setInitiatives(p => p.map(i => i.id === d.itemId ? { ...i, status:'aktiv' } : i));
+    if (ctx.ressortEntry) setRessorts(p => ({ ...p, [ctx.unitId]: { ...(p[ctx.unitId] || {}), entscheide:((p[ctx.unitId] || {}).entscheide || []).filter(e => e.id !== ctx.ressortEntry) } }));
+    if (ctx.decisionId && opt.startsWith('umsetzung bestätigen')) setDecisions(p => p.map(x => x.id === ctx.decisionId ? { ...x, status:'umgesetzt' } : x));
+  };
+  const setFollowUpDone = (sid, fid) => setSessions(p => p.map(x => x.id !== sid ? x : { ...x, followUps:(x.followUps || []).map(f => f.id === fid ? { ...f, status:'erledigt' } : f) }));
+  const expectationFor = (uid) => { const r = annualReviews.filter(x => (x.expectations || []).some(e => e.unitId === uid && e.text)).sort((a,b)=>String(b.completedAt||'9').localeCompare(String(a.completedAt||'9')))[0]; return r ? r.expectations.find(e => e.unitId === uid).text : null; };
 
   const moveCard=(cardId, newCol)=>{
     const card=cards.find(c=>c.id===cardId);
@@ -1406,11 +1429,14 @@ export default function App() {
   };
   const onUpdateAkt=(cardId, aktId, newCol)=>setCards(prev=>prev.map(c=>c.id!==cardId?c:{...c,aktivitaeten:(c.aktivitaeten||[]).map(a=>a.id===aktId?{...a,col:newCol}:a)}));
   const onUpdateInitiative=(iniId, updates)=>setInitiatives(prev=>prev.map(i=>i.id===iniId?{...i,...updates}:i));
+  // Portfolio-Entscheid im Halbjahr: wirkt auf die Initiative und wird als Beschluss protokolliert
   const onApplyDecision=(iniId, decision)=>{
     const def=PORTFOLIO_DECISIONS.find(d=>d.id===decision);
-    if(def) onUpdateInitiative(iniId,{status:def.status,portfolioDecision:decision});
+    if(!def) return;
+    onUpdateInitiative(iniId,{status:def.status,portfolioDecision:decision});
+    const ini=initiatives.find(i=>i.id===iniId);
+    setDecisions(p=>[...p,{ id:genId(), date:todayISO, sessionId:null, format:'halfyear', tier:1, unitId:ini?.unitId||'GL', itemId:iniId, dependencyId:null, proposalId:null, needId:null, kind:'beschluss', decidedBy:'GL', type:decision==='stoppen'?'stopp':'priorisierung', proposalText:'', decisionText:`${def.label}: ${ini?.title||iniId}`, deviation:'', owner:ini?.owner||'', dueDate:null, status:'umgesetzt', forwardedTo:null }]);
   };
-  const startModeration=(type)=>setModeration({type, step:0});
   const addCard=(card)=>setCards(prev=>[...prev,card]);
   const updateCard=(id,upd)=>setCards(prev=>prev.map(c=>c.id===id?{...c,...upd}:c));
   const handleQualitySave=(checks,cardId)=>{
@@ -1426,55 +1452,74 @@ export default function App() {
     units: Object.fromEntries(UNITS.map(u=>[u.id, PERSONS.filter(p=>p.unitId===u.id).length + cards.filter(c=>c.unitId===u.id).length + initiatives.filter(i=>i.unitId===u.id).length + teilstrategien.filter(t=>t.unitId===u.id).length + deps.filter(d=>d.toKind==='unit'&&d.toId===u.id).length])),
   };
 
-  // Untertitel der Tabs: aktueller Bezug
-  const nextHy = nextEvent(cadence, todayISO, portfolioReviewTypes(cadence));
-  const openDeps = A.list.filter(d=>d.open).length;
+  // Hauptnavigation nach Prozess (links) und Information (rechts)
+  const isDone = (e) => e.type === 'tsreview' && tsReviews.some(r => r.unitId === (e.unitId || persp.unitId) && r.cycle === e.cycle && r.completedAt);
+  const nxt = nextFormat(cadence, todayISO, persp, unitIdsL2, isDone);
+  const openDeps = A.list.filter(d=>d.open&&d.crossUnit).length;
   const tabs = [
-    { id:'year',      label:'🧭 Jahr',     sub:String(strategyYear) },
-    { id:'halfyear',  label:'⚖️ Halbjahr', sub:nextHy?`${periodOfEvent(nextHy).split(' ')[0]} · ${MONTH_SHORT[monthOf(nextHy.date)-1]} ${String(nextHy.date).slice(2,4)}`:'–' },
-    { id:'quarterly', label:'🗓 Quartal',  sub:`Q${quarterOf(todayISO)}${replacedBy(cadence, quarterOf(todayISO))?' · ersetzt':''}` },
-    { id:'unit',      label:'🧩 Einheit',  sub:persp.unitId||unitTab||'Teilstrategie' },
-    { id:'monthly',   label:'📋 Monat',    sub:monthName(todayISO) },
-    { id:'weekly',    label:'⚡ Woche',    sub:`KW ${isoWeek(todayISO).week}` },
-    { id:'deps',      label:'🔗 Abhängigk.', sub:`${openDeps} offen` },
-    { id:'cockpit',   label:'📊 Cockpit',  sub:'KPIs & Lage' },
-    { id:'history',   label:'📁 Verlauf',  sub:'Alle' },
+    { id:'steuerung',   label:'🧭 Steuerung',  sub: nxt ? `${FORMAT_META[nxt.type]?.short||''} ${daysUntil(todayISO,nxt.date)<0?'überfällig':`in ${daysUntil(todayISO,nxt.date)} T.`}` : 'Start' },
+    { id:'ausrichtung', label:'🎯 Ausrichtung', sub:`${alignmentData.goals.ok}/${alignmentData.goals.total} Ziele` },
+    { id:'vorhaben',    label:'🚀 Vorhaben',    sub:`${initiatives.filter(i=>i.status==='aktiv').length} aktiv` },
+    { id:'zusagen',     label:'🤝 Zusagen',     sub:`${openDeps} offen` },
+    { id:'beschluesse', label:'⚖️ Beschlüsse',  sub:`${needs.length} Bedarfe` },
+    { id:'formate',     label:'🗓 Formate',     sub:'5 Stationen' },
+    { id:'cockpit',     label:'📊 Cockpit',     sub:'KPIs' },
+    { id:'history',     label:'📁 Verlauf',     sub:'Historie' },
   ];
-  const curView = tabs.some(t=>t.id===view) ? view : 'cockpit';
-  const viewFormat = moderation?.type || VIEW_FORMAT[curView] || 'monthly';
+  const curView = tabs.some(t=>t.id===view) ? view : 'steuerung';
+  const runSession = run ? sessions.find(x => x.id === run.sessionId) : null;
+  const viewFormat = runSession?.type === 'tsreview' ? 'monthly' : runSession?.type || VIEW_FORMAT[curView] || 'monthly';
 
-  const modalTitles={ admin:'⚙ Admin-Einstellungen', newInitiative:'Initiative erfassen (E2)', editInitiative:'Initiative (E2)', newThema:'Massnahme erfassen (E3)', quality:'Qualitätscheck', retro:'Retrospektive durchführen', session:'Treffen dokumentieren', scoreInput:'Ziel-Abfrage', viewCard:'Massnahme (E3)', capacity:'Kapazitätsplanung anpassen', newDep:'Abhängigkeit erfassen', depAgenda:'Agendapunkt Abhängigkeiten', decisions:'Entscheide festhalten' };
-  const modalWide={admin:true,quality:true,retro:true,capacity:true,viewCard:true,newInitiative:true,editInitiative:true,newDep:true,depAgenda:true,decisions:true};
-  const defaultFormat = moderation?.type || (replacedBy(cadence, quarterOf(todayISO))?.type) || 'quarterly';
+  const modalTitles={ admin:'⚙ Admin-Einstellungen', newInitiative:'Vorhaben vorschlagen (E2)', editInitiative:'Initiative (E2)', newThema:'Massnahme planen (E3)', quality:'Qualitätscheck', retro:'Retrospektive durchführen', session:'Treffen festhalten', scoreInput:'Ziel-Abfrage', viewCard:'Massnahme (E3)', capacity:'Kapazität planen', newDep:'Abhängigkeit erfassen', depAgenda:'Agendapunkt Abhängigkeiten', vorlage:'Vorlage beschliessen' };
+  const modalWide={admin:true,quality:true,retro:true,capacity:true,viewCard:true,newInitiative:true,editInitiative:true,newDep:true,depAgenda:true,vorlage:true};
+  const defaultFormat = runSession?.type || (replacedBy(cadence, quarterOf(todayISO))?.type) || 'quarterly';
   const close=()=>setModal(modal?.back||null);
+  const loadScenario = () => {
+    const base = isValidISO(CONFIG.today) ? CONFIG.today : todayISO;
+    const ev = cycleEvents(cadence, base, 13, unitIdsL2).find(e => e.type === 'annual' && e.date > base);
+    if (!ev) return;
+    resetAll(); save('demoToday', addDays(ev.date, -18)); save('view', 'steuerung'); window.location.reload();
+  };
+
+  const renderWorkView = (t) => (
+    <>
+      {t==='annual'   &&<YearView strategy={strategy} setStrategy={setStrategy} initiatives={visInis} cards={visCards} scores={scores} kpis={kpis} cadence={cadence} todayISO={todayISO} setView={setView} startModeration={startModeration} reviews={reviews} setReviews={setReviews} onApplyDecision={onApplyDecision} onAddHf={addHf}/>}
+      {t==='halfyear' &&<HalfYearView reviews={reviews} setReviews={setReviews} initiatives={visInis} cards={visCards} kpis={kpis} strategy={strategy} capacity={capacity} ressorts={ressorts} scores={scores} cadence={cadence} todayISO={todayISO} setView={setView} startModeration={startModeration} onApplyDecision={onApplyDecision}/>}
+      {t==='quarterly'&&<QuarterlyView scores={scores} cards={visCards} initiatives={visInis} goals={goals} setModal={setModal} onUpdateInitiative={onUpdateInitiative} startModeration={startModeration} cadence={cadence} todayISO={todayISO} setView={setView}/>}
+      {t==='tsreview' &&<UnitView/>}
+      {t==='monthly'  &&<MonthlyView cards={visCards} initiatives={visInis} setModal={setModal} capacity={capacity} startModeration={startModeration} admin={admin} todayISO={todayISO} termine={termine} monthFocus={monthFocus} setMonthFocus={setMonthFocus} cadence={cadence} swimMode={swimMode} setSwimMode={setSwimMode} ressorts={ressorts}/>}
+      {t==='weekly'   &&<WeeklyView cards={visCards} initiatives={visInis} setModal={setModal} onUpdateAkt={onUpdateAkt} startModeration={startModeration} capacity={capacity} todayISO={todayISO} cadence={cadence}/>}
+    </>
+  );
 
   const ctx = { S, A, todayISO, viewFormat, rules, deps, setDeps, teilstrategien, setTeilstrategien, initiatives, setInitiatives, cards, setCards, goals, decisions, setDecisions, ressorts, setRessorts,
-    persp, setModal, modal, setView, unitTab:persp.unitId||unitTab, setUnitTab, strategyYear };
+    persp, setModal, modal, setView, unitTab:persp.unitId||unitTab, setUnitTab, strategyYear,
+    cadence, strategy, setStrategy, sessions, setSessions, tsReviews, setTsReviews, annualReviews, setAnnualReviews, agendaItems, kpis, competence,
+    prepFor, isDone, needs, needsForPersp, alignment:alignmentData, openRun, openStation:openRun, navigate, putOnAgenda, createDecision, setFollowUpDone, expectationFor, run, setRun, subNav };
 
   return (
     <BoardCtx.Provider value={ctx}>
     <div style={{fontFamily:'"Segoe UI",system-ui,sans-serif',background:C.bg,minHeight:'100vh',color:C.text,fontSize:13}}>
       <style>{`.addbtnsm:hover{border-color:${C.teal}!important;color:${C.teal}!important;background:${C.tealP}!important} button:disabled{cursor:not-allowed} .homebtn:hover{background:${C.tealP}!important}`}</style>
-      <TopBar view={curView} setView={setView} tabs={tabs} todayISO={todayISO} onHome={()=>{setModal(null);setModeration(null);setView('cockpit');window.scrollTo(0,0);}} openSession={()=>setModal({type:'session'})} openAdmin={()=>setModal({type:'admin'})}
+      <TopBar view={curView} setView={(v)=>{setSubNav({});setView(v);}} tabs={tabs} todayISO={todayISO} onHome={()=>{setModal(null);setRun(null);setSubNav({});setView('steuerung');window.scrollTo(0,0);}} openSession={()=>setModal({type:'session'})} openAdmin={()=>setModal({type:'admin'})}
         perspective={rules.perspectiveEnabled?perspective:'gl'} setPerspective={setPerspective} showPerspective={rules.perspectiveEnabled} foreground={foreground}/>
-      {persp.mode!=='gl'&&<div style={{background:C.navyP,borderBottom:`1px solid ${C.navy}33`,padding:'5px 16px',fontSize:11,color:C.navy}}>👁 Perspektive <strong>{persp.mode==='op'?'Operativ':`Einheit ${unit(persp.unitId).name}`}</strong>: {persp.mode==='op'?'Massnahmen und Aktivitäten im Vordergrund (Monat, Woche).':'Objekte der Einheit und alles mit einer Abhängigkeit zu ihr.'} Filter, keine Berechtigung.</div>}
-      {migrated&&curView==='cockpit'&&<div style={{background:C.amberP,borderBottom:`1px solid ${C.amber}55`,padding:'5px 16px',fontSize:11}}>Daten aus v9 am {formatShort(migrated.at)} übernommen. {migrated.deps} von {migrated.depsDemo} Demo-Abhängigkeiten passten zu den übernommenen Objekten. Für die vollständige v10-Demo: ⚙ Admin › Demo › Demo zurücksetzen.</div>}
+      {persp.mode!=='gl'&&<div style={{background:C.navyP,borderBottom:`1px solid ${C.navy}33`,padding:'5px 16px',fontSize:11,color:C.navy}}>👁 Perspektive <strong>{persp.mode==='op'?'Operativ':`Einheit ${unit(persp.unitId).name}`}</strong>: {persp.mode==='op'?'Massnahmen und Aktivitäten im Vordergrund.':'Objekte der Einheit und alles mit einer Abhängigkeit zu ihr.'} Filter, keine Berechtigung.</div>}
+      {migrated&&curView==='steuerung'&&<div style={{background:C.amberP,borderBottom:`1px solid ${C.amber}55`,padding:'5px 16px',fontSize:11}}>Daten aus v9 am {formatShort(migrated.at)} übernommen. Für die vollständige Demo: ⚙ Admin › Demo › Demo zurücksetzen oder Demo-Szenario laden.</div>}
 
-      {curView==='year'      &&<YearView strategy={strategy} setStrategy={setStrategy} initiatives={visInis} cards={visCards} scores={scores} kpis={kpis} cadence={cadence} todayISO={todayISO} setView={setView} startModeration={startModeration} reviews={reviews} setReviews={setReviews} onApplyDecision={onApplyDecision} onAddHf={addHf}/>}
-      {curView==='halfyear'  &&<HalfYearView reviews={reviews} setReviews={setReviews} initiatives={visInis} cards={visCards} kpis={kpis} strategy={strategy} capacity={capacity} ressorts={ressorts} scores={scores} cadence={cadence} todayISO={todayISO} setView={setView} startModeration={startModeration} onApplyDecision={onApplyDecision}/>}
-      {curView==='quarterly' &&<QuarterlyView scores={scores} cards={visCards} initiatives={visInis} goals={goals} setModal={setModal} onUpdateInitiative={onUpdateInitiative} startModeration={startModeration} cadence={cadence} todayISO={todayISO} setView={setView}/>}
-      {curView==='unit'      &&<UnitView/>}
-      {curView==='monthly'   &&<MonthlyView cards={visCards} initiatives={visInis} setModal={setModal} capacity={capacity} startModeration={startModeration} admin={admin} todayISO={todayISO} termine={termine} monthFocus={monthFocus} setMonthFocus={setMonthFocus} cadence={cadence} swimMode={swimMode} setSwimMode={setSwimMode} ressorts={ressorts}/>}
-      {curView==='weekly'    &&<WeeklyView cards={visCards} initiatives={visInis} setModal={setModal} onUpdateAkt={onUpdateAkt} startModeration={startModeration} capacity={capacity} todayISO={todayISO} cadence={cadence}/>}
-      {curView==='deps'      &&<DepsView/>}
-      {curView==='cockpit'   &&<CockpitView ressorts={ressorts} cards={visCards} setView={setView} kpis={kpis} cadence={cadence} todayISO={todayISO}/>}
-      {curView==='history'   &&<HistoryView cards={visCards} sessions={sessions} scores={scores} initiatives={visInis} reviews={reviews}/>}
+      {curView==='steuerung'  &&<SteuerungView/>}
+      {curView==='ausrichtung'&&<AusrichtungView key={JSON.stringify(subNav.ausrichtung||'')}/>}
+      {curView==='vorhaben'   &&<VorhabenView/>}
+      {curView==='zusagen'    &&<ZusagenView key={JSON.stringify(subNav.zusagen||'')}/>}
+      {curView==='beschluesse'&&<BeschluesseView/>}
+      {curView==='formate'    &&<FormateView key={JSON.stringify(subNav.formate||'')} renderWorkView={renderWorkView}/>}
+      {curView==='cockpit'    &&<CockpitView key={JSON.stringify(subNav.cockpit||'')} initialTab={subNav.cockpit} ressorts={ressorts} cards={visCards} setView={setView} kpis={kpis} cadence={cadence} todayISO={todayISO}/>}
+      {curView==='history'    &&<HistoryView cards={visCards} sessions={sessions} scores={scores} initiatives={visInis} reviews={reviews}/>}
 
-      {moderation&&<ModerationPanel agenda={agendaFor(moderation.type, cadence)} step={moderation.step} onStepChange={(st)=>setModeration(prev=>({...prev,step:Math.max(0,st)}))} onClose={()=>setModeration(null)} setModal={setModal} navigateTo={(v)=>setView(v)}/>}
+      {runSession&&<GuidedRun key={runSession.id}/>}
 
       {modal&&(
         <div onClick={close} style={{position:'fixed',inset:0,background:'rgba(28,43,58,.45)',zIndex:1000,display:'flex',alignItems:'center',justifyContent:'center',padding:20}}>
-          <div onClick={e=>e.stopPropagation()} style={{background:C.surface,borderRadius:12,boxShadow:'0 20px 60px rgba(0,0,0,.18)',width:'100%',maxWidth:modal.type==='admin'?1150:modalWide[modal.type]?920:600,maxHeight:'92vh',overflow:'hidden',display:'flex',flexDirection:'column'}}>
+          <div onClick={e=>e.stopPropagation()} style={{background:C.surface,borderRadius:12,boxShadow:'0 20px 60px rgba(0,0,0,.18)',width:'100%',maxWidth:modal.type==='admin'?1150:modalWide[modal.type]?960:600,maxHeight:'92vh',overflow:'hidden',display:'flex',flexDirection:'column'}}>
             <div style={{padding:'13px 18px',borderBottom:`1px solid ${C.border}`,display:'flex',alignItems:'center',justifyContent:'space-between',background:C.bg,flexShrink:0}}>
               <span style={{fontWeight:700,fontSize:13}}>{modalTitles[modal.type]||'Dialog'}{modal.format?` · ${formatTitle(modal.format)}`:''}</span>
               <button onClick={()=>setModal(null)} style={{background:'none',border:'none',fontSize:18,cursor:'pointer',color:C.textSoft,lineHeight:1}}>×</button>
@@ -1484,19 +1529,20 @@ export default function App() {
                                                 onSave={(x)=>{setAdmin(x.admin);setCadence(x.cadence);setOrg(x.org);setKpis(x.kpis);setModal(null);}}
                                                 onDemoToday={(iso)=>{save('demoToday', isValidISO(iso)?iso:null); window.location.reload();}}
                                                 onReset={()=>{const keepDate=load('demoToday', null);resetAll();save('demoToday',keepDate);save('noMigration',true);window.location.reload();}}
+                                                onScenario={loadScenario}
                                                 onClose={()=>setModal(null)}/>}
               {(modal.type==='newInitiative'||modal.type==='editInitiative') && <InitiativeModal ini={modal.type==='editInitiative'?initiatives.find(i=>i.id===modal.iniId):null} defaultHf={modal.defaultHf} defaultUnit={modal.defaultUnit||persp.unitId} goals={goals} teilstrategien={teilstrategien} year={strategyYear}
                                                 onSave={(ini)=>{setInitiatives(p=>p.some(x=>x.id===ini.id)?p.map(x=>x.id===ini.id?ini:x):[...p,ini]);setModal(null);}} onClose={()=>setModal(null)}/>}
               {modal.type==='newThema'      && <NewThemaModal initiatives={initiatives} defaultSwimlane={modal.defaultSwimlane} defaultIniId={modal.defaultIniId} defaultUnit={modal.defaultUnit||persp.unitId} onSave={(c)=>{addCard(c);setModal(null);}} onClose={()=>setModal(null)}/>}
               {modal.type==='quality'       && <QualityModal card={cards.find(c=>c.id===modal.cardId)} onSave={(checks)=>handleQualitySave(checks,modal.cardId)} onClose={()=>setModal(null)}/>}
               {modal.type==='retro'         && <RetroModal card={cards.find(c=>c.id===modal.cardId)} onSave={(retro)=>{updateCard(modal.cardId,{retro,col:'done',completed:today()});setModal(null);}} onClose={()=>setModal(null)}/>}
-              {modal.type==='session'       && <SessionModal defaultType={modal.sessionType} onSave={(ses)=>{setSessions(p=>[...p,ses]);if(ses.score){setScores(p=>[...p,{id:genId(),date:ses.date,quarter:quarterLabel(ses.date),format:ses.type,vals:{},avg:ses.score,context:'Protokoll'}].sort((a,b)=>a.date.localeCompare(b.date)));}setModal(null);}} onClose={()=>setModal(null)}/>}
+              {modal.type==='session'       && <SessionModal defaultType={modal.sessionType} onSave={(ses)=>{setSessions(p=>[...p,{...ses,phase:'abgeschlossen'}]);if(ses.score){setScores(p=>[...p,{id:genId(),date:ses.date,quarter:quarterLabel(ses.date),format:ses.type,vals:{},avg:ses.score,context:'Protokoll'}].sort((a,b)=>a.date.localeCompare(b.date)));}setModal(null);}} onClose={()=>setModal(null)}/>}
               {modal.type==='scoreInput'    && <ScoreInputModal defaultFormat={modal.sessionType||defaultFormat} onSave={(sc)=>{setScores(p=>[...p,sc].sort((a,b)=>a.date.localeCompare(b.date)));setModal(null);}} onClose={()=>setModal(null)}/>}
               {modal.type==='viewCard'      && <ViewCardModal card={cards.find(c=>c.id===modal.cardId)} initiatives={initiatives} onClose={()=>setModal(null)} moveCard={moveCard} setModal={setModal} onUpdateAkt={onUpdateAkt} onUpdateCard={updateCard}/>}
               {modal.type==='capacity'      && <CapacityModal capacity={capacity} mk={monthKey(todayISO)} persons={modal.persons?PERSONS.filter(p=>modal.persons.includes(p.id)):undefined} onSave={(vals)=>{setCapacity(p=>({...p,[monthKey(todayISO)]:{...(p[monthKey(todayISO)]||{}),...vals}}));setModal(null);}} onClose={()=>setModal(null)}/>}
               {modal.type==='newDep'        && <DependencyDialog fromId={modal.fromId} onClose={close}/>}
               {modal.type==='depAgenda'     && <DepAgendaPanel format={modal.format} unitFilter={persp.unitId}/>}
-              {modal.type==='decisions'     && <DecisionCapture format={modal.format||defaultFormat} onClose={()=>setModal(null)}/>}
+              {modal.type==='vorlage'       && <VorlageForm need={modal.need} session={runSession} onDone={()=>setModal(null)}/>}
             </div>
           </div>
         </div>

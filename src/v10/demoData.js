@@ -1,5 +1,6 @@
 import { addDays, addMonths, monthKey, quarterLabel, makeISO, CONFIG, quarterOf, monthsOfQuarter, monthOf, yearOf } from './config.js';
 import { DEFAULT_CADENCE, lastEvents, nextEvent, periodOfEvent, planningYear, portfolioReviewTypes } from './cadence.js';
+import { normalizeDecision, TS_REVIEW_LEAD_DAYS } from './process.js';
 
 // ══ BEISPIELDATEN «Energie Musterregion AG» ══════════════════════
 // Fiktiv und anonymisiert. Alle Daten relativ zum Stichtag, keine festen Jahreszahlen.
@@ -347,6 +348,52 @@ export function buildDemoData(T, cadence = DEFAULT_CADENCE) {
     { id:'dec5', date:d(-50), format:'quarterly', tier:2, unitId:'NE', itemId:'c18', dependencyId:null, text:'Messkonzept LEG mit MK klären', kind:'vertagt', owner:'NE', dueDate:d(-20), status:'offen' },
   ].filter(Boolean);
 
+  // ══ Paket F: Prozess-Steuerung ══
+  // Guidance der GL auf Vorhaben (UC2)
+  const guidance = {
+    ini5: [{ date:d(-30), text:'Pilot auf drei Gemeinschaften begrenzen; Netzseite vorab mit NE klären.', by:'GL' }],
+    ini2: [{ date:d(-60), text:'Gesetzliche Quote hat Vorrang vor Komfortfunktionen.', by:'GL' }],
+    ini6: [{ date:d(-45), text:'Szenarien ohne Annahme eines Beschlusses zum Stromabkommen rechnen.', by:'CEO' }],
+  };
+  const initiativesF = initiatives.map(i => ({ ...i, guidance: guidance[i.id] || [] }));
+  // Annahmen mit Bearbeiter, Umfeld mit Datum, Jahresbilanz-Bestätigung (Vorbereitung UC1/UC3)
+  const assumptionOwner = { as1:'NE', as2:'CEO', as3:'MK', as4:'FD', as5:'CEO' };
+  const strategyF = { ...B.annualStrategy, goals,
+    assumptions: B.annualStrategy.assumptions.map(a => ({ ...a, owner: assumptionOwner[a.id] || 'CEO', updatedAt: d(-25) })),
+    environmentUpdatedAt: d(-20),
+    hfConfirmed: { HF1:true, HF2:true, HF3:false, HF4:true, HF5:true },
+    capabilityTopics: [],
+    budgetRequests: [...B.annualStrategy.budgetRequests, { id:'br5', hf:'HF2', title:'Batteriespeicher-Pilot für Gewerbekunden', amount:900, rationale:'Speicherangebot g13' }],
+  };
+  // Ressort-Entscheidungsbedarf mit Alter
+  const ressortsF = Object.fromEntries(Object.entries(ressorts).map(([u, r]) => [u, { ...r, entscheide: r.entscheide.map(e => ({ ...e, since: u === 'NE' ? d(-45) : d(-12), type: u === 'NE' ? 'ressource' : u === 'MK' ? 'budget' : 'sonstiges' })) }]));
+  // Teilstrategie-Reviews der Einheiten für den nächsten Strategiereview (nur wenn bereits vergangen)
+  const nextAnnual = nextEvent(cadence, T, 'annual');
+  const tsReviews = [];
+  if (nextAnnual) {
+    const cycle = yearOf(nextAnnual.date);
+    const doneAt = addDays(nextAnnual.date, -(TS_REVIEW_LEAD_DAYS + 5));
+    if (doneAt <= T) {
+      const rv = (unitId, ratings, inis, segmentChange, proposals) => ({ id:`tsr-${unitId}-${cycle}`, unitId, year:PY, cycle, sessionId:`demo-tsr-${unitId}`,
+        contributionRatings: ratings, initiativeRatings: inis, segmentChange, proposals, completedAt: doneAt });
+      tsReviews.push(
+        rv('NE', [{ goalId:'g1', wirkung:3, relevanz:4, kommentar:'Plan in Erarbeitung, Lastfluss zeigt Engpässe' }, { goalId:'g2', wirkung:2, relevanz:4, kommentar:'Montage hinter Plan' }],
+          [{ initiativeId:'ini1', einschaetzung:'wirkt', kommentar:'' }, { initiativeId:'ini2', einschaetzung:'unklar', kommentar:'Kapazität Montage' }],
+          'PV-Anschlussgesuche und Anfragen von LEG nehmen stark zu.',
+          [{ id:'pr-NE-1', kind:'ressource', text:'Externe Montagekapazität Smart Meter beschaffen', status:'offen', glNote:'' }]),
+        rv('EP', [{ goalId:'g4', wirkung:3, relevanz:4, kommentar:'Lieferfristen Wechselrichter' }, { goalId:'g9', wirkung:4, relevanz:4, kommentar:'' }],
+          [{ initiativeId:'ini3', einschaetzung:'wirkt', kommentar:'' }, { initiativeId:'ini4', einschaetzung:'unklar', kommentar:'Ankerkunden fehlen' }],
+          'Speicher werden für Gewerbekunden wirtschaftlich.',
+          [{ id:'pr-EP-1', kind:'initiative', text:'Batteriespeicher-Angebot als Initiative freigeben', status:'offen', glNote:'' }]),
+        rv('FD', [{ goalId:'g10', wirkung:4, relevanz:4, kommentar:'Segmentierung umgesetzt' }],
+          [{ initiativeId:'ini8', einschaetzung:'wirkt', kommentar:'' }],
+          'Anforderungen an OT-Sicherheit steigen.',
+          [{ id:'pr-FD-1', kind:'beitrag', text:'Beitrag zu g11 (Fachkräfte) an die GL zurückgeben', status:'offen', glNote:'' }]),
+      );
+    }
+  }
+  const decisionsF = decisions.map(x => normalizeDecision({ ...x, type: x.itemId === 'ini9' ? 'stopp' : x.itemId === 'ini2' ? 'priorisierung' : x.format === 'annual' ? 'ziel' : 'sonstiges' }));
   // Kapazität je Person: Vorlage für Teammitglieder ergänzt capacityFor() automatisch
-  return { ...B, initiatives, cards, ressorts, annualStrategy:{ ...B.annualStrategy, goals }, teilstrategien, deps, decisions };
+  return { ...B, initiatives:initiativesF, cards, ressorts:ressortsF, annualStrategy:strategyF, teilstrategien, deps, decisions:decisionsF,
+    tsReviews, annualReviews:[], agendaItems:[] };
 }

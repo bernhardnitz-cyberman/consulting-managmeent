@@ -48,7 +48,7 @@ export function useOpenItem() {
 }
 
 // ══ ABHÄNGIGKEIT: Zeile ══════════════════════════════════════════
-export function DepRow({ d, showFlags = true, agree }) {
+export function DepRow({ d, showFlags = true, agree, claim }) {
   const B = useBoard();
   const openItem = useOpenItem();
   const t = DEP_TYPES[d.type] || {};
@@ -78,6 +78,7 @@ export function DepRow({ d, showFlags = true, agree }) {
           <span style={{fontSize:9,color:C.textSoft}}>erkannt {TIER_META[d.identifiedTier]?.short} · {formatTitle(d.identifiedIn)} · {formatShort(d.identifiedAt)}</span>
           <span style={{marginLeft:'auto',display:'flex',gap:4}}>
             {agree&&d.status!=='vereinbart'&&d.status!=='erledigt'&&<button onClick={()=>upd({status:'vereinbart'})} style={{...s.btn(C.tealP,C.tealD,`1px solid ${C.tealM}`),padding:'2px 8px',fontSize:10}}>✓ vereinbaren</button>}
+            {claim&&d.crossUnit&&d.status!=='vereinbart'&&d.status!=='erledigt'&&!((B.ressorts[d.toUnit]?.entscheide)||[]).some(e=>e.dependencyId===d.id)&&<button title="Legt bei der liefernden Einheit einen Beschlussbedarf an" onClick={()=>B.setRessorts(prev=>({...prev,[d.toUnit]:{...(prev[d.toUnit]||{}),entscheide:[...((prev[d.toUnit]||{}).entscheide||[]),{id:`e${Date.now()}`,text:`Zusage an ${d.fromUnit}: ${d.description||d.from.title}`,urgent:d.atRisk,itemId:d.toKind==='unit'?null:d.toId,dependencyId:d.id,since:B.todayISO,type:'zusage'}]}}))} style={{...s.btn(C.bg,C.coral,`1px solid ${C.coral}55`),padding:'2px 8px',fontSize:10}}>Zusage einfordern</button>}
             {d.effectiveTier>1&&d.active&&<button onClick={()=>upd({escalatedTo:d.effectiveTier-1,escalatedAt:B.todayISO})} style={{...s.btn(C.bg,C.navy,`1px solid ${C.navy}44`),padding:'2px 8px',fontSize:10}}>↑ eskalieren nach E{d.effectiveTier-1}</button>}
           </span>
         </div>
@@ -86,9 +87,9 @@ export function DepRow({ d, showFlags = true, agree }) {
   );
 }
 
-export function DepList({ list, empty = 'Keine Abhängigkeiten.', agree }) {
+export function DepList({ list, empty = 'Keine Abhängigkeiten.', agree, claim }) {
   if (!list.length) return <div style={{fontSize:11,color:C.textSoft,fontStyle:'italic'}}>{empty}</div>;
-  return <div>{list.map(d => <DepRow key={d.id} d={d} agree={agree}/>)}</div>;
+  return <div>{list.map(d => <DepRow key={d.id} d={d} agree={agree} claim={claim}/>)}</div>;
 }
 
 // ══ ABHÄNGIGKEIT ERFASSEN ════════════════════════════════════════
@@ -217,11 +218,11 @@ export function ItemDepsSection({ itemId, initiativeId }) {
 }
 
 // ══ AGENDAPUNKT ABHÄNGIGKEITEN (5.3 / 5.5 Punkt 4) ═══════════════
-export function DepAgendaPanel({ format, unitFilter, compact }) {
+export function DepAgendaPanel({ format, unitFilter, compact, agreeAll }) {
   const B = useBoard();
   const blocks = agendaBlocks(B.A, format, unitFilter);
   const pairs = format === 'monthly' ? [...unitPairs(B.A, 'E2').values()].filter(p => !unitFilter || p.fromUnit === unitFilter || p.toUnit === unitFilter) : [];
-  const agree = format === 'quarterly';
+  const agree = agreeAll || format === 'quarterly';
   return (
     <div>
       <div style={{fontSize:11,color:C.textSoft,marginBottom:8}}>{formatTitle(format)} trägt {blocks.tiers.map(t=>TIER_META[t].short).join(' und ')}{unitFilter?` · gefiltert auf ${unit(unitFilter).name}`:''}.</div>
@@ -393,6 +394,8 @@ export function TeilstrategieEditor({ ts }) {
         {ts.reviewedAt&&<span style={{fontSize:10,color:C.textSoft}}>verabschiedet am {formatShort(ts.reviewedAt)}</span>}
         {B.rules.nachhaltigkeitRule&&<span style={{...s.tag(nhOk?C.green:C.coral,nhOk?C.greenP:C.coralP),fontSize:10}}>🌱 Nachhaltigkeit {nhOk?'erfüllt':'fehlt'}</span>}
       </div>
+      {B.rules.nachhaltigkeitRule&&!nhOk&&<input placeholder="Begründung, falls kein Vorhaben mit Nachhaltigkeitsbezug" value={ts.nachhaltigkeitBegruendung||''} onChange={e=>upTs(ts.id,{nachhaltigkeitBegruendung:e.target.value})} style={{...inp,fontSize:11,marginBottom:10}}/>}
+      {B.expectationFor?.(ts.unitId)&&<div style={{background:C.navyP,borderLeft:`3px solid ${C.navy}`,borderRadius:6,padding:'8px 12px',marginBottom:10,fontSize:12}}><strong>Erwartung der GL:</strong> {B.expectationFor(ts.unitId)}</div>}
       <label style={s.label}>Leitsatz der Einheit</label>
       <input style={{...inp,fontWeight:600,marginBottom:12}} value={ts.leitsatz} onChange={e=>upTs(ts.id,{leitsatz:e.target.value})} placeholder="Ein Satz: Stossrichtung der Einheit"/>
 
@@ -471,7 +474,7 @@ export function TeilstrategienOverview({ compact }) {
             <td style={{padding:'6px 8px'}}>{gaps?<span style={s.tag(C.coral,C.coralP)}>{gaps} nicht operationalisiert</span>:'✓'}</td>
             <td style={{padding:'6px 8px'}}>{open?<span style={s.tag(C.coral,C.coralP)}>{open} offen</span>:'–'}</td>
             {B.rules.nachhaltigkeitRule&&<td style={{padding:'6px 8px'}}>{nh?<span style={s.tag(C.green,C.greenP)}>🌱 erfüllt</span>:<span style={s.tag(C.coral,C.coralP)}>🌱 fehlt</span>}</td>}
-            <td style={{padding:'6px 8px'}}><button onClick={()=>{B.setUnitTab(t.unitId);B.setView('unit');}} style={{...s.btn(C.bg,C.textMid,`1px solid ${C.border}`),padding:'3px 8px',fontSize:10}}>Öffnen →</button></td>
+            <td style={{padding:'6px 8px'}}><button onClick={()=>{B.setUnitTab(t.unitId);B.setView('unit');}} style={{...s.btn(C.bg,C.textMid,`1px solid ${C.border}`),padding:'3px 8px',fontSize:10}}>Prüfen →</button></td>
           </tr>
         );
       })}</tbody>

@@ -3,6 +3,7 @@ import { C, s } from './theme.js';
 import { COLS, SWIMLANES, PERSON_COLORS, HF_COLORS, UNIT_KINDS, DEFAULT_UNITS, DEFAULT_CAPABILITIES, HFS, UNITS } from './org.js';
 import { DEFAULT_RULES } from './ctx.js';
 import { DEFAULT_GREMIEN } from './cadence.js';
+import { DEFAULT_COMPETENCE, DECISION_TYPES, INSTANCES, INSTANCE_LABEL } from './process.js';
 import { FORMAT_META, FORMAT_ORDER, normalizeCadence } from './cadence.js';
 import { DIRECTION_LABELS, kpiStatus } from './kpis.js';
 import { monthsOfQuarter, MONTH_NAMES, CONFIG, getTodayISO, isValidISO } from './config.js';
@@ -38,7 +39,7 @@ export function normalizeAdmin(a) {
 function Hint({ children }) { return <div style={{fontSize:12,color:C.textMid,marginBottom:14,lineHeight:1.5}}>{children}</div>; }
 function H({ children }) { return <div style={{fontSize:11,fontWeight:700,color:C.textSoft,textTransform:'uppercase',letterSpacing:'.06em',margin:'14px 0 8px'}}>{children}</div>; }
 
-export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave, onDemoToday, onReset, onClose }) {
+export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave, onDemoToday, onReset, onScenario, onClose }) {
   const [tab, setTab] = useState('rhythmus');
   const [wipMode, setWipMode] = useState('entscheid');
   const [dAdmin, setAdmin] = useState(clone(admin));
@@ -69,7 +70,7 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
 
   return (<>
     <div style={{marginBottom:16}}>
-      <SegTabs value={tab} onChange={setTab} tabs={[['rhythmus','🔄 Rhythmus & Gremien'],['org','🏢 Organisation'],['caps','🧱 Capabilities'],['kpi','📊 KPIs'],['wip','🚦 WIP-Limits'],['regeln','🔗 Regeln'],['score','⭐ Score'],['demo','🧪 Demo']]}/>
+      <SegTabs value={tab} onChange={setTab} tabs={[['rhythmus','🔄 Rhythmus & Gremien'],['org','🏢 Organisation'],['caps','🧱 Capabilities'],['kpi','📊 KPIs'],['wip','🚦 WIP-Limits'],['regeln','🔗 Regeln'],['kompetenzen','⚖️ Kompetenzen'],['score','⭐ Score'],['demo','🧪 Demo']]}/>
     </div>
 
     {tab==='rhythmus'&&(<>
@@ -187,6 +188,19 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
       </div>
     </>)}
 
+    {tab==='kompetenzen'&&(<>
+      <Hint>Kompetenzmatrix: Welche Instanz beschliesst welchen Beschlusstyp. Liegt ein Beschluss ausserhalb der Kompetenz der laufenden Session, wird er automatisch zur Vorlage an die zuständige Instanz.</Hint>
+      {Object.entries(DECISION_TYPES).map(([k,label])=>{ const r = { ...DEFAULT_COMPETENCE[k], ...((dAdmin.competence||{})[k]||{}) };
+        const setR = (patch) => setAdmin(p=>({...p,competence:{...(p.competence||{}),[k]:{...r,...patch}}}));
+        return (
+          <div key={k} style={{...row,marginBottom:6}}>
+            <span style={{flex:1,fontSize:12,fontWeight:600}}>{label}</span>
+            {INSTANCES.map(i=><label key={i} style={{fontSize:11,marginRight:8}}><input type="radio" name={`c-${k}`} checked={r.instance===i} onChange={()=>setR({instance:i})}/> {INSTANCE_LABEL[i]}</label>)}
+            {k==='budget'&&<><span style={{fontSize:11,color:C.textSoft}}>über</span><input type="number" style={num} value={r.thresholdVR??''} onChange={e=>setR({thresholdVR:e.target.value===''?null:Number(e.target.value)})}/><span style={{fontSize:11,color:C.textSoft}}>kCHF an VR</span></>}
+          </div>
+        ); })}
+    </>)}
+
     {tab==='kpi'&&(<>
       <Hint>Alle Werte sind fiktiv. Ampel: «höher» grün ab Ziel, gelb ab Schwelle; «tiefer» grün bis Ziel, gelb bis Schwelle; «Korridor» grün zwischen Ziel und Ziel max., gelb bis Schwelle (Abstand) ausserhalb. Trend: 6 Monatswerte, kommagetrennt.</Hint>
       <div style={{overflowX:'auto'}}>
@@ -251,6 +265,9 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
         <button onClick={()=>onDemoToday(isValidISO(dDate)?dDate:null)} style={s.btn(C.teal)}>Übernehmen</button>
         <button onClick={()=>onDemoToday(null)} style={s.btn(C.bg,C.textMid,`1px solid ${C.border}`)}>Zurück zum Stichtag</button>
       </div>
+      <H>Demo-Szenario «Strategie-Review»</H>
+      <Hint>Setzt das Demo-Datum 18 Tage vor den nächsten Jahres-Strategiereview und lädt die Beispieldaten neu: Teilstrategie-Reviews NE, EP und FD liegen vor, Markt & Kunden fehlt. Für die 15-Minuten-Storyline.</Hint>
+      <button onClick={onScenario} style={{...s.btn(C.navy),marginBottom:8}}>Demo-Szenario laden</button>
       <H>Demo zurücksetzen</H>
       <Hint>Löscht alle gespeicherten v9-Daten in diesem Browser und erzeugt die Beispieldaten neu, relativ zum aktiven Datum. v8-Daten sind nicht betroffen.</Hint>
       {!confirmReset

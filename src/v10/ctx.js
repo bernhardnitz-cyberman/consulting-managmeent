@@ -20,7 +20,7 @@ export function parsePerspective(p) {
 }
 
 export const FOREGROUND = {
-  gl:   ['year', 'halfyear', 'cockpit', 'deps'],
-  unit: ['unit', 'quarterly', 'monthly'],
-  op:   ['monthly', 'weekly'],
+  gl:   ['steuerung', 'ausrichtung', 'vorhaben', 'zusagen', 'beschluesse', 'formate', 'cockpit'],
+  unit: ['steuerung', 'ausrichtung', 'zusagen', 'formate'],
+  op:   ['steuerung', 'formate'],
 };
