@@ -147,6 +147,26 @@ export const COLS = [
 ];
 export const COL_NEXT = { analyse:'geplant', geplant:'bearbeitung', bearbeitung:'qualitaet', qualitaet:'retro', retro:'done' };
 
+// Einfaches Board (Paket H): vier Spalten und drei Abschlussfragen. Sechs Spalten und
+// sieben Prüfpunkte bleiben im Expertenmodus. Alte Spalten werden auf die vier abgebildet.
+export const SIMPLE_COLS = [
+  { id:'geplant',     label:'Geplant',   color:C.blue,  wip:null },
+  { id:'bearbeitung', label:'In Arbeit', color:C.teal,  wip:null },
+  { id:'qualitaet',   label:'Abschluss', color:C.amber, wip:null },
+  { id:'done',        label:'Erledigt',  color:C.green, wip:null },
+];
+export const SIMPLE_NEXT = { analyse:'bearbeitung', geplant:'bearbeitung', bearbeitung:'qualitaet', qualitaet:'done', retro:'done' };
+export const CLOSE_QUESTIONS = [
+  { id:'documented',    label:'Ergebnis dokumentiert?' },
+  { id:'nextSteps',     label:'Nächster Schritt klar?' },
+  { id:'communication', label:'Betroffene informiert?' },
+];
+export function colsFor(expert) { return expert ? COLS : SIMPLE_COLS; }
+export function nextColFor(expert) { return expert ? COL_NEXT : SIMPLE_NEXT; }
+export function boardCol(col, expert) { return expert ? col : col === 'analyse' ? 'geplant' : col === 'retro' ? 'qualitaet' : col; }
+export function boardColDef(col, expert) { const id = boardCol(col, expert); return colsFor(expert).find(c => c.id === id) || colDef(id); }
+export function closeComplete(card) { return CLOSE_QUESTIONS.every(q => card?.closeChecks?.[q.id]); }
+
 export const AKT_STATUS = [
   { id:'offen',     label:'Offen',      color:C.textSoft, bg:C.bg },
   { id:'in-arbeit', label:'In Arbeit',  color:C.blue,     bg:C.blueP },

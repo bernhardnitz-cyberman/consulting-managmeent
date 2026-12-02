@@ -11,7 +11,9 @@ import { UnitChip } from './LevelViews.jsx';
 import { heuteItems } from './today.js';
 import { GOAL_STATUS } from './StrategyViews.jsx';
 import { ENABLER_STATUS, HORIZON_QUESTIONS, HORIZON_MAX_DECISIONS, enablerProgress, horizonSwitchCheck, switchHorizon, servesLine } from './horizons.js';
-import { PERSONS } from './org.js';
+import { PERSONS, glUnitId } from './org.js';
+import { createBlocker, convertBlocker, zusageDraft } from './blockers.js';
+import { OPTION_PHASES, optionPhase, nextOptionPhase, decideOption, optionDecisionType } from './options.js';
 
 // ══ SEITENRAHMEN: Titel, Leitfrage, Unterseiten ══════════════════
 export function Page({ icon, title, question, tabs, sub, setSub, right, children }) {
@@ -120,8 +122,10 @@ export function ZieleListe({ quarterNo }) {
 
 // ══ ZUSAGEN: wer wartet auf wen ══════════════════════════════════
 // Gefährdete zuerst, mit Geber, Nehmer und Termin (Story 4). Blocker stehen ganz oben.
-export function ZusagenListe({ onConvert }) {
+export function ZusagenListe() {
   const B = useBoard();
+  const [conv, setConv] = useState(null);
+  const ro = B.persp.mode === 'vr';
   const all = B.A.list.filter(d => d.type !== 'wirkt_auf');
   const mine = (d) => !B.persp.unitId || d.fromUnit === B.persp.unitId || d.toUnit === B.persp.unitId || d.ownerUnit === B.persp.unitId;
   const [showDone, setShowDone] = useState(false);
@@ -139,15 +143,139 @@ export function ZusagenListe({ onConvert }) {
       <span style={{fontSize:11}}><span style={{color:C.textSoft,display:'block',fontSize:9}}>{blocker?'blockiert':'Nehmer'}</span>{unit(d.fromUnit).name}</span>
       <span style={{fontSize:11}}><span style={{color:C.textSoft,display:'block',fontSize:9}}>Termin</span>{d.neededBy ? formatShort(d.neededBy) : '–'}</span>
       {blocker ? <span style={s.tag(C.coral,C.coralP)}>Blocker</span>
-        : <select value={d.status} onChange={e=>setStatus(d.id, e.target.value)} style={{...s.input,marginBottom:0,padding:'3px 6px',fontSize:11,color:st[1],fontWeight:700}}>{Object.entries(ST).map(([k,v])=><option key={k} value={k}>{v[0]}</option>)}</select>}
-      {blocker && onConvert ? <button onClick={()=>onConvert(d)} style={{...s.btn(C.navy),padding:'5px 10px',fontSize:11,whiteSpace:'nowrap'}}>In Zusage umwandeln</button> : <span/>}
+        : <select disabled={ro} value={d.status} onChange={e=>setStatus(d.id, e.target.value)} style={{...s.input,marginBottom:0,padding:'3px 6px',fontSize:11,color:st[1],fontWeight:700}}>{Object.entries(ST).map(([k,v])=><option key={k} value={k}>{v[0]}</option>)}</select>}
+      {blocker && !ro ? <button onClick={()=>setConv(conv===d.id?null:d.id)} style={{...s.btn(C.navy),padding:'5px 10px',fontSize:11,whiteSpace:'nowrap'}}>In Zusage umwandeln</button> : <span/>}
     </div>); };
   return (<>
-    {blockers.length>0&&<Panel title={`Blocker (${blockers.length})`} sub="Wer wartet gerade auf wen" color={C.coral}>{blockers.map(d=><Row key={d.id} d={d} blocker/>)}</Panel>}
+    {blockers.length>0&&<Panel title={`Blocker (${blockers.length})`} sub="Wer wartet gerade auf wen" color={C.coral}>{blockers.map(d=><div key={d.id}><Row d={d} blocker/>{conv===d.id&&<ConvertToZusage dep={d} onDone={()=>setConv(null)}/>}</div>)}</Panel>}
     <Panel title={`Zusagen (${zusagen.length})`} sub="Gefährdete zuerst. Geber liefert an Nehmer bis zum Termin."
       right={<label style={{fontSize:11,display:'flex',gap:5,alignItems:'center'}}><input type="checkbox" checked={showDone} onChange={e=>setShowDone(e.target.checked)}/> erledigte zeigen</label>}>
       {zusagen.length ? zusagen.map(d=><Row key={d.id} d={d}/>) : <div style={{fontSize:12,color:C.textSoft}}>Keine offenen Zusagen.</div>}
     </Panel>
+  </>);
+}
+
+// Aus einem Blocker wird eine Zusage: Wer, Was, Bis wann (Paket H)
+export function ConvertToZusage({ dep, onDone }) {
+  const B = useBoard();
+  const [f, setF] = useState(() => zusageDraft(dep, B.todayISO, (uid) => unit(uid).lead));
+  const [err, setErr] = useState('');
+  const fs = { ...s.input, marginBottom:0, padding:'6px 8px', fontSize:12 };
+  const save = () => {
+    const owner = PERSONS.find(p => p.id === f.ownerPerson);
+    const r = convertBlocker(B.deps, dep.id, { ...f, ownerUnit: owner?.gl ? glUnitId() : (owner?.unitId || dep.toId) }, B.todayISO);
+    if (!r.ok) { setErr(r.error); return; }
+    B.setDeps(r.deps); onDone?.(r.zusage);
+  };
+  return (
+    <div data-convert={dep.id} style={{border:`1px solid ${C.navy}44`,background:C.navyP,borderRadius:8,padding:10,margin:'-2px 0 8px'}}>
+      <div style={{fontSize:12,fontWeight:700,marginBottom:6}}>Zusage festhalten</div>
+      <div style={{display:'grid',gridTemplateColumns:'minmax(140px,1fr) minmax(200px,2fr) 150px auto',gap:6,alignItems:'end'}}>
+        <label style={{fontSize:10,color:C.textSoft}}>Wer sagt zu?<select aria-label="Wer sagt zu?" value={f.ownerPerson} onChange={e=>setF({...f,ownerPerson:e.target.value})} style={fs}><option value="">wählen</option>{PERSONS.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+        <label style={{fontSize:10,color:C.textSoft}}>Was?<input aria-label="Was wird zugesagt?" value={f.text} onChange={e=>setF({...f,text:e.target.value})} style={fs}/></label>
+        <label style={{fontSize:10,color:C.textSoft}}>Bis wann?<input aria-label="Bis wann?" type="date" value={f.neededBy} onChange={e=>setF({...f,neededBy:e.target.value})} style={fs}/></label>
+        <button onClick={save} style={s.btn(C.navy)}>Zusage festhalten</button>
+      </div>
+      {err&&<div role="alert" style={{fontSize:11,color:C.coral,marginTop:4}}>{err}</div>}
+    </div>
+  );
+}
+
+// Weekly: Was blockiert? Zwei Klicks: «+ Blocker», Text, Empfänger anklicken (Paket H)
+export function BlockerStep({ session }) {
+  const B = useBoard();
+  const uid = session.unitId || glUnitId();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const myCards = B.cards.filter(c => c.unitId === uid && c.col !== 'done');
+  const [fromId, setFromId] = useState(myCards[0]?.id || B.cards[0]?.id || '');
+  const [conv, setConv] = useState(null);
+  const [last, setLast] = useState(null);
+  const targets = UNITS.filter(u => u.status !== 'geplant' && u.id !== uid);
+  const add = (toUnit) => {
+    if (!text.trim()) return;
+    const b = createBlocker(B.deps, { text, fromId, fromUnit:uid, toUnit, today:B.todayISO });
+    B.setDeps(p => [...p, b]); setLast(b.id); setText(''); setOpen(false);
+  };
+  const mine = B.deps.filter(d => d.type === 'blockiert' && d.status !== 'erledigt' && (B.cards.find(c => c.id === d.fromId)?.unitId === uid || d.fromUnitHint === uid || d.toId === uid));
+  return (<>
+    <Panel title="Was blockiert?" sub="Text eingeben und anklicken, wer den Blocker lösen kann." right={!open&&<button onClick={()=>setOpen(true)} style={s.btn(C.coral)}>+ Blocker</button>}>
+      {open&&<div data-blocker-form style={{marginBottom:10}}>
+        <input autoFocus aria-label="Was blockiert?" placeholder="Was blockiert?" value={text} onChange={e=>setText(e.target.value)} style={{...s.input,marginBottom:6,fontSize:13}}/>
+        <div style={{display:'flex',gap:6,flexWrap:'wrap',alignItems:'center'}}>
+          <span style={{fontSize:11,color:C.textSoft}}>Wer kann es lösen?</span>
+          {targets.map(u=><button key={u.id} disabled={!text.trim()} onClick={()=>add(u.id)} style={{...s.btn(text.trim()?u.color:C.border),padding:'5px 12px',fontSize:12}}>{u.level===1?'Leitung':u.short||u.name}</button>)}
+        </div>
+        {myCards.length>0&&<div style={{fontSize:10,color:C.textSoft,marginTop:6}}>Betrifft <select aria-label="Betrifft Aufgabe" value={fromId} onChange={e=>setFromId(e.target.value)} style={{...s.input,display:'inline-block',width:'auto',marginBottom:0,padding:'2px 6px',fontSize:10}}>{myCards.map(c=><option key={c.id} value={c.id}>{c.title}</option>)}</select></div>}
+      </div>}
+      {mine.length===0&&!open&&<div style={{fontSize:12,color:C.textSoft}}>Keine offenen Blocker.</div>}
+      {mine.map(d=><div key={d.id}>
+        <div data-blocker={d.id} style={{display:'flex',gap:10,alignItems:'center',padding:'8px 10px',border:`1px solid ${C.coral}55`,borderLeft:`4px solid ${C.coral}`,borderRadius:8,marginBottom:6,background:last===d.id?C.coralP:C.surface}}>
+          <span style={{flex:1,fontSize:13,fontWeight:600}}>⛔ {d.description}</span>
+          <span style={{fontSize:11,color:C.textMid}}>liegt bei {d.toId===glUnitId()?'Leitung':unit(d.toId).name}</span>
+          <button onClick={()=>setConv(conv===d.id?null:d.id)} style={{...s.btn(C.navy),padding:'5px 10px',fontSize:11}}>In Zusage umwandeln</button>
+        </div>
+        {conv===d.id&&<ConvertToZusage dep={d} onDone={()=>setConv(null)}/>}
+      </div>)}
+    </Panel>
+  </>);
+}
+
+// ══ OPTIONEN: drei Phasen, ein Entscheidpunkt (Paket H) ══════════
+export function OptionenSimple() {
+  const B = useBoard();
+  const ro = B.persp.mode === 'vr';
+  const [open, setOpen] = useState(null);
+  const [note, setNote] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [f, setF] = useState({ title:'', lead:PERSONS.find(p => p.gl)?.id || PERSONS[0]?.id, nextGateDue:'' });
+  const list = (B.ventures || []).filter(v => v.status !== 'beendet');
+  const decide = (v, decision) => {
+    const nv = decideOption(v, decision, { today:B.todayISO, note });
+    B.setVentures(p => p.map(x => x.id === v.id ? nv : x));
+    const nx = nextOptionPhase(v);
+    const label = decision === 'weiter' ? (nx?.id === 'bereich' ? 'wird Bereich' : `weiter zu ${nx?.label}`) : decision;
+    B.setDecisions(p => [...p, { id:genId(), date:B.todayISO, sessionId:null, format:'adhoc', tier:1, unitId:glUnitId(), itemId:v.id, ventureId:v.id, dependencyId:null, proposalId:null, needId:null,
+      kind:'beschluss', decidedBy:'GL', type: decision === 'weiter' ? optionDecisionType(v) : 'sonstiges', proposalText:'', decisionText:`Option «${v.title}»: ${label}`, deviation:'', owner:v.lead || '', dueDate:null, status:'umgesetzt', forwardedTo:null, option:decision, note }]);
+    setOpen(null); setNote('');
+  };
+  const add = () => {
+    if (!f.title.trim()) return;
+    const v = { id:`v${genId()}`, title:f.title.trim(), lead:f.lead, sponsor:f.lead, ownerUnit:glUnitId(), hf:HFS[0]?.id, phase:'P1', phaseSince:B.todayISO, nextGateDue:f.nextGateDue || null, status:'aktiv',
+      ambition:'angrenzend', pathType:'leicht', plannedDevBudget:0, assumptions:[], capabilities:[], capacityNeeds:[], statements:[], gates:[], funding:[], holdCount:0, postLaunch:{ kpis:[] }, learnings:{}, manualChecks:{}, goalId:'' };
+    B.setVentures(p => [...(p || []), v]); setF({ ...f, title:'', nextGateDue:'' }); setAdding(false);
+  };
+  const fs = { ...s.input, marginBottom:0, padding:'6px 8px', fontSize:12 };
+  return (<>
+    {!ro&&<div style={{display:'flex',justifyContent:'flex-end',marginBottom:8}}>{!adding?<button onClick={()=>setAdding(true)} style={s.btn(C.teal)}>+ Option</button>:
+      <div data-new-option style={{display:'grid',gridTemplateColumns:'2fr 1fr 150px auto auto',gap:6,width:'100%'}}>
+        <input autoFocus aria-label="Welche Option?" placeholder="Welche Option?" value={f.title} onChange={e=>setF({...f,title:e.target.value})} style={fs}/>
+        <select aria-label="Wer treibt sie?" value={f.lead} onChange={e=>setF({...f,lead:e.target.value})} style={fs}>{PERSONS.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        <input aria-label="Nächster Entscheid" type="date" value={f.nextGateDue} onChange={e=>setF({...f,nextGateDue:e.target.value})} style={fs}/>
+        <button onClick={add} style={s.btn(C.teal)}>Aufnehmen</button><button onClick={()=>setAdding(false)} style={s.btn(C.bg,C.textMid,`1px solid ${C.border}`)}>Abbrechen</button>
+      </div>}</div>}
+    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(260px,1fr))',gap:12}}>
+      {OPTION_PHASES.map(ph => { const items = list.filter(v => optionPhase(v) === ph.id);
+        return <div key={ph.id} data-option-phase={ph.id} style={{background:C.bg,border:`1px solid ${C.border}`,borderRadius:10,padding:10}}>
+          <div style={{fontSize:14,fontWeight:800}}>{ph.label} <span style={{fontSize:11,color:C.textSoft,fontWeight:400}}>({items.length})</span></div>
+          <div style={{fontSize:11,color:C.textSoft,marginBottom:8}}>{ph.question}</div>
+          {items.map(v => { const nx = nextOptionPhase(v); const due = v.nextGateDue;
+            return <div key={v.id} data-option={v.id} style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,padding:'8px 10px',marginBottom:6}}>
+              <div style={{fontSize:13,fontWeight:700}}>{v.title}</div>
+              <div style={{fontSize:10,color:C.textSoft}}>{v.lead?person(v.lead).name:'ohne Verantwortung'}{v.targetUnitId?` · wird Bereich ${unit(v.targetUnitId).name}`:''}{v.status==='gehalten'?' · gehalten':''}</div>
+              {nx&&<div style={{fontSize:11,marginTop:4,color:due&&due<=B.todayISO?C.coral:C.textMid}}>Nächster Entscheid: {due?formatShort(due):'offen'} · {nx.id==='bereich'?'Wird es ein Bereich?':`Weiter zu ${nx.label}?`}</div>}
+              {nx&&!ro&&(open===v.id?<div style={{marginTop:6}}>
+                <input aria-label="Notiz zum Entscheid" placeholder="Notiz (freiwillig)" value={note} onChange={e=>setNote(e.target.value)} style={{...fs,marginBottom:4}}/>
+                <div style={{display:'flex',gap:4,flexWrap:'wrap'}}>
+                  <button onClick={()=>decide(v,'weiter')} style={{...s.btn(C.teal),padding:'4px 10px',fontSize:11}}>{nx.id==='bereich'?'Wird Bereich':`Weiter zu ${nx.label}`}</button>
+                  <button onClick={()=>decide(v,'halten')} style={{...s.btn(C.amber),padding:'4px 10px',fontSize:11}}>Halten</button>
+                  <button onClick={()=>decide(v,'beenden')} style={{...s.btn(C.coral),padding:'4px 10px',fontSize:11}}>Beenden</button>
+                </div></div>
+                :<button onClick={()=>{setOpen(v.id);setNote('');}} style={{...s.btn(C.bg,C.navy,`1px solid ${C.navy}44`),padding:'3px 10px',fontSize:11,marginTop:6}}>Entscheiden</button>)}
+            </div>; })}
+          {items.length===0&&<div style={{fontSize:11,color:C.textSoft}}>Keine.</div>}
+        </div>; })}
+    </div>
   </>);
 }
 

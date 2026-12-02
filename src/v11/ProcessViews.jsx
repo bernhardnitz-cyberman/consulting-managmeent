@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { C, s } from './theme.js';
-import { UNITS, HFS, CAPABILITIES, PORTFOLIO_DECISIONS, unit, hf, unitsL2 } from './org.js';
+import { UNITS, HFS, CAPABILITIES, PORTFOLIO_DECISIONS, unit, hf, unitsL2, glUnitId } from './org.js';
 import { FORMAT_META, formatTitle, formatGremium } from './cadence.js';
 import { addDays, formatShort, formatDate, monthOf, MONTH_SHORT, addMonths, makeISO, yearOf, monthKey } from './config.js';
 import { fmtNum } from './kpis.js';
@@ -8,7 +8,7 @@ import { initiativeProgress, hfProgress, goalProgress } from './rollup.js';
 import { unitLoad, periodKey, pruefauftraege, DEP_TYPES } from './deps.js';
 import { USE_CASES, PHASE_LABEL, phaseLabel, FORMAT_FLOWS, prepSummary, cycleEvents, nextFormat, daysUntil, sessionKey, sessionOutputs,
   INSTANCES, INSTANCE_LABEL, DECISION_TYPES, checkCompetence, competenceText, competenceLimits, requiredInstance, autonomyOf, ascentHint, EXPERT_DECISION_TYPES, SESSION_INSTANCE, TSREVIEW_META, TS_PHASE_DAYS } from './process.js';
-import { QuarterGoalsStep, NoListStep, HorizonReviewStep, ServesLine } from './MainViews.jsx';
+import { QuarterGoalsStep, NoListStep, HorizonReviewStep, ServesLine, BlockerStep } from './MainViews.jsx';
 import { useBoard } from './ctx.js';
 import { Panel, SegTabs, ProgressBar, PersonAvatar, IniStatusBadge } from './ui.jsx';
 import { UnitChip, DependencyMatrix, DepAgendaPanel, UnitLoadPanel, CapacityConflicts, CapabilityHeatmap, DepList, TeilstrategienOverview, UnitView, useOpenItem } from './LevelViews.jsx';
@@ -174,9 +174,9 @@ export function VorlageForm({ need, session, onDone }) {
         <div>
           {sect('Auswirkung auf Ziele', goalIds.length?goalIds.map(g=>{const goal=B.goals.find(x=>x.id===g); if(!goal) return null; const gp=goalProgress(goal,B.initiatives,B.cards); return <div key={g} style={{fontSize:11}}>🏁 {hf(goal.hf).short} · {goal.text} <span style={{color:C.textSoft}}>({gp.pct} % Aufgaben)</span></div>;}):<div style={{fontSize:11,color:C.textSoft}}>Kein direkter Zielbezug.</div>)}
           {ascent&&sect('Aufstiegsregel (Hinweis, keine Sperre)', <div data-ascent={ascent.ready?'erfuellt':'offen'}>{ascent.checks.map(c=><div key={c.id} style={{fontSize:11,color:c.ok?C.green:C.amber}}>{c.ok?'✓':'○'} {c.label} <span style={{color:C.textSoft}}>({c.detail})</span></div>)}</div>)}
-          {sect('Auswirkung auf Kapazität', load?<div style={{fontSize:11,color:load.over?C.coral:C.text}}>{unitId} {per}: {fmtNum(load.total,1)} Stellen Bedarf bei {load.capacity} FTE{load.over?' · Überlast':''}</div>:<div style={{fontSize:11,color:C.textSoft}}>–</div>)}
-          {sect('Betroffene Zusagen', zusagen.length?zusagen.map(d=><div key={d.id} style={{fontSize:11}}>{DEP_TYPES[d.type]?.icon} {d.fromUnit} braucht von {d.toUnit}: {d.description||d.from.title} {d.neededBy?`· bis ${formatShort(d.neededBy)}`:''}</div>):<div style={{fontSize:11,color:C.textSoft}}>Keine.</div>)}
-          {sect('Capability-Bezug', ini&&(ini.capabilities||[]).length?<div style={{fontSize:11}}>{ini.capabilities.map(c=>`${c.mode==='builds'?'baut':'nutzt'} ${CAPABILITIES.find(x=>x.id===c.capId)?.name||c.capId}`).join(' · ')}</div>:<div style={{fontSize:11,color:C.textSoft}}>–</div>)}
+          {sect('Auswirkung auf Kapazität', load?<div style={{fontSize:11,color:load.over?C.coral:C.text}}>{unit(unitId).short||unit(unitId).name} {per}: {fmtNum(load.total,1)} Stellen Bedarf bei {fmtNum(load.capacity,1)} Stellen{load.over?' · Überlast':''}</div>:<div style={{fontSize:11,color:C.textSoft}}>–</div>)}
+          {sect('Betroffene Zusagen', zusagen.length?zusagen.map(d=><div key={d.id} style={{fontSize:11}}>{DEP_TYPES[d.type]?.icon} {unit(d.fromUnit).short||d.fromUnit} braucht von {d.toUnit===glUnitId()?'Leitung':unit(d.toUnit).short||d.toUnit}: {d.description||d.from.title} {d.neededBy?`· bis ${formatShort(d.neededBy)}`:''}</div>):<div style={{fontSize:11,color:C.textSoft}}>Keine.</div>)}
+          {B.expert&&sect('Capability-Bezug', ini&&(ini.capabilities||[]).length?<div style={{fontSize:11}}>{ini.capabilities.map(c=>`${c.mode==='builds'?'baut':'nutzt'} ${CAPABILITIES.find(x=>x.id===c.capId)?.name||c.capId}`).join(' · ')}</div>:<div style={{fontSize:11,color:C.textSoft}}>–</div>)}
         </div>
       </div>
       <div style={{borderTop:`1px solid ${C.border}`,paddingTop:10,marginTop:4}}>
@@ -252,7 +252,7 @@ export function AlignmentNumbers({ small }) {
       <div style={{fontSize:10,color:C.textMid}}>{label}</div>
     </div>
   );
-  return <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{box('Ziele mit Beitrag einer Teilstrategie',a.goals)}{box('Teilstrategien verabschiedet',a.ts)}{box('Vorhaben mit Aufgaben',a.inis)}</div>;
+  return <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{B.expert&&box('Ziele mit Beitrag einer Teilstrategie',a.goals)}{B.expert&&box('Teilstrategien verabschiedet',a.ts)}{box('Vorhaben mit Aufgaben',a.inis)}</div>;
 }
 
 export function AlignmentCascade() {
@@ -446,8 +446,8 @@ export function BeschluesseView() {
       <Head title="⚖️ Beschlüsse" uc="UC5" sub={`Offene Beschlussbedarfe: ${needs.length}, älter als 30 Tage: ${old}, Vorlagen an VR: ${vr}`}/>
       <Panel title={`Beschlussbedarfe (${needs.length})`} sub="Offen, mit Alter, Herkunft und zuständiger Instanz" color={C.coral}><NeedsList needs={needs}/></Panel>
       <Panel title={`Register (${reg.length})`} sub="Gefasste Beschlüsse mit Umsetzungsstatus" right={<div style={{display:'flex',gap:6}}>
-        <select style={fs} value={f.format} onChange={e=>setF({...f,format:e.target.value})}><option value="alle">alle Formate</option>{['annual','halfyear','quarterly','tsreview','monthly','weekly','adhoc'].map(k=><option key={k} value={k}>{k==='adhoc'?'ausserhalb Format':ftitle(k)}</option>)}</select>
-        <select style={fs} value={f.type} onChange={e=>setF({...f,type:e.target.value})}><option value="alle">alle Typen</option>{Object.entries(DECISION_TYPES).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
+        <select style={fs} value={f.format} onChange={e=>setF({...f,format:e.target.value})}><option value="alle">alle Formate</option>{['annual','halfyear','quarterly',...(B.expert?['tsreview']:[]),'monthly','weekly','adhoc'].map(k=><option key={k} value={k}>{k==='adhoc'?'ausserhalb Format':ftitle(k)}</option>)}</select>
+        <select style={fs} value={f.type} onChange={e=>setF({...f,type:e.target.value})}><option value="alle">alle Typen</option>{Object.entries(DECISION_TYPES).filter(([k])=>B.expert||!EXPERT_DECISION_TYPES.includes(k)).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
         <select style={fs} value={f.inst} onChange={e=>setF({...f,inst:e.target.value})}><option value="alle">alle Instanzen</option>{INSTANCES.map(k=><option key={k} value={k}>{INSTANCE_LABEL[k]}</option>)}</select>
         <select style={fs} value={f.status} onChange={e=>setF({...f,status:e.target.value})}><option value="alle">alle Status</option><option value="offen">offen</option><option value="umgesetzt">umgesetzt</option></select>
       </div>}>
@@ -620,7 +620,7 @@ function StepView({ step, session, checks, upS, outputs }) {
           <input placeholder={`Würdigung der Leitung für ${u.id}`} defaultValue={note} onBlur={e=>upAR(x=>({tsAppraisals:[...(x.tsAppraisals||[]).filter(y=>y.unitId!==u.id),{unitId:u.id,note:e.target.value}]}))} style={{...inp,padding:'4px 8px',fontSize:11,marginTop:4}}/>
         </div>); })}
   </Panel>;
-  if (v === 'deps') return <DepsStep session={session}/>;
+  if (v === 'deps') return !B.expert && ['weekly', 'monthly'].includes(session.type) ? <BlockerStep session={session}/> : <DepsStep session={session}/>;
   if (v === 'portfolioPriority') return <PortfolioPriority/>;
   if (v === 'portfolioReview') return <PortfolioReview session={session} upS={upS}/>;
   if (v === 'alignment') return <><div style={{marginBottom:10}}><AlignmentNumbers small/></div><Panel title="Lücken in der Zielkette" right={<UCChip uc="UC1" long/>}><AlignmentCascade/></Panel></>;
@@ -849,7 +849,7 @@ function TsProposals({ session, tr, upTR }) {
       <button onClick={()=>{if(f.text.trim()){add({kind:f.kind,text:f.text.trim()});setF({...f,text:''});}}} style={s.btn(C.green)}>Vorschlagen</button>
     </div>
     {out.length>0&&<div style={{marginBottom:10}}><div style={{...s.caps,fontSize:9,marginBottom:4}}>Abhängigkeiten nach aussen eskalieren</div>
-      {out.map(d=><div key={d.id} style={{display:'flex',gap:6,alignItems:'center',fontSize:11,marginBottom:3}}><span style={{flex:1}}>{DEP_TYPES[d.type]?.icon} {d.fromUnit} braucht von {d.toUnit}: {d.description||d.from.title}</span>
+      {out.map(d=><div key={d.id} style={{display:'flex',gap:6,alignItems:'center',fontSize:11,marginBottom:3}}><span style={{flex:1}}>{DEP_TYPES[d.type]?.icon} {unit(d.fromUnit).short||d.fromUnit} braucht von {d.toUnit===glUnitId()?'Leitung':unit(d.toUnit).short||d.toUnit}: {d.description||d.from.title}</span>
         <button onClick={()=>add({kind:d.type==='benoetigt_ressource'?'ressource':'abhaengigkeit',text:`${d.type==='benoetigt_ressource'?'Ressource':'Leistung'} von ${unit(d.toUnit).name} eskalieren: ${d.description||d.from.title}`,dependencyId:d.id})} style={{...s.btn(C.bg,C.navy,`1px solid ${C.navy}44`),padding:'2px 8px',fontSize:10}}>Eskalieren</button></div>)}</div>}
     {(tr?.proposals||[]).map(p=><div key={p.id} style={{fontSize:12,marginBottom:3}}>💡 {p.text} <span style={{fontSize:10,color:C.textSoft}}>({KINDS[p.kind]||p.kind} · {p.status})</span></div>)}
   </Panel>;

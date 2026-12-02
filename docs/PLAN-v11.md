@@ -54,6 +54,10 @@ Reihenfolge wie im Briefing. Je Paket ein Commit, `npm run lint`, `npm test`, `n
 13. **Gate über Verwaltungsrat (Paket E):** Die Grenze für den Verwaltungsrat ist dieselbe wie beim Budget (Vorschlag 250 kCHF statt bisher 500).
 14. **Anteile in Prozent (Paket G):** Das Briefing zeigt Anteile als Bruch (`0.8`). Gespeichert werden ganze Prozent (`80`), weil der Admin in Prozent erfasst und die Summe 100 ergeben muss. `shareOf` liefert den Bruch für Rechnungen.
 15. **Kapazität eines Bereichs (Paket G):** Sie wird nicht mehr von Hand erfasst, sondern aus den Anteilen der Personen abgeleitet (Pensum 1,0, sofern eine Person kein `fte` trägt). So kann sie nicht doppelt zählen.
+16. **Optionen (Paket H):** Die fünf Phasen bleiben im Datenmodell. Ohne Expertenmodus gilt: P1 und P2 = Idee, P3 und P4 = Pilot, P5 oder umgewandelt = Bereich. Der eine Entscheidpunkt kennt «weiter», «halten» (neuer Termin in 90 Tagen) und «beenden». Der Schritt in den Bereich ist Entscheidtyp «Option wird Bereich».
+17. **Vorhaben ohne Teilstrategie (Paket H):** In v10 war die Teilstrategie Pflicht. Ohne Expertenmodus gibt es keine Teilstrategien, deshalb ist dort nur der Titel Pflicht und das Ziel frei wählbar. Sonst liesse sich kein Vorhaben anlegen.
+18. **Kapazität (Paket H):** Eine Zahl je Person und Monat (Arbeitstage), daneben die verplanten Tage aus den offenen Aufgaben. In der Sicht eines Bereichs zählt der Anteil der Person.
+19. **Abschluss (Paket H):** Die drei Fragen beantwortet die verantwortliche Person, nicht mehr jedes Leitungsmitglied. Sind alle drei bejaht und die Checkliste erledigt, geht die Aufgabe auf «Erledigt».
 
 ## 4. Offene Punkte für den Auftraggeber
 

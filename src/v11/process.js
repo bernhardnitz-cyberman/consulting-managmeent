@@ -275,7 +275,7 @@ export const FORMAT_FLOWS = {
   weekly: [
     S('prep', 'vorbereiten', null, 'Checkliste Weekly', 'prep'),
     S('stand', 'beurteilen', 'UC2', 'Was läuft?', 'unitStatus'),
-    S('blocker', 'beurteilen', 'UC4', 'Was blockiert? Blocker als Abhängigkeit erfassen', 'deps'),
+    S('blocker', 'beurteilen', 'UC4', 'Was blockiert?', 'deps'),
     S('auftraege', 'ableiten', 'UC6', 'Aufträge der Woche festhalten', 'auftraege'),
     S('checkout', 'ableiten', null, 'Check-out', 'checkout'),
   ],
@@ -388,7 +388,7 @@ export function decisionNeeds(N) {
 
   // Entscheidungsbedarf aus Bereichsberichte
   N.units.forEach(u => (N.ressorts[u.id]?.entscheide || []).forEach(e => push({
-    id:`ressort:${u.id}:${e.id}`, title:e.text, source:`Bereichsbericht ${u.id}`, since:e.since || `${N.ressorts[u.id]?.period || monthKey(today)}-01`, instance:requiredInstance(N.competence, e.type || 'sonstiges', e.amount, u), unitId:u.id, type:e.type || 'sonstiges', amount:e.amount ?? null,
+    id:`ressort:${u.id}:${e.id}`, title:e.text, source:`Bericht ${u.level === 1 ? "Leitung" : (u.short || u.name)}`, since:e.since || `${N.ressorts[u.id]?.period || monthKey(today)}-01`, instance:requiredInstance(N.competence, e.type || 'sonstiges', e.amount, u), unitId:u.id, type:e.type || 'sonstiges', amount:e.amount ?? null,
     urgent:!!e.urgent, context:{ itemId:e.itemId, dependencyId:e.dependencyId, unitId:u.id, ressortEntry:e.id, amount:e.amount ?? null, targetAutonomy:e.targetAutonomy ?? null }, useCase:'UC5' })));
   // Abhängigkeiten: Entscheid nötig (sofern nicht schon als Ressort-Eintrag erfasst), strategisch eskaliert
   const ressortDeps = new Set(N.units.flatMap(u => (N.ressorts[u.id]?.entscheide || []).map(e => e.dependencyId).filter(Boolean)));
