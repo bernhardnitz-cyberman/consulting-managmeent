@@ -39,7 +39,7 @@ Stand: Abschluss Paket I. Grundlage sind das Umsetzungsbriefing v11 und das Konz
 ## 3. Abnahmekriterien
 
 1. **User Stories:** siehe oben.
-2. **Usability:** Nicht mit einer Person ohne Vorwissen geprüft. Geprüft ist nur der Ablauf per Skript: Weekly Change öffnen, Blocker erfassen, in Zusage umwandeln, 7 Klicks. Ein Skript ersetzt diesen Test nicht. Er steht aus.
+2. **Usability:** Nicht mit einer Person ohne Vorwissen geprüft. Geprüft ist nur der Ablauf per Skript: Weekly Change öffnen, Blocker erfassen, in Zusage umwandeln, 7 Klicks. Ein Skript ersetzt diesen Test nicht. Er steht aus, die Anleitung steht in `docs/USABILITY-TEST-v11.md`.
 3. **Heute höchstens fünf Punkte:** geprüft in allen Perspektiven beider Szenarien.
 4. **Höchstens drei Pflichtfelder:** Aufgabe, Vorhaben, Zusage, Blocker und Option haben drei Felder oder weniger. Die Vorlage für einen Beschluss hat mehr Felder, davon sind nur Typ und Antrag Pflicht.
 5. **Keine Abkürzung, kein Energie-Begriff:** Wortprüfung über alle Ansichten und Dialoge ohne Treffer. Der Admin zeigt ohne Expertenmodus nur die Reiter Rhythmus, Organisation, Kennzahlen, Kompetenzen und Demo.
