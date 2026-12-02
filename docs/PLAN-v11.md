@@ -48,6 +48,10 @@ Reihenfolge wie im Briefing. Je Paket ein Commit, `npm run lint`, `npm test`, `n
 7. **Personen ohne Namen:** Personen haben eine technische Kennung (z. B. `B3`), einen Anzeigenamen nach Rolle («Beratung 3») und einen Kurztext für den Kreis. Mehrfachzugehörigkeit (`unitIds` mit Anteil) ist in den Demodaten schon angelegt (heute: Beratung 6 mit 80 % Change und 20 % Umsetzung), die Logik folgt in Paket G.
 8. **Exclusive Circle in drei Jahren:** Keine eigenen Personen. Er wird von Leitung Coaching (40 %) und Coaching 1 (30 %) getragen. So ergeben sich genau 38 Personen.
 9. **Zusage aus dem Blocker:** Der Blocker «Kunde C will nur mit dem CEO sprechen» trägt einen Vorschlag für die Zusage (CEO, «Zweite Bezugsperson bei Kunde C einführen», Monatsende). Die Zusage selbst entsteht erst in der Vorführung durch die Umwandlung, sonst gäbe es sie doppelt.
+10. **Entscheidtyp «Sonstiges» (Paket E):** Die Tabelle im Briefing nennt ihn nicht. Er folgt der Zeile «Priorisierung» (Stufe 1 Leitung, ab Stufe 2 Bereich), weil das dem Sinn der Stufen am nächsten kommt.
+11. **Priorisierung zwischen Bereichen (Paket E):** Braucht ein Bereich eine Leistung von einem anderen, entscheidet ab Stufe 2 der liefernde Bereich selbst. Auf Stufe 1 geht die Frage an die Leitung. Nur so zeigt «Heute» in drei Jahren genau einen Entscheid für den CEO.
+12. **Instanz CEO (Paket E):** Die Tabelle weist dem CEO allein keinen Typ zu. Die Instanz bleibt für bestehende Beschlüsse erhalten, «Geht an CEO» erscheint nur bei Vorlagen, die ausdrücklich an den CEO gehen.
+13. **Gate über Verwaltungsrat (Paket E):** Die Grenze für den Verwaltungsrat ist dieselbe wie beim Budget (Vorschlag 250 kCHF statt bisher 500).
 
 ## 4. Offene Punkte für den Auftraggeber
 

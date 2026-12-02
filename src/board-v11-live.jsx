@@ -230,6 +230,8 @@ function NewThemaModal({ initiatives, defaultSwimlane, defaultIniId, defaultUnit
   const [prio,setPrio]=useState('mittel');
   const [swimlane,setSwimlane]=useState(defaultSwimlane||'gemeinsam');
   const [effort,setEffort]=useState(1);
+  const Bx = useBoardCtx();
+  const lanes = SWIMLANES.filter(sl => Bx?.expert || sl.id !== 'ceo');
   const [aktivitaeten,setAkt]=useState([]);
   const filteredInis = initiatives.filter(i=>i.hf===hfId&&i.status!=='abgeschlossen'&&i.status!=='gestoppt');
   const addAkt=()=>setAkt(p=>[...p,{id:genId(),title:'',owner:owner,col:'offen',effort:0.5}]);
@@ -246,8 +248,8 @@ function NewThemaModal({ initiatives, defaultSwimlane, defaultIniId, defaultUnit
       </div>
       <div style={{marginBottom:14}}>
         <label style={s.label}>Entscheidungsebene *</label>
-        <div style={{display:'grid',gridTemplateColumns:`repeat(${SWIMLANES.length},1fr)`,gap:8}}>
-          {SWIMLANES.map(sl=>(
+        <div style={{display:'grid',gridTemplateColumns:`repeat(${lanes.length},1fr)`,gap:8}}>
+          {lanes.map(sl=>(
             <div key={sl.id} onClick={()=>setSwimlane(sl.id)} style={{border:`2px solid ${swimlane===sl.id?sl.color:C.border}`,borderRadius:8,padding:'10px 12px',cursor:'pointer',background:swimlane===sl.id?sl.pale:C.bg}}>
               <div style={{fontSize:15,marginBottom:3}}>{sl.icon}</div>
               <div style={{fontSize:12,fontWeight:700,color:swimlane===sl.id?sl.color:C.text}}>{sl.label}</div>
@@ -1448,6 +1450,12 @@ export default function App() {
     const pd = PORTFOLIO_DECISIONS.find(x => x.label.toLowerCase() === opt);
     if (pd && d.itemId && initiatives.some(i => i.id === d.itemId)) setInitiatives(p => p.map(i => i.id === d.itemId ? { ...i, status:pd.status, portfolioDecision:pd.id } : i));
     if (opt === 'freigeben' && d.itemId) setInitiatives(p => p.map(i => i.id === d.itemId ? { ...i, status:'aktiv' } : i));
+    // Aufstieg der Stufe: der Beschluss setzt unit.autonomy (Paket E)
+    if (f.type === 'autonomie' && !opt.startsWith('ablehn') && !opt.startsWith('vertag')) {
+      const uid = d.unitId; const cur = Number(UNITS.find(u => u.id === uid)?.autonomy) || 1;
+      const target = Math.min(3, Math.max(1, Number(ctx.targetAutonomy) || cur + 1));
+      if (uid && uid !== 'GL') setOrg(o => ({ ...o, units:(o.units || []).map(u => u.id === uid ? { ...u, autonomy:target } : u) }));
+    }
     if (ctx.ressortEntry) setRessorts(p => ({ ...p, [ctx.unitId]: { ...(p[ctx.unitId] || {}), entscheide:((p[ctx.unitId] || {}).entscheide || []).filter(e => e.id !== ctx.ressortEntry) } }));
     if (ctx.decisionId && opt.startsWith('umsetzung bestätigen')) setDecisions(p => p.map(x => x.id === ctx.decisionId ? { ...x, status:'umgesetzt' } : x));
   };

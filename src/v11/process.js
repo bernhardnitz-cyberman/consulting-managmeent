@@ -2,7 +2,7 @@
 // Use Cases, Phasen, Zyklus, Vorbereitungs-Checklisten (PREP_CHECKS), Schrittfolgen (FORMAT_FLOWS),
 // Kompetenzmatrix, Beschlussbedarfe, Ausrichtungs-Kennzahlen. Reine Funktionen ohne Seiteneffekte.
 
-import { addDays, addMonths, makeISO, monthOf, yearOf, monthKey, parseISO, fiscalYearOf, CONFIG, mondayOf } from './config.js';
+import { addDays, addMonths, makeISO, monthOf, yearOf, monthKey, parseISO, fiscalYearOf, CONFIG, mondayOf, quarterLabel } from './config.js';
 import { yearEvents } from './cadence.js';
 import { contributionGaps, sustainabilityOk, pruefauftraege, unitLoad, periodKey } from './deps.js';
 import { kpiStatus } from './kpis.js';
@@ -288,21 +288,83 @@ export function sessionOutputs(session, decisions, tsReviews) {
 // ══ KOMPETENZMATRIX (8.3) ════════════════════════════════════════
 export const INSTANCES = ['EINHEIT', 'CEO', 'GL', 'VR'];
 export const INSTANCE_LABEL = { EINHEIT:'Bereich', CEO:'CEO', GL:'Leitung', VR:'Verwaltungsrat' };
-export const DECISION_TYPES = { freigabe:'Freigabe', stopp:'Stopp', priorisierung:'Priorisierung', ressource:'Ressource', budget:'Budget', ziel:'Ziel', teilstrategie:'Teilstrategie', zusage:'Zusage zwischen Bereichen', gate:'Gate-Entscheid', sonstiges:'Sonstiges' };
-export const DEFAULT_COMPETENCE = {
-  freigabe:{ instance:'GL' }, stopp:{ instance:'GL' }, priorisierung:{ instance:'GL' }, ressource:{ instance:'GL' },
-  budget:{ instance:'GL', thresholdVR:500 }, ziel:{ instance:'GL' }, teilstrategie:{ instance:'GL' }, zusage:{ instance:'EINHEIT' }, sonstiges:{ instance:'EINHEIT' },
+// Entscheidtypen. ressource, teilstrategie und gate sind nur im Expertenmodus wählbar.
+export const DECISION_TYPES = {
+  aufgabe:'Aufgabe', zusage:'Zusage zwischen Bereichen', priorisierung:'Priorisierung', freigabe:'Freigabe eines Vorhabens',
+  stopp:'Stopp eines Vorhabens', besetzung:'Besetzung im Bereich', budget:'Budget', ziel:'Quartalsziel', einstellung:'Einstellung',
+  option:'Option wird Bereich', autonomie:'Aufstieg der Stufe', sonstiges:'Sonstiges',
+  ressource:'Ressource', teilstrategie:'Teilstrategie', gate:'Gate-Entscheid',
 };
-export function requiredInstance(competence, type, amount) {
-  const rule = { ...DEFAULT_COMPETENCE[type], ...((competence || {})[type] || {}) };
-  if (type === 'budget' && rule.thresholdVR != null && Number(amount) > Number(rule.thresholdVR)) return 'VR';
-  return rule.instance || 'GL';
+export const EXPERT_DECISION_TYPES = ['ressource', 'teilstrategie', 'gate'];
+export const AUTONOMY_LEVELS = { 1:'Stufe 1: Leitung entscheidet mit', 2:'Stufe 2: Bereich priorisiert selbst', 3:'Stufe 3: Bereich steuert sich selbst' };
+
+// ══ ENTSCHEIDUNGEN NACH STUFE ════════════════════════════════════
+// Wer entscheidet, hängt vom Entscheidtyp und von der Stufe des Bereichs ab.
+// Index 0 = Stufe 1, 1 = Stufe 2, 2 = Stufe 3. Budget folgt den Grenzen unten.
+const B_ = 'EINHEIT', L_ = 'GL';
+export const AUTONOMY_MATRIX = {
+  aufgabe:[B_, B_, B_], zusage:[B_, B_, B_],
+  priorisierung:[L_, B_, B_], freigabe:[L_, B_, B_], sonstiges:[L_, B_, B_],
+  stopp:[L_, L_, B_], besetzung:[L_, L_, B_], ressource:[L_, L_, B_],
+  ziel:[L_, L_, L_], einstellung:[L_, L_, L_], option:[L_, L_, L_], autonomie:[L_, L_, L_], teilstrategie:[L_, L_, L_], gate:[L_, L_, L_],
+};
+// Grenzen in kCHF, im Admin einstellbar. Die Werte sind ein Vorschlag.
+export const DEFAULT_COMPETENCE = { budgetL2:20, budgetL3:50, budgetVR:250 };
+export function competenceLimits(competence) {
+  const c = competence || {};
+  const num = (k) => (c[k] === '' || c[k] == null || Number.isNaN(Number(c[k])) ? DEFAULT_COMPETENCE[k] : Number(c[k]));
+  return { budgetL2:num('budgetL2'), budgetL3:num('budgetL3'), budgetVR:num('budgetVR') };
 }
-export function checkCompetence(competence, sessionInstance, type, amount) {
-  const req = requiredInstance(competence, type, amount);
+// Stufe eines Bereichs: 0 für die Leitung oder unbekannte Bereiche, sonst 1 bis 3
+export function autonomyOf(u) {
+  if (!u || Number(u.level) === 1 || u.id === 'GL') return 0;
+  const a = Number(u.autonomy);
+  return a >= 1 && a <= 3 ? a : 1;
+}
+// unit: Bereich (Objekt). Ohne Bereich entscheidet die Leitung.
+export function requiredInstance(competence, type, amount, unit) {
+  const lim = competenceLimits(competence);
+  const amt = Number(amount) || 0;
+  if (type === 'budget' && amt > lim.budgetVR) return 'VR';
+  const lvl = autonomyOf(unit);
+  if (!lvl) return 'GL';
+  if (type === 'budget') {
+    if (lvl === 2) return amt <= lim.budgetL2 ? B_ : L_;
+    if (lvl === 3) return amt <= lim.budgetL3 ? B_ : L_;
+    return L_;
+  }
+  return (AUTONOMY_MATRIX[type] || AUTONOMY_MATRIX.sonstiges)[lvl - 1];
+}
+export function checkCompetence(competence, sessionInstance, type, amount, unit) {
+  const req = requiredInstance(competence, type, amount, unit);
   const ok = INSTANCES.indexOf(sessionInstance) >= INSTANCES.indexOf(req);
   return { required:req, ok, kind: ok ? null : 'vorlage_an' };
 }
+// Text beim Erfassen: «Entscheidet ihr» oder «Geht an …»
+export function competenceText(comp) {
+  return comp.ok ? 'Entscheidet ihr' : `Geht an ${comp.required === 'GL' ? 'Leitung' : INSTANCE_LABEL[comp.required]}`;
+}
+
+// ══ AUFSTIEGSREGEL (Hinweis, keine Sperre) ═══════════════════════
+// Zwei Quartale in Folge Ziele erreicht, mindestens 90 Prozent der Zusagen gehalten,
+// Kennzahlen des Bereichs im Zielbereich.
+export function ascentHint({ unitId, goals = [], deps = [], kpis = [], today }) {
+  const quarters = [...new Set(goals.filter(g => g.ownerUnit === unitId && g.quarter).map(g => g.quarter))].sort(quarterSort).filter(q => quarterSort(q, quarterLabel(today)) < 0).slice(-2);
+  const goalsOk = quarters.length === 2 && quarters.every(q => goals.filter(g => g.ownerUnit === unitId && g.quarter === q).every(g => g.status === 'erreicht'));
+  const due = deps.filter(d => d.ownerUnit === unitId && d.type !== 'blockiert' && d.neededBy && d.neededBy <= today);
+  const held = due.filter(d => d.status === 'erledigt').length;
+  const rate = due.length ? held / due.length : 1;
+  const own = kpis.filter(k => k.owner === unitId);
+  const kpiOk = own.every(k => kpiStatus(k) === 'green');
+  const checks = [
+    { id:'ziele', label:'Zwei Quartale in Folge Ziele erreicht', ok:goalsOk, detail: quarters.length ? quarters.join(', ') : 'noch keine zwei abgeschlossenen Quartale' },
+    { id:'zusagen', label:'Mindestens 90 Prozent der Zusagen gehalten', ok:rate >= 0.9, detail: due.length ? `${held} von ${due.length}` : 'keine fälligen Zusagen' },
+    { id:'kennzahlen', label:'Kennzahlen des Bereichs im Zielbereich', ok:kpiOk, detail: own.length ? `${own.filter(k => kpiStatus(k) === 'green').length} von ${own.length} grün` : 'keine eigenen Kennzahlen' },
+  ];
+  return { checks, ready: checks.every(c => c.ok) };
+}
+const quarterKey = (q) => { const m = /Q(\d) (\d{4})/.exec(q || ''); return m ? Number(m[2]) * 10 + Number(m[1]) : 0; };
+const quarterSort = (a, b) => quarterKey(a) - quarterKey(b);
 
 // Beschlüsse aus älteren Fassungen (Entscheidungsregister) auf das Beschlussmodell heben
 export function normalizeDecision(d) {
@@ -322,8 +384,8 @@ export function decisionNeeds(N) {
 
   // Entscheidungsbedarf aus Bereichsberichte
   N.units.forEach(u => (N.ressorts[u.id]?.entscheide || []).forEach(e => push({
-    id:`ressort:${u.id}:${e.id}`, title:e.text, source:`Bereichsbericht ${u.id}`, since:e.since || `${N.ressorts[u.id]?.period || monthKey(today)}-01`, instance:'GL', unitId:u.id, type:e.type || 'sonstiges',
-    urgent:!!e.urgent, context:{ itemId:e.itemId, dependencyId:e.dependencyId, unitId:u.id, ressortEntry:e.id }, useCase:'UC5' })));
+    id:`ressort:${u.id}:${e.id}`, title:e.text, source:`Bereichsbericht ${u.id}`, since:e.since || `${N.ressorts[u.id]?.period || monthKey(today)}-01`, instance:requiredInstance(N.competence, e.type || 'sonstiges', e.amount, u), unitId:u.id, type:e.type || 'sonstiges', amount:e.amount ?? null,
+    urgent:!!e.urgent, context:{ itemId:e.itemId, dependencyId:e.dependencyId, unitId:u.id, ressortEntry:e.id, amount:e.amount ?? null, targetAutonomy:e.targetAutonomy ?? null }, useCase:'UC5' })));
   // Abhängigkeiten: Entscheid nötig (sofern nicht schon als Ressort-Eintrag erfasst), strategisch eskaliert
   const ressortDeps = new Set(N.units.flatMap(u => (N.ressorts[u.id]?.entscheide || []).map(e => e.dependencyId).filter(Boolean)));
   N.A.list.filter(d => d.active && d.type === 'benoetigt_entscheid' && !ressortDeps.has(d.id)).forEach(d => push({
@@ -331,13 +393,14 @@ export function decisionNeeds(N) {
     instance: d.to.kind === 'unit' && d.to.tier === 1 ? 'GL' : 'EINHEIT', unitId: d.to.kind === 'unit' && d.to.tier === 1 ? 'GL' : d.toUnit, type:'sonstiges', context:{ dependencyId:d.id, itemId:d.fromId, unitId:d.fromUnit }, useCase:'UC4' }));
   N.A.list.filter(d => d.active && d.strategic && d.type !== 'benoetigt_entscheid' && !d.reasons.every(r => r.startsWith('Kapazität'))).forEach(d => push({
     id:`strat:${d.id}`, title:`Priorisierung: ${d.fromUnit} braucht von ${d.toUnit} – ${d.description || d.from.title}`, source:`Strategische Abhängigkeit ${d.id}: ${d.reasons.join(', ')}`, since:d.escalatedAt || d.identifiedAt,
-    instance:'GL', unitId:'GL', type:'priorisierung', context:{ dependencyId:d.id, itemId:d.fromId, unitId:d.toUnit }, useCase:'UC4' }));
+    ...(() => { const inst = requiredInstance(N.competence, 'priorisierung', 0, N.units.find(u => u.id === d.toUnit)); return { instance:inst, unitId: inst === 'EINHEIT' ? d.toUnit : 'GL' }; })(),
+    type:'priorisierung', context:{ dependencyId:d.id, itemId:d.fromId, unitId:d.toUnit }, useCase:'UC4' }));
   // Kapazitätskonflikte
   const periods = [0, 3, 6].map(m => periodKey(addMonths(today, m), N.capPeriod || 'quarter'));
   N.units.forEach(u => [...new Set(periods)].forEach(p => {
     const l = unitLoad({ ...N, units:N.units }, u.id, p, N.capPeriod || 'quarter');
     if (l.over) push({ id:`cap:${u.id}:${p}`, title:`Priorisierung Kapazität ${u.name} ${p}: ${l.total.toFixed(1)} Stellen Bedarf bei ${l.capacity} FTE`, source:'Auslastung Bereiche', since:today,
-      instance:'GL', unitId:'GL', type:'priorisierung', options:['Eigene Aufgaben zurückstellen', 'Leistung für andere Bereiche priorisieren', 'Kapazität temporär erhöhen'],
+      instance:requiredInstance(N.competence, 'priorisierung', 0, u), unitId: autonomyOf(u) >= 2 ? u.id : 'GL', type:'priorisierung', options:['Eigene Aufgaben zurückstellen', 'Leistung für andere Bereiche priorisieren', 'Kapazität temporär erhöhen'],
       context:{ unitId:u.id, period:p, dependencyId: l.forOthers[0]?.id || null }, useCase:'UC4' });
   }));
   // Kennzahlen ausserhalb Korridor ohne Vorhaben

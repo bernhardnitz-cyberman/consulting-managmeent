@@ -80,7 +80,7 @@ export function prevPhase(phase) { const i = V_PHASES.indexOf(phase); return i >
 export function gateInstance(v, gateId, competence) {
   if (v.pathType === 'leicht' && ['G2', 'G3'].includes(gateId)) return 'EINHEIT';
   if (gateId === 'G3') {
-    const th = competence?.budget?.thresholdVR ?? 500;
+    const th = competence?.budgetVR ?? 250;
     if (Number(v.plannedDevBudget || 0) > Number(th)) return 'VR';
   }
   return GATE_META[gateId]?.instance || 'GL';

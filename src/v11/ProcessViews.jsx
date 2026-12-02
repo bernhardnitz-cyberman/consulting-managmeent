@@ -7,7 +7,7 @@ import { fmtNum } from './kpis.js';
 import { initiativeProgress, hfProgress, goalProgress } from './rollup.js';
 import { unitLoad, periodKey, pruefauftraege, DEP_TYPES } from './deps.js';
 import { USE_CASES, PHASE_LABEL, phaseLabel, FORMAT_FLOWS, prepSummary, cycleEvents, nextFormat, daysUntil, sessionKey, sessionOutputs,
-  INSTANCES, INSTANCE_LABEL, DECISION_TYPES, checkCompetence, SESSION_INSTANCE, TSREVIEW_META, TS_PHASE_DAYS } from './process.js';
+  INSTANCES, INSTANCE_LABEL, DECISION_TYPES, checkCompetence, competenceText, competenceLimits, requiredInstance, autonomyOf, ascentHint, EXPERT_DECISION_TYPES, SESSION_INSTANCE, TSREVIEW_META, TS_PHASE_DAYS } from './process.js';
 import { QuarterGoalsStep, NoListStep } from './MainViews.jsx';
 import { useBoard } from './ctx.js';
 import { Panel, SegTabs, ProgressBar, PersonAvatar, IniStatusBadge } from './ui.jsx';
@@ -147,7 +147,8 @@ export function VorlageForm({ need, session, onDone }) {
   const [f, setF] = useState({ type:need.type || 'sonstiges', amount:need.context?.amount ?? need.amount ?? '', proposalText:need.title, option:need.presetOption || options[0], decisionText:'', deviation:'', owner:unit(unitId).lead || 'CEO', dueDate:addDays(B.todayISO, 30), kind:'beschluss' });
   const up = (p) => setF(x => ({ ...x, ...p }));
   const instance = session ? SESSION_INSTANCE[session.type] : (B.persp.mode === 'unit' ? 'EINHEIT' : 'GL');
-  const comp = checkCompetence(B.competence, instance, f.type, f.amount);
+  const comp = checkCompetence(B.competence, instance, f.type, f.amount, unitId ? unit(unitId) : null);
+  const ascent = f.type === 'autonomie' && unitId ? ascentHint({ unitId, goals:B.goals, deps:B.deps, kpis:B.kpis, today:B.todayISO }) : null;
   const goalIds = [...new Set([...(ctx.hf ? B.goals.filter(g => g.hf === ctx.hf).map(g => g.id) : []), ...(ini?.goalId ? [ini.goalId] : []), ...(dep?.from.goalIds || []), ...(ctx.proposalId ? (B.teilstrategien.find(t => t.unitId === unitId)?.contributions || []).map(c => c.goalId) : [])])];
   const per = periodKey(addMonths(B.todayISO, 3), B.rules.capPeriod);
   const load = unitId && unit(unitId).capacityFte ? unitLoad({ ...B.S, units:UNITS }, unitId, per, B.rules.capPeriod) : null;
@@ -166,12 +167,13 @@ export function VorlageForm({ need, session, onDone }) {
           {sect('Optionen', <div>{options.map(o=><label key={o} style={{display:'block',fontSize:12,marginBottom:3}}><input type="radio" checked={f.option===o} onChange={()=>up({option:o})}/> {o}</label>)}
             <label style={{display:'block',fontSize:12}}><input type="radio" checked={!options.includes(f.option)} onChange={()=>up({option:''})}/> andere: <input style={{...inp,display:'inline-block',width:220,padding:'2px 6px',fontSize:11}} value={options.includes(f.option)?'':f.option} onChange={e=>up({option:e.target.value})}/></label></div>)}
           <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8}}>
-            <div><label style={s.label}>Beschlusstyp</label><select style={sel} value={f.type} onChange={e=>up({type:e.target.value})}>{Object.entries(DECISION_TYPES).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>
+            <div><label style={s.label}>Beschlusstyp</label><select style={sel} value={f.type} onChange={e=>up({type:e.target.value})}>{Object.entries(DECISION_TYPES).filter(([k])=>B.expert||!EXPERT_DECISION_TYPES.includes(k)||k===f.type).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>
             {f.type==='budget'?<div><label style={s.label}>Betrag (kCHF)</label><input type="number" style={inp} value={f.amount} onChange={e=>up({amount:e.target.value})}/></div>:<div/>}
           </div>
         </div>
         <div>
           {sect('Auswirkung auf Ziele', goalIds.length?goalIds.map(g=>{const goal=B.goals.find(x=>x.id===g); if(!goal) return null; const gp=goalProgress(goal,B.initiatives,B.cards); return <div key={g} style={{fontSize:11}}>🏁 {hf(goal.hf).short} · {goal.text} <span style={{color:C.textSoft}}>({gp.pct} % Aufgaben)</span></div>;}):<div style={{fontSize:11,color:C.textSoft}}>Kein direkter Zielbezug.</div>)}
+          {ascent&&sect('Aufstiegsregel (Hinweis, keine Sperre)', <div data-ascent={ascent.ready?'erfuellt':'offen'}>{ascent.checks.map(c=><div key={c.id} style={{fontSize:11,color:c.ok?C.green:C.amber}}>{c.ok?'✓':'○'} {c.label} <span style={{color:C.textSoft}}>({c.detail})</span></div>)}</div>)}
           {sect('Auswirkung auf Kapazität', load?<div style={{fontSize:11,color:load.over?C.coral:C.text}}>{unitId} {per}: {fmtNum(load.total,1)} Stellen Bedarf bei {load.capacity} FTE{load.over?' · Überlast':''}</div>:<div style={{fontSize:11,color:C.textSoft}}>–</div>)}
           {sect('Betroffene Zusagen', zusagen.length?zusagen.map(d=><div key={d.id} style={{fontSize:11}}>{DEP_TYPES[d.type]?.icon} {d.fromUnit} braucht von {d.toUnit}: {d.description||d.from.title} {d.neededBy?`· bis ${formatShort(d.neededBy)}`:''}</div>):<div style={{fontSize:11,color:C.textSoft}}>Keine.</div>)}
           {sect('Capability-Bezug', ini&&(ini.capabilities||[]).length?<div style={{fontSize:11}}>{ini.capabilities.map(c=>`${c.mode==='builds'?'baut':'nutzt'} ${CAPABILITIES.find(x=>x.id===c.capId)?.name||c.capId}`).join(' · ')}</div>:<div style={{fontSize:11,color:C.textSoft}}>–</div>)}
@@ -186,12 +188,12 @@ export function VorlageForm({ need, session, onDone }) {
           <div><label style={s.label}>Art</label><select style={sel} value={f.kind} onChange={e=>up({kind:e.target.value})}><option value="beschluss">Beschluss</option><option value="kenntnisnahme">Kenntnisnahme</option><option value="vertagt">vertagt</option></select></div>
           <div><label style={s.label}>Verantwortlich</label><input style={inp} value={f.owner} onChange={e=>up({owner:e.target.value})}/></div>
           <div><label style={s.label}>Umsetzung bis</label><input type="date" style={inp} value={f.dueDate} onChange={e=>up({dueDate:e.target.value})}/></div>
-          <div style={{fontSize:11,padding:'6px 10px',borderRadius:6,background:comp.ok?C.greenP:C.amberP,color:comp.ok?C.green:C.amber,fontWeight:600}}>
-            {comp.ok?`✓ Kompetenz: ${INSTANCE_LABEL[instance]} (zuständig ${INSTANCE_LABEL[comp.required]})`:`Ausserhalb der Kompetenz von ${INSTANCE_LABEL[instance]}: wird Vorlage an ${INSTANCE_LABEL[comp.required]}`}
+          <div data-competence={comp.ok?'ok':comp.required} style={{fontSize:11,padding:'6px 10px',borderRadius:6,background:comp.ok?C.greenP:C.amberP,color:comp.ok?C.green:C.amber,fontWeight:600}}>
+            {comp.ok?'✓ ':'→ '}{competenceText(comp)}{unitId&&autonomyOf(unit(unitId))?<span style={{fontWeight:400}}> · {unit(unitId).name} auf Stufe {autonomyOf(unit(unitId))}</span>:null}
           </div>
         </div>
         <div style={{display:'flex',justifyContent:'flex-end',gap:8,marginTop:12}}>
-          <button onClick={save} style={{...s.btn(comp.ok?C.navy:C.amber),fontWeight:700}}>{comp.ok?(f.kind==='beschluss'?'Beschliessen':f.kind==='kenntnisnahme'?'Zur Kenntnis nehmen':'Vertagen'):`Vorlegen an ${INSTANCE_LABEL[comp.required]}`} →</button>
+          <button onClick={save} style={{...s.btn(comp.ok?C.navy:C.amber),fontWeight:700}}>{comp.ok?(f.kind==='beschluss'?'Beschliessen':f.kind==='kenntnisnahme'?'Zur Kenntnis nehmen':'Vertagen'):competenceText(comp)} →</button>
         </div>
       </div>
     </div>
@@ -461,9 +463,7 @@ export function BeschluesseView() {
             <select value={d.status} onChange={e=>up(d.id,{status:e.target.value})} style={{...sel,width:110,padding:'3px 6px',fontSize:10}}><option value="offen">offen</option><option value="umgesetzt">umgesetzt</option></select>
           </div>); })}
       </Panel>
-      <Panel title="Kompetenzmatrix" sub="Wer beschliesst was. Bearbeiten unter ⚙ Admin › Kompetenzen.">
-        <div style={{display:'flex',gap:6,flexWrap:'wrap',fontSize:11}}>{Object.entries(DECISION_TYPES).map(([k,v])=>{ const r={...(B.competence?.[k]||{})}; return <span key={k} style={{...s.tag(C.slate,C.slateP),fontSize:10}}>{v}: {INSTANCE_LABEL[r.instance]||'Leitung'}{r.thresholdVR!=null?` · über ${r.thresholdVR} kCHF VR`:''}</span>; })}</div>
-      </Panel>
+      <Panel title="Wer entscheidet was" sub="Hängt von der Stufe des Bereichs ab. Grenzen unter ⚙ Admin › Kompetenzen."><CompetenceTable/></Panel>
     </div>
   );
 }
@@ -883,3 +883,24 @@ function Checkout({ session, upS, outputs, ar, tr, upAR, upTR }) {
   </Panel>;
 }
 
+// Tabelle «Wer entscheidet was» nach Stufe (Paket E)
+export function CompetenceTable() {
+  const B = useBoard();
+  const lim = competenceLimits(B.competence);
+  const rows = [
+    ['Aufgaben, Zusagen', 'aufgabe'], ['Priorisierung, Freigabe eines Vorhabens', 'priorisierung'], ['Stopp eines Vorhabens, Besetzung im Bereich', 'stopp'],
+    ['Budget', 'budget'], ['Quartalsziel, Einstellung, Option wird Bereich, Aufstieg der Stufe', 'ziel'],
+  ];
+  const lbl = (i) => (i === 'EINHEIT' ? 'Bereich' : INSTANCE_LABEL[i]);
+  const cell = (type, lvl) => type === 'budget' ? (lvl === 1 ? 'Leitung' : `Bereich bis ${lvl === 2 ? lim.budgetL2 : lim.budgetL3} kCHF, darüber Leitung`) : lbl(requiredInstance(B.competence, type, 0, { id:'X', level:2, autonomy:lvl }));
+  const td = { padding:'5px 8px', borderBottom:`1px solid ${C.border}`, fontSize:11 };
+  return (
+    <table style={{borderCollapse:'collapse',width:'100%'}}>
+      <thead><tr>{['Entscheidtyp', 'Stufe 1', 'Stufe 2', 'Stufe 3'].map(h => <th key={h} style={{...td,textAlign:'left',fontSize:10,color:C.textSoft}}>{h}</th>)}</tr></thead>
+      <tbody>
+        {rows.map(([label, type]) => <tr key={type}><td style={{...td,fontWeight:600}}>{label}</td>{[1, 2, 3].map(l => <td key={l} style={td}>{cell(type, l)}</td>)}</tr>)}
+        <tr><td style={{...td,fontWeight:600}}>Budget über {lim.budgetVR} kCHF</td>{[1, 2, 3].map(l => <td key={l} style={td}>Verwaltungsrat</td>)}</tr>
+      </tbody>
+    </table>
+  );
+}

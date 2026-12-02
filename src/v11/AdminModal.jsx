@@ -3,12 +3,12 @@ import { C, s } from './theme.js';
 import { COLS, SWIMLANES, PERSON_COLORS, HF_COLORS, UNIT_KINDS, DEFAULT_UNITS, DEFAULT_CAPABILITIES, HFS, UNITS } from './org.js';
 import { DEFAULT_RULES } from './ctx.js';
 import { DEFAULT_GREMIEN } from './cadence.js';
-import { DEFAULT_COMPETENCE, DECISION_TYPES, INSTANCES, INSTANCE_LABEL } from './process.js';
 import { FORMAT_META, FORMAT_ORDER, normalizeCadence } from './cadence.js';
 import { DIRECTION_LABELS, kpiStatus } from './kpis.js';
 import { monthsOfQuarter, MONTH_NAMES, CONFIG, getTodayISO, isValidISO } from './config.js';
 import { SegTabs } from './ui.jsx';
 import { unitRhythm, WEEKDAY_LONG, DURATION } from './rhythm.js';
+import { competenceLimits, AUTONOMY_LEVELS } from './process.js';
 import { SCENARIOS, getScenario } from './storage.js';
 import { DEFAULT_GATE_CRITERIA, DEFAULT_REVIEWERS, DEFAULT_PIPELINE_SETTINGS } from './pipeline.js';
 import { PipelineAdmin } from './PipelineViews.jsx';
@@ -147,6 +147,8 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
           <input style={{...inp,width:220,padding:'5px 8px'}} value={u.name} onChange={e=>setUnit(i,{name:e.target.value})} placeholder="Name"/>
           <select style={{...inp,width:150,padding:'5px 6px'}} value={u.kind} onChange={e=>setUnit(i,{kind:e.target.value})}>{Object.entries(UNIT_KINDS).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
           <select style={{...inp,width:70,padding:'5px 6px'}} value={u.level} onChange={e=>setUnit(i,{level:Number(e.target.value)})}><option value={1}>Leitung</option><option value={2}>Bereich</option></select>
+          <select aria-label={`Status ${u.name}`} style={{...inp,width:90,padding:'5px 6px'}} value={u.status||'aktiv'} onChange={e=>setUnit(i,{status:e.target.value})}><option value="aktiv">aktiv</option><option value="geplant">geplant</option></select>
+          {Number(u.level)===2?<label title={AUTONOMY_LEVELS[u.autonomy||1]} style={{display:'flex',alignItems:'center',gap:4,fontSize:11,color:C.textMid}}>Stufe<input type="range" min="1" max="3" step="1" aria-label={`Stufe ${u.name}`} data-autonomy={u.id} value={u.autonomy||1} onChange={e=>setUnit(i,{autonomy:Number(e.target.value)})} style={{width:60}}/><b>{u.autonomy||1}</b></label>:<span style={{width:96}}/>}
           <select style={{...inp,width:90,padding:'5px 6px'}} value={u.lead||''} onChange={e=>setUnit(i,{lead:e.target.value})}>{dOrg.persons.map(p=><option key={p.id} value={p.id}>{p.id}</option>)}</select>
           <input type="number" step="0.5" min="0" title="Kapazität FTE" style={{...inp,width:70,padding:'5px 6px',textAlign:'right'}} value={u.capacityFte??0} onChange={e=>setUnit(i,{capacityFte:Number(e.target.value)||0})}/><span style={{fontSize:10,color:C.textSoft}}>FTE</span>
           <button disabled={used>0} title={used>0?`${used} Verweise`:'entfernen'} onClick={()=>setOrg(o=>({...o,units:o.units.filter((_,j)=>j!==i)}))} style={{background:'none',border:`1px solid ${C.border}`,borderRadius:5,cursor:used>0?'not-allowed':'pointer',color:used>0?C.border:C.textSoft,padding:'2px 8px'}}>×</button>
@@ -214,16 +216,11 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
     </>)}
 
     {tab==='kompetenzen'&&(<>
-      <Hint>Kompetenzmatrix: Welche Instanz beschliesst welchen Beschlusstyp. Liegt ein Beschluss ausserhalb der Kompetenz der laufenden Session, wird er automatisch zur Vorlage an die zuständige Instanz.</Hint>
-      {Object.entries(DECISION_TYPES).filter(([k])=>k!=='gate').map(([k,label])=>{ const r = { ...DEFAULT_COMPETENCE[k], ...((dAdmin.competence||{})[k]||{}) };
-        const setR = (patch) => setAdmin(p=>({...p,competence:{...(p.competence||{}),[k]:{...r,...patch}}}));
-        return (
-          <div key={k} style={{...row,marginBottom:6}}>
-            <span style={{flex:1,fontSize:12,fontWeight:600}}>{label}</span>
-            {INSTANCES.map(i=><label key={i} style={{fontSize:11,marginRight:8}}><input type="radio" name={`c-${k}`} checked={r.instance===i} onChange={()=>setR({instance:i})}/> {INSTANCE_LABEL[i]}</label>)}
-            {k==='budget'&&<><span style={{fontSize:11,color:C.textSoft}}>über</span><input type="number" style={num} value={r.thresholdVR??''} onChange={e=>setR({thresholdVR:e.target.value===''?null:Number(e.target.value)})}/><span style={{fontSize:11,color:C.textSoft}}>kCHF an VR</span></>}
-          </div>
-        ); })}
+      <Hint>Wer entscheidet, hängt vom Entscheidtyp und von der Stufe des Bereichs ab. Liegt ein Beschluss ausserhalb der eigenen Kompetenz, steht beim Erfassen «Geht an …» und er wird zur Vorlage. Die Stufe stellst du je Bereich unter Organisation ein.</Hint>
+      {[['budgetL2','Budget, das ein Bereich auf Stufe 2 selbst freigibt, bis'],['budgetL3','Budget, das ein Bereich auf Stufe 3 selbst freigibt, bis'],['budgetVR','Budget, das immer an den Verwaltungsrat geht, über']].map(([k,label])=>(
+        <div key={k} style={{...row,marginBottom:6}}><span style={{flex:1,fontSize:12}}>{label}</span>
+          <input type="number" min="0" aria-label={label} style={num} value={competenceLimits(dAdmin.competence)[k]} onChange={e=>setAdmin(p=>({...p,competence:{...(p.competence||{}),[k]:e.target.value===''?'':Number(e.target.value)}}))}/><span style={{fontSize:11,color:C.textSoft}}>kCHF</span></div>
+      ))}
     </>)}
 
     {tab==='pipeline'&&<PipelineAdmin draft={dAdmin.pipeline} setDraft={(fn)=>setAdmin(p=>({...p,pipeline:fn(p.pipeline)}))}/>}
