@@ -117,6 +117,37 @@ export function DependencyDialog({ fromId, onClose }) {
     onClose();
   };
   if (!from) return <div>Objekt nicht gefunden.</div>;
+  if (!B.expert) {
+    // Einfacher Modus (Story 8): Wer, Was, Bis wann. Typ «liefert», Ziel ist ein Bereich.
+    const ok = !!toId && !!description.trim();
+    const saveSimple = () => {
+      if (!ok) return;
+      B.setDeps(prev => [...prev, {
+        id: nextDepId(prev), fromId, toId, toKind: 'unit', type: 'liefert', identifiedTier: from.tier, identifiedIn: B.viewFormat, identifiedAt: B.todayISO,
+        description: description.trim(), neededBy: neededBy || null, status: 'offen', ownerUnit: toId, ownerPerson: null, escalatedTo: null, escalatedAt: null, note: '',
+        fteDemand: null, links: {},
+      }]);
+      onClose();
+    };
+    return (
+      <div data-zusage-simple>
+        <div style={{background:C.bg,borderRadius:8,padding:'8px 12px',marginBottom:12,fontSize:12}}><strong>Für: {from.title}</strong></div>
+        <label style={s.label}>Wer liefert?</label>
+        <select aria-label="Wer liefert" style={{...sel,marginBottom:10}} value={toId} onChange={e=>setToId(e.target.value)}>
+          <option value="">— Bereich wählen —</option>
+          {UNITS.filter(u => u.id !== from.unitId).map(u=><option key={u.id} value={u.id}>{u.name}</option>)}
+        </select>
+        <label style={s.label}>Was wird gebraucht?</label>
+        <input aria-label="Was wird gebraucht" style={{...inp,marginBottom:10}} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Was genau wird gebraucht?"/>
+        <label style={s.label}>Bis wann</label>
+        <input aria-label="Bis wann" type="date" style={inp} value={neededBy||''} onChange={e=>setNeededBy(e.target.value)}/>
+        <div style={{display:'flex',justifyContent:'flex-end',gap:8,marginTop:14}}>
+          <button onClick={onClose} style={s.btn(C.bg,C.textMid,`1px solid ${C.border}`)}>Abbrechen</button>
+          <button onClick={saveSimple} disabled={!ok} style={{...s.btn(ok?C.teal:C.border),opacity:ok?1:.5}}>Zusage anfragen →</button>
+        </div>
+      </div>
+    );
+  }
   return (
     <>
       <div style={{background:C.bg,borderRadius:8,padding:'8px 12px',marginBottom:12,fontSize:12}}>
@@ -203,7 +234,7 @@ export function ItemDepsSection({ itemId, initiativeId }) {
       <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:8}}>
         <div style={{fontSize:12,fontWeight:700,flex:1}}>🔗 Abhängigkeiten</div>
         <button onClick={()=>setTree(!tree)} style={{...s.btn(C.bg,C.textMid,`1px solid ${C.border}`),padding:'3px 10px',fontSize:10}}>{tree?'Kette ausblenden':'Was hängt daran?'}</button>
-        <button onClick={()=>B.setModal({ type:'newDep', fromId:itemId, back:B.modal })} style={{...s.btn(C.tealP,C.tealD,`1px solid ${C.tealM}`),padding:'3px 10px',fontSize:10}}>+ Abhängigkeit</button>
+        <button onClick={()=>B.setModal({ type:'newDep', fromId:itemId, back:B.modal })} style={{...s.btn(C.tealP,C.tealD,`1px solid ${C.tealM}`),padding:'3px 10px',fontSize:10}}>{B.expert?'+ Abhängigkeit':'+ Zusage'}</button>
       </div>
       {delayed&&<div style={{background:C.coralP,border:`1px solid ${C.coral}55`,borderRadius:6,padding:'6px 10px',fontSize:11,color:C.coral,marginBottom:6}}>⏰ Dieses Objekt ist verzögert. Alle Abhängigen über «liefert» oder «blockiert» sind markiert.</div>}
       {affectedBy&&<div style={{background:C.amberP,border:`1px solid ${C.amber}55`,borderRadius:6,padding:'6px 10px',fontSize:11,color:C.amber,marginBottom:6}}>⚠ Betroffen von der Verzögerung «{B.A.idx.get(affectedBy)?.title}».</div>}

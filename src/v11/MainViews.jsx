@@ -101,6 +101,7 @@ export function ZieleListe({ quarterNo }) {
         <span style={{flex:1,minWidth:240}}>
           <span style={{display:'block',fontSize:14,fontWeight:700}}>{g.text}</span>
           <span style={{display:'block',fontSize:11,color:C.textMid,marginTop:2}}>{hf(g.hf).name} · Ziel: {g.target || '–'} · {inis.length} Vorhaben</span>
+          {(()=>{ const e = (B.strategy.enablers||[]).find(x=>x.id===g.enablerId); return e ? <span style={{display:'block',fontSize:10,color:C.violet,marginTop:2}}>◆ schafft Enabler «{e.text}» ({e.status})</span> : null; })()}
         </span>
         {k&&<span style={{fontSize:11,textAlign:'right'}}><span style={{display:'block',color:C.textSoft}}>{k.label}</span><strong style={{color:{green:C.green,amber:C.amber,red:C.coral}[kpiStatus(k)]}}>{fmtNum(k.actual, k.decimals)} {k.unit}</strong></span>}
         <UnitChip id={g.ownerUnit || 'GL'}/>
@@ -109,6 +110,7 @@ export function ZieleListe({ quarterNo }) {
     );
   };
   return (<>
+    <HorizonStrip/>
     <Panel title={`Ziele ${Q}`} sub="Drei Ziele je Quartal, mit Ampel und Kennzahl">{goals.length ? goals.map(row) : <div style={{fontSize:12,color:C.textSoft}}>Für dieses Quartal sind noch keine Ziele festgelegt. Sie entstehen im Quartal (Schritt Ableiten).</div>}</Panel>
     <Panel title="Nein-Liste" sub={`Was wir in ${Q} bewusst nicht tun`} color={C.slate}>
       {no.length ? <ul style={{margin:0,paddingLeft:18,fontSize:13}}>{no.map(x => <li key={x.id} style={{marginBottom:3}}>{x.text}</li>)}</ul> : <div style={{fontSize:12,color:C.textSoft}}>Noch keine Nein-Liste für dieses Quartal.</div>}
@@ -290,6 +292,23 @@ export function BereicheMini() {
 
 export const prevQuarter = (iso) => quarterLabel(addMonths(iso, -3));
 
+// Story 2: Etappe und nächster Schritt auf einen Blick. Etappe = laufender Horizont,
+// nächster Schritt = Horizontwechsel, sobald die Enabler des nächsten Horizonts geschaffen sind.
+export function HorizonStrip() {
+  const B = useBoard();
+  const hs = B.strategy.horizons || [];
+  const run = hs.find(h => h.status === 'laufend'); const nx = hs.find(h => h.status === 'naechster');
+  if (!run) return null;
+  const pr = nx ? enablerProgress(B.strategy.enablers, nx.id) : null;
+  return (
+    <div data-horizon-strip onClick={()=>B.navigate?.({ view:'ziele', sub:'horizonte' })} style={{display:'flex',gap:12,alignItems:'center',flexWrap:'wrap',padding:'10px 14px',background:C.tealP,border:`1px solid ${C.teal}44`,borderRadius:9,marginBottom:10,cursor:'pointer',fontSize:12}}>
+      <span><strong>Etappe:</strong> Horizont {run.name} ({run.period})</span>
+      {nx&&<span><strong>Nächster Schritt:</strong> {nx.name}, Enabler geschaffen {pr.done} von {pr.total}</span>}
+      {nx&&<span style={{flex:1,minWidth:120,height:6,background:C.border,borderRadius:3,overflow:'hidden'}}><span style={{display:'block',height:'100%',width:`${pr.total?pr.done/pr.total*100:0}%`,background:C.green}}/></span>}
+    </div>
+  );
+}
+
 // ══ HORIZONTE ════════════════════════════════════════════════════
 export const HORIZON_STATUS = { laufend:['läuft',C.teal], naechster:['nächster',C.blue], spaeter:['später',C.slate], abgeschlossen:['abgeschlossen',C.green] };
 export function HorizontePage() {
@@ -319,7 +338,7 @@ export function HorizontePage() {
               {(h.kpiIds || []).map(id => { const k = B.kpis.find(x => x.id === id); if (!k) return null; const c = {green:C.green,amber:C.amber,red:C.coral}[kpiStatus(k)]; return <span key={id} style={{...s.tag(c,`${c}14`),fontSize:10}}>{k.label}: {fmtNum(k.actual,k.decimals)} {k.unit}</span>; })}
             </div>
             {<button onClick={()=>setOpen(open===h.id?null:h.id)} style={{width:'100%',textAlign:'left',background:'none',border:'none',padding:0,cursor:'pointer',fontFamily:'inherit',color:C.text}}>
-              <div style={{fontSize:11,fontWeight:700,marginBottom:3}}>Enabler geschaffen: {done} von {mine.length} {open===h.id?'▾':'▸'}</div>
+              <div style={{fontSize:11,fontWeight:700,marginBottom:3}}>Enabler geschaffen: {done} von {mine.length}{mine.some(e=>e.status==='in Arbeit')?` · ${mine.filter(e=>e.status==='in Arbeit').length} in Arbeit`:''} {open===h.id?'▾':'▸'}</div>
               <div style={{height:6,background:C.border,borderRadius:3,overflow:'hidden'}}><div style={{height:'100%',width:`${mine.length?done/mine.length*100:0}%`,background:C.green}}/></div>
             </button>}
             {open===h.id&&<div style={{marginTop:8}}>{mine.map(e => <EnablerRow key={e.id} e={e} readOnly={B.persp.mode==='vr'}/>)}

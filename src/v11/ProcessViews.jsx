@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { C, s } from './theme.js';
-import { UNITS, HFS, CAPABILITIES, PORTFOLIO_DECISIONS, unit, hf, unitsL2, glUnitId } from './org.js';
+import { UNITS, HFS, CAPABILITIES, PORTFOLIO_DECISIONS, unit, hf, unitsL2, glUnitId, boardColDef } from './org.js';
 import { FORMAT_META, formatTitle, formatGremium } from './cadence.js';
 import { addDays, formatShort, formatDate, monthOf, MONTH_SHORT, addMonths, makeISO, yearOf, monthKey } from './config.js';
 import { fmtNum } from './kpis.js';
@@ -817,9 +817,9 @@ function UnitStatusStep({ session }) {
   const add = (i) => { const text = (g[i.id] || '').trim(); if (!text) return; B.setInitiatives(p => p.map(x => x.id === i.id ? { ...x, guidance:[...(x.guidance || []), { date:B.todayISO, text, by:SESSION_INSTANCE[session.type] === 'GL' ? 'GL' : session.unitId }] } : x)); setG({ ...g, [i.id]:'' }); };
   if (['monthly', 'weekly'].includes(session.type)) {
     const cards = B.cards.filter(c => c.col !== 'done' && (!session.unitId || c.unitId === session.unitId));
-    return <Panel title="Stand der Aufgaben" right={<UCChip uc="UC2" long/>}>
+    return <Panel title="Stand der Aufgaben" right={<span style={{display:'flex',gap:6,alignItems:'center'}}><button data-step-new-task onClick={()=>B.setModal({type:'newThema',defaultUnit:session.unitId})} style={{...s.btn(C.teal),padding:'3px 10px',fontSize:11}}>+ Aufgabe</button>{B.expert&&<UCChip uc="UC2" long/>}</span>}>
       {cards.map(c=><div key={c.id} onClick={()=>openItem({kind:'massnahme',id:c.id})} style={{display:'flex',gap:8,alignItems:'center',padding:'4px 0',borderBottom:`1px solid ${C.border}`,cursor:'pointer',fontSize:12}}>
-        <PersonAvatar id={c.owner} size={18}/><span style={{flex:1}}>{c.title}</span><span style={{fontSize:10,color:C.textSoft}}>{c.col}</span>
+        <PersonAvatar id={c.owner} size={18}/><span style={{flex:1}}>{c.title}</span><span style={{fontSize:10,color:C.textSoft}}>{boardColDef(c.col,B.expert)?.label||c.col}</span>
         {B.A.delay.delayed.has(c.id)&&<span style={s.tag(C.coral,C.coralP)}>⏰ verzögert</span>}{B.A.delay.affected.has(c.id)&&<span style={s.tag(C.amber,C.amberP)}>⚠ betroffen</span>}
         <span style={{fontSize:10,color:c.dueDate<B.todayISO?C.coral:C.textSoft}}>bis {formatShort(c.dueDate)}</span></div>)}
     </Panel>;

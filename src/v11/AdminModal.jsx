@@ -110,7 +110,7 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
       <span style={{fontSize:11,color:C.textSoft}}>{dAdmin.expertMode?'ein: alle Funktionen aus v10 sichtbar (Teilstrategien, Swimlanes, Gates, Qualitätscheck, Kapazitätskategorien)':'aus: die einfache Demo mit fünf Ansichten'}</span>
     </label>
     <div style={{marginBottom:16}}>
-      <SegTabs value={tab} onChange={setTab} tabs={[['rhythmus','🔄 Rhythmus & Gremien'],['org','🏢 Organisation'],['caps','🧱 Capabilities'],['kpi','📊 Kennzahlen'],['wip','🚦 WIP-Limits'],['regeln','🔗 Regeln'],['kompetenzen','⚖️ Kompetenzen'],['pipeline','🧪 Pipeline'],['score','⭐ Score'],['demo','🧪 Demo']]}/>
+      <SegTabs value={tab} onChange={setTab} tabs={[['rhythmus','🔄 Rhythmus'],['org','🏢 Organisation'],['caps','🧱 Capabilities',true],['kpi','📊 Kennzahlen'],['wip','🚦 WIP-Limits',true],['regeln','🔗 Regeln',true],['kompetenzen','⚖️ Kompetenzen'],['pipeline','🧪 Pipeline',true],['score','⭐ Score',true],['demo','🧪 Demo']].filter(t=>dAdmin.expertMode||!t[2]).map(t=>[t[0],t[1]])}/>
     </div>
 
     {tab==='rhythmus'&&(<>

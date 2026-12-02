@@ -1,0 +1,86 @@
+# Rückmeldung v11 «Live-Consulting»
+
+Stand: Abschluss Paket I. Grundlage sind das Umsetzungsbriefing v11 und das Konzept. Beide liegen nicht im Repository (siehe «Offen für den Auftraggeber»). Die Annahmen 1 bis 21 stehen in `docs/PLAN-v11.md`, Abschnitt 3.
+
+## 1. Je Arbeitspaket
+
+| Paket | Umgesetzt | Abweichung und Grund | Offen |
+| --- | --- | --- | --- |
+| A Grundgerüst | `board-v11-live.jsx` und `src/v11` als Kopie von v10, Präfix `lc1:`, Schalter `expertMode` im Admin | Branch `claude/cool-clarke-qqtm2f` statt `claude/v11-live`, weil die Sitzung nur diesen Branch erlaubt | – |
+| B Demo | «Live-Consulting AG» mit den Szenarien «Heute» (13 Personen) und «In 3 Jahren» (38 Personen, sechs Bereiche). Je Szenario ein eigener Speicherbereich, «Demo zurücksetzen» je Szenario | Personen tragen Rollen statt Namen (Annahme 7) | – |
+| C Navigation | Fünf Ansichten Heute, Ziele, Arbeit, Absprachen, Rhythmus. «Heute» zeigt höchstens fünf Punkte | – | – |
+| D Rhythmus | Quartal, Monthly und Weekly sichtbar. Jahr und Halbjahr als Ausgaben des Quartals. Nein-Liste je Quartal, Verlauf je Quartal. Wochentag und Zeit je Bereich im Admin | – | – |
+| E Autonomie | Stufe je Bereich (1 bis 3), Kompetenzordnung nach Tabelle, «Entscheidet ihr» oder «Geht an Leitung» in der Vorlage, Aufstiegshinweis, Beschlusstyp «Autonomie», Regler im Admin | Typ «Sonstiges» und Priorisierung zwischen Bereichen sind ausgelegt (Annahmen 10, 11). Die Instanz «CEO» allein kommt in der Tabelle nicht vor, angezeigt wird «Geht an Leitung» (Annahme 12) | Die Schwelle für den Verwaltungsrat (250 kCHF) ist ein Vorschlag (Annahme 13) |
+| F Horizonte | Drei Horizont-Karten, Enabler als eigenes Objekt, editierbar. Etappenleiste auf «Ziele», Bezug Ziel oder Vorhaben zum Enabler. Schritt «Horizont-Abgleich» im Strategie-Quartal mit drei Fragen und höchstens drei Beschlüssen. Wechsel des Horizonts mit Begründung, wenn Enabler fehlen | Horizontstatus «abgeschlossen» ergänzt | – |
+| G Anteile | Personen mit Anteilen in mehreren Bereichen, Summe 100 % geprüft. Kapazität eines Bereichs abgeleitet | Prozent statt Bruch, Kapazität nicht mehr von Hand (Annahmen 14, 15) | – |
+| H Vereinfachungen | Board mit vier Spalten und drei Abschlussfragen. Anlegen mit drei Feldern (Aufgabe, Vorhaben, Zusage, Option). Blocker in zwei Klicks, Umwandlung in Zusage. Optionen mit drei Phasen und einem Entscheidpunkt. Kapazität als eine Zahl. Lesemodus Verwaltungsrat | Siehe Annahmen 16 bis 19 | – |
+| I Abnahme | User Stories, Storyline, Prüfung mit Playwright. Ergänzt: Zielzeile auf jeder Aufgabe, Ist-Wert direkt in der Kennzahl-Kachel, Etappenleiste, Zusage aus dem Vorhaben mit drei Feldern, «+ Aufgabe» im Monthly, Admin-Reiter der Expertenfunktionen ausgeblendet | – | Usability mit echten Personen (siehe Abschnitt 3) |
+
+## 2. User Stories
+
+| Nr. | Story (kurz) | Status | Beleg |
+| --- | --- | --- | --- |
+| 1 | Heute mit höchstens fünf Punkten | erfüllt | CEO: 5 Punkte, 3 Entscheide |
+| 2 | Auf Kurs zum nächsten Gate | erfüllt mit Auslegung | Etappenleiste «Etappe: Horizont Fundament, nächster Schritt Ausbau, Enabler 1 von 7» und Ampel je Quartalsziel. «Gate» ist als Wechsel des Horizonts gelesen, siehe Abschnitt 5 |
+| 3 | Nur meine Entscheide | erfüllt | Nach «Aufstieg Change» sieht der CEO 1 statt 3 Entscheide |
+| 4 | Wo Teams warten | erfüllt | Gefährdete Zusagen oben, mit Geber, Nehmer und Termin |
+| 5 | Quartal in einer Stunde vorbereiten | erfüllt | Checkliste nennt offene Punkte mit Sprung zur Stelle |
+| 6 | Aufgaben im Monthly festlegen | erfüllt | «+ Aufgabe» im Schritt «Stand der Aufgaben», drei Felder |
+| 7 | Blocker in unter einer Minute | erfüllt | Zwei Klicks, Empfänger ist ein Bereich |
+| 8 | Zusage aus dem Vorhaben | erfüllt | «+ Zusage» im Vorhaben: Wer, Was, Bis wann, ohne Wechsel der Ansicht |
+| 9 | Was dürfen wir selbst entscheiden | erfüllt | «Entscheidet ihr» oder «Geht an Leitung» in der Vorlage |
+| 10 | Autonomie per Regler | erfüllt | Regler im Admin, Tabelle «Wer entscheidet was» wandert mit |
+| 11 | Wozu trägt meine Aufgabe bei | erfüllt | Jede Karte zeigt das Quartalsziel in einer Zeile |
+| 12 | Kennzahlen selbst pflegen | erfüllt | Ist-Wert in der Kachel änderbar, übersteht einen Reload |
+| 13 | Was letztes Quartal beschlossen wurde | erfüllt | Verlauf mit Zielen, Nein-Liste und Beschlüssen je Quartal |
+| 14 | Präsident in fünf Minuten | erfüllt mit Abweichung | Lesemodus zeigt Ziele, Horizonte, Kennzahlen und Optionen, keine Gates (Briefing H geht vor Konzept) |
+| 15 | Horizont-Abgleich einmal im Jahr | erfüllt | Drei Fragen je Horizont, höchstens drei Beschlüsse |
+
+## 3. Abnahmekriterien
+
+1. **User Stories:** siehe oben.
+2. **Usability:** Nicht mit einer Person ohne Vorwissen geprüft. Geprüft ist nur der Ablauf per Skript: Weekly Change öffnen, Blocker erfassen, in Zusage umwandeln, 7 Klicks. Ein Skript ersetzt diesen Test nicht. Er steht aus.
+3. **Heute höchstens fünf Punkte:** geprüft in allen Perspektiven beider Szenarien.
+4. **Höchstens drei Pflichtfelder:** Aufgabe, Vorhaben, Zusage, Blocker und Option haben drei Felder oder weniger. Die Vorlage für einen Beschluss hat mehr Felder, davon sind nur Typ und Antrag Pflicht.
+5. **Keine Abkürzung, kein Energie-Begriff:** Wortprüfung über alle Ansichten und Dialoge ohne Treffer. Der Admin zeigt ohne Expertenmodus nur die Reiter Rhythmus, Organisation, Kennzahlen, Kompetenzen und Demo.
+6. **Reload und Zurücksetzen:** Geändert, neu geladen, Wert bleibt. Zurücksetzen in «In 3 Jahren» lässt «Heute» unberührt.
+7. **Lint, Tests, Build:** grün, 143 Tests. Eigene Tests für Rhythmus, Autonomie, Horizonte, Anteile, Blocker und Optionen.
+8. **v10:** `src/v10` und `board-v10-*` sind seit Beginn von v11 unverändert.
+
+## 4. Storyline (Abschnitt 7), gespielt mit Playwright
+
+| Schritt | Ergebnis |
+| --- | --- |
+| 1 | CEO, Heute: 5 Punkte, davon 3 Entscheide |
+| 2 | Fundament läuft, Ausbau: 1 von 7 Enablern geschaffen, 3 in Arbeit. Das Briefing nennt «zwei von sieben geschaffen oder weit». Die eigene Enabler-Tabelle des Briefings hat aber nur einen geschaffenen Enabler. Die Daten folgen der Tabelle |
+| 3 | Zweite Bezugsperson, Auslastung und Marge stehen auf «im Blick» (Gelb) |
+| 4 | Weekly Change: Blocker «Kunde C will nur mit dem CEO sprechen» sichtbar, Erfassen in zwei Klicks |
+| 5 | Aus dem Blocker wird die Zusage des CEO an Change, Termin Monatsende |
+| 6 | Quartal: drei Ziele, Nein-Liste, Beschluss «Aufstieg Change auf Stufe 2» mit «Entscheidet ihr» |
+| 7 | Der CEO sieht danach 1 Entscheid, die Priorisierung Kunde E vor Kunde F liegt bei Change |
+| 8 | In 3 Jahren: CEO mit einem Entscheid, sechs Bereiche, 38 Personen |
+| 9 | Fundament abgeschlossen, Ausbau läuft (7 von 7), Institution: 2 von 6 Enablern geschaffen |
+
+## 5. Widersprüche zwischen Konzept und Briefing
+
+- **Etappe und Gate (Story 2, 14):** Das Konzept spricht von Gates auf dem Weg der Firma. Das Briefing reduziert Gates auf die Optionen (Paket H) und gibt dem Lesemodus Optionen statt Gates. Umgesetzt: Etappe = Horizont, «nächstes Gate» = Wechsel in den nächsten Horizont mit Stand der Enabler. Die Pipeline-Gates bleiben im Expertenmodus.
+- **Storyline Schritt 2:** siehe Abschnitt 4.
+
+## 6. Stellen, die am Expertenmodus hängen
+
+Ohne Expertenmodus ausgeblendet, nicht gelöscht:
+
+- **Navigation:** Unterseiten Teilstrategien, Ausrichtung, Bilanz, Capabilities, Matrix der Abhängigkeiten, Pipeline mit Gates (ohne Expertenmodus: Optionen mit drei Phasen).
+- **Board:** sechs Spalten statt vier, Swimlanes, WIP-Grenzen, Qualitätscheck mit sieben Punkten (sonst drei Abschlussfragen), Retrospektive, vier Kapazitätskategorien (sonst eine Zahl je Person).
+- **Dialoge:** Aufgabe mit Swimlane und Zusatzfeldern, Vorhaben mit Teilstrategie, Abhängigkeit mit fünf Typen und Objekt der Zielkette (sonst Zusage mit drei Feldern), Detail einer Option.
+- **Beschlüsse:** Typen Ressource, Teilstrategie und Gate (`EXPERT_DECISION_TYPES`). Abschnitt Capability in der Vorlage. Felder der Teilstrategie in den Zahlen der Ausrichtung.
+- **Rhythmus:** Schritte Jahresbilanz, Teilstrategie-Reviews, Erwartungen an Bereiche, Ausrichtung, Portfolio-Balance, Gates. Checklistenpunkte mit `expert:true` (Teilstrategie, Bilanz, Capability, Kapazität, Balance, Gate-Unterlagen).
+- **Admin:** Reiter Capabilities, WIP-Limits, Regeln, Pipeline und Score.
+- **Bezeichnungen:** Kürzel der Use Cases (UC) und Ebenen nur im Expertenmodus.
+
+## 7. Offen für den Auftraggeber
+
+- **Repository öffentlich:** Konzept und Briefing sind nicht eingecheckt. Bitte entscheiden, ob sie hinein dürfen.
+- **Personenzahlen 7, 3 und 1:** aus dem Briefing übernommen. Ob sie zur Vorlage passen und ob die kleinen Gruppen Rückschlüsse auf einzelne Personen erlauben, ist offen.
+- **Usability-Test** mit einer Person ohne Vorwissen.
+- **Schwelle Verwaltungsrat** 250 kCHF bestätigen.

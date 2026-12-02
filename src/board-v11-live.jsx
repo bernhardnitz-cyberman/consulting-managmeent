@@ -558,7 +558,9 @@ function KanbanCard({ card, initiatives, onClick }) {
   return (
     <div onClick={onClick} onMouseEnter={()=>setHov(true)} onMouseLeave={()=>setHov(false)}
       style={{...s.card(h.color),boxShadow:hov?'0 4px 14px rgba(0,0,0,.12)':'0 1px 3px rgba(0,0,0,.06)',transform:hov?'translateY(-1px)':'none',borderLeft:`3px solid ${isBlocked||delayed?C.coral:affected?C.amber:h.color}`,opacity:paused?.55:1,background:paused?C.slateP:affected?'#FFFBF3':C.surface}}>
-      {ini&&<div style={{fontSize:8,color:C.blue,fontWeight:600,marginBottom:3,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>🚀 {ini.title.substring(0,32)}{ini.title.length>32?'…':''}</div>}
+      {B.expert?(ini&&<div style={{fontSize:8,color:C.blue,fontWeight:600,marginBottom:3,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>🚀 {ini.title.substring(0,32)}{ini.title.length>32?'…':''}</div>)
+        :(()=>{ const g = B.goals.find(x=>x.id===(card.goalId||ini?.goalId)); const txt = g ? `${g.quarter ? `${g.quarter}: ` : ''}${g.text}` : ini ? `${ini.title} (ohne Quartalsziel)` : 'ohne Ziel';
+          return <div data-card-goal title={txt} style={{fontSize:9,color:g?C.teal:C.textSoft,fontWeight:600,marginBottom:3,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{g?'🎯':'🚀'} {txt}</div>; })()}
       <div style={{display:'flex',gap:4,alignItems:'center',marginBottom:3,flexWrap:'wrap'}}>
         <span style={{fontSize:9,fontWeight:700,color:h.color,textTransform:'uppercase',letterSpacing:'.06em'}}>{h.short}</span>
         {card.unitId&&<UnitChip id={card.unitId} small/>}
@@ -1199,6 +1201,13 @@ function HistoryView({ cards, sessions, scores, initiatives, reviews }) {
 
 // ══ COCKPIT ══════════════════════════════════════════════════════
 function KpiCard({ kpi, mini=false, noLever }) {
+  const Bx = useBoardCtx();
+  const [edit, setEdit] = useState(false);
+  const [val, setVal] = useState('');
+  // Story 12: Ist-Wert direkt in der Kachel pflegen. Der alte Wert rückt in den Verlauf.
+  const canEdit = !!Bx?.setKpis && Bx?.persp?.mode !== 'vr' && (Bx?.persp?.mode === 'gl' || kpi.owner === 'alle' || kpi.owner === Bx?.persp?.unitId || Bx?.persp?.isGl);
+  const commit = () => { const n = Number(String(val).replace(',', '.')); setEdit(false); if (val === '' || Number.isNaN(n) || n === kpi.actual) return;
+    Bx.setKpis(p => p.map(k => k.id === kpi.id ? { ...k, actual:n, trend:[...(k.trend || []).slice(-5), n], updatedAt:Bx.todayISO } : k)); };
   const st = kpiStatus(kpi); const tc = AMPEL[st]; const delta = kpiDelta(kpi);
   const dc = delta.better==null?C.textSoft:delta.better?'#3B6D11':'#A32D2D';
   return (
@@ -1208,7 +1217,8 @@ function KpiCard({ kpi, mini=false, noLever }) {
         <div style={{fontSize:11,color:C.textSoft,flex:1,lineHeight:1.3}}>{kpi.label}</div>
         <span title={kpi.owner==='alle'?'alle Bereiche':unit(kpi.owner).name} style={{fontSize:9,fontWeight:700,color:kpi.owner==='alle'?C.textMid:unit(kpi.owner).color}}>{kpi.owner==='alle'?'alle':unit(kpi.owner).short}</span>
       </div>
-      <div style={{fontSize:mini?17:22,fontWeight:500,color:C.text,lineHeight:1}}>{fmtNum(kpi.actual,kpi.decimals)}<span style={{fontSize:12,color:C.textSoft,marginLeft:3}}>{kpi.unit}</span></div>
+      {edit ? <div style={{display:'flex',gap:4,alignItems:'center'}}><input autoFocus aria-label={`Ist-Wert ${kpi.label}`} type="number" step="any" value={val} onChange={e=>setVal(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')commit();if(e.key==='Escape')setEdit(false);}} onBlur={commit} style={{...s.input,marginBottom:0,width:90,padding:'3px 6px',fontSize:16}}/><span style={{fontSize:12,color:C.textSoft}}>{kpi.unit}</span></div>
+        : <div data-kpi-value={kpi.id} onClick={canEdit?()=>{setVal(String(kpi.actual));setEdit(true);}:undefined} title={canEdit?'Klicken, um den Ist-Wert zu ändern':undefined} style={{fontSize:mini?17:22,fontWeight:500,color:C.text,lineHeight:1,cursor:canEdit?'text':'default'}}>{fmtNum(kpi.actual,kpi.decimals)}<span style={{fontSize:12,color:C.textSoft,marginLeft:3}}>{kpi.unit}</span>{canEdit&&<span style={{fontSize:10,color:C.textSoft,marginLeft:6}}>✎</span>}</div>}
       <div style={{display:'flex',alignItems:'center',gap:6,marginTop:8}}>
         <span style={{background:tc.bg,color:tc.color,fontSize:10,fontWeight:600,padding:'2px 7px',borderRadius:20,flexShrink:0}}>{tc.label}</span>
         <span style={{fontSize:10,color:dc,fontWeight:600}}>{delta.text}</span>
@@ -1649,7 +1659,7 @@ export default function App() {
 
   const ctx = { expert, quarterNo, setQuarterNo, ventures, setVentures, pipelineSettings, pipeCtx, applyGate, S, A, todayISO, viewFormat, rules, deps, setDeps, teilstrategien, setTeilstrategien, initiatives, setInitiatives, cards, setCards, goals, decisions, setDecisions, ressorts, setRessorts,
     persp, setModal, modal, setView, unitTab:persp.unitId||unitTab, setUnitTab, strategyYear,
-    cadence, strategy, setStrategy, sessions, setSessions, tsReviews, setTsReviews, annualReviews, setAnnualReviews, agendaItems, kpis, competence,
+    cadence, strategy, setStrategy, sessions, setSessions, tsReviews, setTsReviews, annualReviews, setAnnualReviews, agendaItems, kpis, setKpis, competence,
     prepFor, isDone, needs, needsForPersp, alignment:alignmentData, openRun, openStation:openRun, navigate, putOnAgenda, createDecision, setFollowUpDone, expectationFor, run, setRun, subNav };
 
   return (

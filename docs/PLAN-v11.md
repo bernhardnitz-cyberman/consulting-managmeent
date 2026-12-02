@@ -58,6 +58,10 @@ Reihenfolge wie im Briefing. Je Paket ein Commit, `npm run lint`, `npm test`, `n
 17. **Vorhaben ohne Teilstrategie (Paket H):** In v10 war die Teilstrategie Pflicht. Ohne Expertenmodus gibt es keine Teilstrategien, deshalb ist dort nur der Titel Pflicht und das Ziel frei wählbar. Sonst liesse sich kein Vorhaben anlegen.
 18. **Kapazität (Paket H):** Eine Zahl je Person und Monat (Arbeitstage), daneben die verplanten Tage aus den offenen Aufgaben. In der Sicht eines Bereichs zählt der Anteil der Person.
 19. **Abschluss (Paket H):** Die drei Fragen beantwortet die verantwortliche Person, nicht mehr jedes Leitungsmitglied. Sind alle drei bejaht und die Checkliste erledigt, geht die Aufgabe auf «Erledigt».
+20. **Zusage aus dem Vorhaben (Paket I):** Ohne Expertenmodus fragt der Dialog nur Wer (ein Bereich), Was und Bis wann. Typ ist «liefert», Status «offen», bis der liefernde Bereich zusagt.
+21. **Storyline Schritt 2 (Paket I):** Die Enabler folgen der Tabelle im Briefing (einer geschaffen, drei in Arbeit). Die Karte zeigt «1 von 7 · 3 in Arbeit», nicht «zwei von sieben».
+
+Rückmeldung zum Abschluss: `docs/RUECKMELDUNG-v11.md`.
 
 ## 4. Offene Punkte für den Auftraggeber
 
