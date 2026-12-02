@@ -17,7 +17,8 @@ import { PREP_CHECKS, decisionNeeds, alignment as computeAlignment, normalizeDec
 import { HeuteView, Page, ZieleListe, ZusagenListe, HorizontePage, RhythmusKalender, QuarterHistory, OptionenSimple, HorizonStrip } from './v11/MainViews.jsx';
 import { COCKPIT_SECTIONS, COCKPIT_TREND_KPIS, isLeitung, sectionKpis, cockpitSignals, buildUp } from './v11/cockpit.js';
 import { calYear, currentMilestone, goalsOfYear, goalsOnTrack } from './v11/goals.js';
-import { MilestoneBar } from './v11/MainViews.jsx';
+import { MilestoneBar, BottleneckCard, BalanceCard } from './v11/MainViews.jsx';
+import { MODES, iniMode, protectedChange } from './v11/balance.js';
 import { nextWeeklyFor, nextMonthlyFor } from './v11/rhythm.js';
 import { SteuerungView, AusrichtungView, VorhabenView, ZusagenView, BeschluesseView, FormateView, GuidedRun, VorlageForm, AlignmentNumbers, UCChip } from './v11/ProcessViews.jsx';
 import { normalizeKpis, kpiStatus, kpiDelta, kpiTargetLabel, fmtNum } from './v11/kpis.js';
@@ -169,7 +170,8 @@ function InitiativeModal({ ini, defaultHf, defaultUnit, defaultGoalId, goals, te
   // Ohne Expertenmodus gibt es keine Teilstrategie: Jedes Vorhaben dient einem Jahresziel
   // (laufendes oder nächstes Jahr) und erbt dessen Handlungsfeld.
   const goalChoices = ex ? contribGoals : goals.filter(g=>(Number(g.year)===CY||Number(g.year)===CY+1)&&g.status!=='erreicht'&&g.status!=='verfehlt'||g.id===f.goalId);
-  const valid = f.title.trim() && (ex ? !!ts : !!goal);
+  const guard = protectedChange(ini, f);
+  const valid = f.title.trim() && (ex ? !!ts : !!goal) && !guard;
   const save=()=>{ if(!valid) return; onSave({...f, title:f.title.trim(), tsId:ts?.id||'', goalId:goalChoices.some(g=>g.id===f.goalId)?f.goalId:'', hf:goal?.hf||f.hf, owner:f.owner||unitPersons[0]?.id||unit(f.unitId).lead,
     gate:f.kind==='produkt'?(f.gate||'exploration'):null, outcome:f.kind==='pruefung'?(f.outcome||'offen'):null,
     postLaunchKpi:f.kind==='produkt'?(f.postLaunchKpi||{label:'',target:0,periods:[]}):null }); };
@@ -182,7 +184,7 @@ function InitiativeModal({ ini, defaultHf, defaultUnit, defaultGoalId, goals, te
         <div><label style={s.label}>Wer?</label><select aria-label="Wer?" style={sel} value={f.owner||''} onChange={e=>{const pu=PERSONS.find(p=>p.id===e.target.value);up({owner:e.target.value,...(pu&&!pu.gl?{unitId:pu.unitId}:{})});}}><option value="">Leitung des Bereichs</option>{PERSONS.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
         <div><label style={s.label}>Bis wann?</label><input aria-label="Bis wann?" type="month" style={inp} value={f.to} onChange={e=>up({to:e.target.value})}/></div>
       </div>}
-      {!more&&<button onClick={()=>setMore(true)} style={{...s.btn(C.bg,C.textMid,`1px dashed ${C.border}`),padding:'4px 12px',fontSize:11}}>Mehr: Bereich, Beschreibung, Budget</button>}
+      {!more&&<button onClick={()=>setMore(true)} style={{...s.btn(C.bg,C.textMid,`1px dashed ${C.border}`),padding:'4px 12px',fontSize:11}}>Mehr: Bereich, Beschreibung, Budget, heute oder morgen</button>}
       {more&&<>
       {ex&&<div style={{background:C.blueP,border:`1px solid ${C.blue}30`,borderRadius:8,padding:'10px 14px',marginBottom:14}}>
         <div style={{fontSize:11,fontWeight:700,color:C.blue,marginBottom:2}}>🚀 Vorhaben · Ebene E2 · Zeithorizont 3–12 Monate</div>
@@ -199,7 +201,9 @@ function InitiativeModal({ ini, defaultHf, defaultUnit, defaultGoalId, goals, te
         <div><label style={s.label}>Status</label><select style={sel} value={f.status} onChange={e=>up({status:e.target.value})}>{INI_STATUS.filter(st=>!['pausiert','gestoppt'].includes(st.id)||st.id===f.status).map(st=><option key={st.id} value={st.id}>{st.label}</option>)}</select><div style={{fontSize:9,color:C.textSoft}}>Pausieren und Stoppen nur über Beschluss</div></div>
         <div><label style={s.label}>Von</label><input type="month" style={inp} value={f.from} onChange={e=>up({from:e.target.value})}/></div>
         {(ex||ini)&&<div><label style={s.label}>Bis</label><input type="month" style={inp} value={f.to} onChange={e=>up({to:e.target.value})}/></div>}
-        <div><label style={s.label}>Budget (kCHF)</label><input type="number" min="0" style={inp} value={f.budget||0} onChange={e=>up({budget:Number(e.target.value)||0})}/></div>
+        <div><label style={s.label}>Budget (kCHF)</label><input type="number" min={ini&&iniMode(ini)==='morgen'?Number(ini.budget)||0:0} style={inp} value={f.budget||0} onChange={e=>up({budget:Number(e.target.value)||0})}/></div>
+        {!ex&&<div><label style={s.label}>Geschäft heute oder morgen?</label><select aria-label="Geschäft heute oder morgen?" style={sel} value={iniMode(f)} disabled={!!ini&&iniMode(ini)==='morgen'} onChange={e=>up({mode:e.target.value})}>{Object.entries(MODES).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select><div style={{fontSize:9,color:C.textSoft}}>{ini&&iniMode(ini)==='morgen'?'Geschützt: Modus und Budget sinken nur über einen Beschluss der Leitung':'Morgen: neue Felder, neue Fähigkeiten, Piloten'}</div></div>}
+        {guard&&<div data-guard style={{gridColumn:'1/-1',fontSize:11,color:C.coral}}>{guard}</div>}
         <div style={{gridColumn:'1/-1'}}><label style={s.label}>Beteiligte Bereiche</label><div style={{display:'flex',gap:10,flexWrap:'wrap',fontSize:12}}>{UNITS.filter(u=>u.id!==f.unitId&&(ex||u.status!=='geplant')).map(u=><label key={u.id}><input type="checkbox" checked={(f.participatingUnits||[]).includes(u.id)} onChange={e=>up({participatingUnits:e.target.checked?[...(f.participatingUnits||[]),u.id]:(f.participatingUnits||[]).filter(x=>x!==u.id)})}/> {u.short||u.name}</label>)}</div></div>
         {ex&&<div><label style={s.label}>Art</label><select style={sel} value={f.kind} onChange={e=>up({kind:e.target.value})}>{Object.entries(INI_KINDS).filter(([k])=>k!=='produkt'||f.kind==='produkt').map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>}
         {ex&&f.kind==='produkt'&&<div><label style={s.label}>Gate</label><select style={sel} value={f.gate||'exploration'} onChange={e=>up({gate:e.target.value})}>{GATES.map(g=><option key={g.id} value={g.id}>{g.label}</option>)}</select></div>}
@@ -1354,6 +1358,11 @@ function CockpitLeitung({ kpis, ressorts, todayISO }) {
         <Sig id="blocker" n={sig.blockersToLeitung.length} label="Blocker an die Leitung" color={C.coral} onClick={()=>go('absprachen','zusagen')}/>
         <Sig id="zusagen" n={sig.atRisk.length} label="gefährdete Zusagen" color={C.amber} onClick={()=>go('absprachen','zusagen')}/>
         <Sig id="kritisch" n={sig.critical.length} label={sig.critical.length?`Kennzahlen kritisch: ${sig.critical.map(k=>k.label).join(', ')}`:'Kennzahlen kritisch'} color={C.coral} onClick={()=>go('ziele','kennzahlen')}/>
+      </div>
+
+      <div data-cockpit-focus style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(380px,1fr))',gap:8,marginTop:12}}>
+        <BottleneckCard qkey={quarterLabel(todayISO)} compact/>
+        <BalanceCard/>
       </div>
 
       <Head title={`Jahresziele ${calYear(todayISO)}`} question={`Sind wir auf Kurs zur nächsten Wegmarke? ${goalsOnTrack(B.goals, todayISO).onTrack} von ${goalsOnTrack(B.goals, todayISO).total} auf Kurs`}/>

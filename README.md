@@ -50,4 +50,4 @@ jeder andere Branch erzeugt eine Preview. Die Seite ist für Suchmaschinen gespe
 
 Dokumente: `docs/BRIEFING-energie.md`, `docs/KONZEPT.md`, `docs/INVENTAR-v8.md`, `docs/RUECKMELDUNG-v9.md`,
 `docs/BRIEFING-v10-fuehrungsebenen.md`, `docs/PLAN-v10.md`, `docs/RUECKMELDUNG-v10.md`; Prozess-Steuerung: `docs/RUECKMELDUNG-v10-F.md`; Innovationspipeline: `docs/BRIEFING-v10-innovationspipeline.md`, `docs/RUECKMELDUNG-v10-G.md`.
-v11: `docs/PLAN-v11.md` (Inventar, Plan, Annahmen), `docs/RUECKMELDUNG-v11.md` (Rückmeldung, User Stories, Expertenmodus), `docs/USABILITY-TEST-v11.md` (Anleitung Usability-Test). Konzept und Umsetzungsbriefing v11 liegen nicht im Repository.
+v11: `docs/PLAN-v11.md` (Inventar, Plan, Annahmen), `docs/RUECKMELDUNG-v11.md` (Rückmeldung, User Stories, Expertenmodus), `docs/USABILITY-TEST-v11.md` (Anleitung Usability-Test), `docs/BRIEFING-v11-engpass-balance.md` (Engpass, Balance, Cockpit, Pulse). Konzept und Umsetzungsbriefing v11 liegen nicht im Repository.

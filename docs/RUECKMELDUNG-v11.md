@@ -1,6 +1,6 @@
 # Rückmeldung v11 «Live-Consulting»
 
-Stand: Abschluss Paket I. Grundlage sind das Umsetzungsbriefing v11 und das Konzept. Beide liegen nicht im Repository (siehe «Offen für den Auftraggeber»). Die Annahmen 1 bis 23 stehen in `docs/PLAN-v11.md`, Abschnitt 3.
+Stand: Abschluss Paket I. Grundlage sind das Umsetzungsbriefing v11 und das Konzept. Beide liegen nicht im Repository (siehe «Offen für den Auftraggeber»). Die Annahmen 1 bis 24 stehen in `docs/PLAN-v11.md`, Abschnitt 3.
 
 ## 1. Je Arbeitspaket
 
@@ -123,3 +123,16 @@ Auf Entscheid des Auftraggebers: Handlungsfeld → **Jahresziel** → Vorhaben �
 - **Mehr Entscheide:** Weil jetzt alle Vorhaben an einem Jahresziel hängen, eskaliert eine gefährdete Zusage öfter («gefährdet ein Ziel»). Das zeigt Storyline Schritt 7.
 - **Aufstiegshinweis:** Er prüft jetzt die Wegmarken der zwei zuletzt abgeschlossenen Quartale. In der Demo ist die Wegmarke Q3 von Change nur «knapp» erreicht, passend zur Kennzahl von 40 %.
 - **Expertenmodus:** Die Jahresansicht aus v10 legt neue Ziele als Jahresziele mit Wegmarken an, zeigt aber die Jahresziele mehrerer Jahre gemeinsam.
+
+## 10. Nachtrag: Engpass des Quartals und Balance heute und morgen
+
+Stufe 1 aus `docs/BRIEFING-v11-engpass-balance.md` (Abgleich mit den öffentlichen Ambiflow-Prinzipien A, B und D).
+
+| Teil | Umsetzung |
+| --- | --- |
+| Engpass | Schritt «Engpass für das nächste Quartal benennen» in Quartal, Portfolio- und Strategie-Quartal: was, Typ mit Hinweis, Beleg, Vorhaben, die darauf wirken. Karte im Cockpit und unter «Jahresziele», Kennzeichen «wirkt auf den Engpass» bei den Vorhaben |
+| Balance | Modus je Vorhaben, Zielquote im Cockpit (nur Leitung), Anteil an Budget und offenen Aufgabentagen. Kennzeichen «Geschäft morgen» bei den Vorhaben |
+| Schutz | Unter der Zielquote ein Beschlussbedarf der Leitung (einmal je Quartal). Modus und Budget eines Vorhabens «morgen» sind im Formular gesperrt |
+| Demo | «Heute»: Engpass strukturell (Kunden, Akquise und Entscheide beim CEO), morgen 27 % des Budgets und 21 % der Aufgaben. «In 3 Jahren»: Engpass operativ (Einarbeitung), morgen 33 % und 23 % |
+
+Offen: Stufe 2 (Cockpit nach drei Perspektiven) und Stufe 3 (Pulse). Zum Schutz: Ein Vorhaben «morgen» lässt sich weiterhin über einen Beschluss pausieren oder stoppen; die Sperre gilt nur dem direkten Ändern im Formular.
