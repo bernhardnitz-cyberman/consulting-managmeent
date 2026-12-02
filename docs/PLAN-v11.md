@@ -59,7 +59,7 @@ Reihenfolge wie im Briefing. Je Paket ein Commit, `npm run lint`, `npm test`, `n
 18. **Kapazität (Paket H):** Eine Zahl je Person und Monat (Arbeitstage), daneben die verplanten Tage aus den offenen Aufgaben. In der Sicht eines Bereichs zählt der Anteil der Person.
 19. **Abschluss (Paket H):** Die drei Fragen beantwortet die verantwortliche Person, nicht mehr jedes Leitungsmitglied. Sind alle drei bejaht und die Checkliste erledigt, geht die Aufgabe auf «Erledigt».
 20. **Zusage aus dem Vorhaben (Paket I):** Ohne Expertenmodus fragt der Dialog nur Wer (ein Bereich), Was und Bis wann. Typ ist «liefert», Status «offen», bis der liefernde Bereich zusagt.
-21. **Storyline Schritt 2 (Paket I):** Die Enabler folgen der Tabelle im Briefing (einer geschaffen, drei in Arbeit). Die Karte zeigt «1 von 7 · 3 in Arbeit», nicht «zwei von sieben».
+21. **Storyline Schritt 2 (Paket I):** Auf Entscheid des Auftraggebers sind im Szenario «Heute» zwei Enabler geschaffen: «Rollen und Entscheidungsrechte schriftlich» und «Zahlen je Bereich offen» (in der Tabelle des Briefings noch «in Arbeit»). Die Karte zeigt «2 von 7 · 2 in Arbeit». Das Vorhaben «Zahlen je Bereich» läuft weiter und verfeinert den Zahlenspiegel.
 
 Rückmeldung zum Abschluss: `docs/RUECKMELDUNG-v11.md`.
 

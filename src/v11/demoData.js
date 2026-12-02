@@ -50,7 +50,7 @@ function enablers(scenario, d) {
   const h2 = [
     E('en1', 'H2', 'Rollen und Entscheidungsrechte schriftlich', 'CEO', 'geschaffen', d(-40)),
     E('en2', 'H2', 'Management-OS im Betrieb', 'COO', in3 ? 'geschaffen' : 'in Arbeit', d(-6)),
-    E('en3', 'H2', 'Zahlen je Bereich offen', 'COO', in3 ? 'geschaffen' : 'in Arbeit', d(-20)),
+    E('en3', 'H2', 'Zahlen je Bereich offen', 'COO', 'geschaffen', d(-20)),
     E('en4', 'H2', 'Tandems an allen Schlüsselkunden', 'LCO', in3 ? 'geschaffen' : 'in Arbeit', d(-9)),
     E('en5', 'H2', 'KI-Arbeitsweise für alle', 'COO', in3 ? 'geschaffen' : 'offen', in3 ? d(-200) : d(-120)),
     E('en6', 'H2', 'Aufbauplan für die vier neuen Bereiche', 'CEO', in3 ? 'geschaffen' : 'offen', d(-30)),
