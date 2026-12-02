@@ -1,6 +1,6 @@
 // ══ FORTSCHRITTS-ROLLUP ══════════════════════════════════════════
-// Anteil abgeschlossener Massnahmen je Initiative, je Jahresziel und je Handlungsfeld.
-// Massnahmen gestoppter Initiativen zählen nicht mit.
+// Anteil abgeschlossener Aufgaben je Vorhaben, je Ziel und je Handlungsfeld.
+// Aufgaben gestoppter Vorhaben zählen nicht mit.
 
 function pct(done, total) { return total ? Math.round((done / total) * 100) : 0; }
 

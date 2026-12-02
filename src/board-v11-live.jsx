@@ -13,7 +13,8 @@ import { PipelineView, VentureDetail, GateForm, PostLaunchBlock } from './v11/Pi
 import { applyGateDecision, gateLabel, GATE_DECISIONS, DEFAULT_GATE_CRITERIA, DEFAULT_REVIEWERS, DEFAULT_PIPELINE_SETTINGS } from './v11/pipeline.js';
 import { BoardCtx, parsePerspective, FOREGROUND } from './v11/ctx.js';
 import { DependencyDialog, ItemDepsSection, DepAgendaPanel, UnitView, RessortUnitCard, DecisionRegister, PerspectiveSelect, UnitChip, TierChip, UnitLoadPanel, DependencyMatrix } from './v11/LevelViews.jsx';
-import { PREP_CHECKS, decisionNeeds, alignment as computeAlignment, normalizeDecision, nextFormat, cycleEvents, sessionKey, DEFAULT_COMPETENCE, hasLever, prepSummary, daysUntil, TS_REVIEW_LEAD_DAYS } from './v11/process.js';
+import { nextWeekly, PREP_CHECKS, decisionNeeds, alignment as computeAlignment, normalizeDecision, nextFormat, cycleEvents, sessionKey, DEFAULT_COMPETENCE, hasLever, prepSummary, daysUntil, TS_REVIEW_LEAD_DAYS } from './v11/process.js';
+import { HeuteView, Page, ZieleListe, ZusagenListe, HorizontePage } from './v11/MainViews.jsx';
 import { SteuerungView, AusrichtungView, VorhabenView, ZusagenView, BeschluesseView, FormateView, GuidedRun, VorlageForm, AlignmentNumbers, UCChip } from './v11/ProcessViews.jsx';
 import { normalizeKpis, kpiStatus, kpiDelta, kpiTargetLabel, fmtNum } from './v11/kpis.js';
 import { DEFAULT_CADENCE, FORMAT_META, FORMAT_ORDER, normalizeCadence, formatTitle, replacedBy, nextEvent, planningYear } from './v11/cadence.js';
@@ -166,25 +167,25 @@ function InitiativeModal({ ini, defaultHf, defaultUnit, goals, teilstrategien, y
   return (
     <>
       <div style={{background:C.blueP,border:`1px solid ${C.blue}30`,borderRadius:8,padding:'10px 14px',marginBottom:14}}>
-        <div style={{fontSize:11,fontWeight:700,color:C.blue,marginBottom:2}}>🚀 Initiative · Ebene E2 · Zeithorizont 3–12 Monate</div>
-        <div style={{fontSize:11,color:C.textMid}}>Hängt an der Teilstrategie der federführenden Einheit und dient einem ihrer Beiträge zu einem Jahresziel.</div>
+        <div style={{fontSize:11,fontWeight:700,color:C.blue,marginBottom:2}}>🚀 Vorhaben · Ebene E2 · Zeithorizont 3–12 Monate</div>
+        <div style={{fontSize:11,color:C.textMid}}>Hängt an der Teilstrategie der federführenden Bereich und dient einem ihrer Beiträge zu einem Ziel.</div>
       </div>
       <div style={{display:'grid',gridTemplateColumns:'1fr 1fr 1fr',gap:10,marginBottom:12}}>
-        <div style={{gridColumn:'1/-1'}}><label style={s.label}>Bezeichnung *</label><input style={inp} value={f.title} onChange={e=>up({title:e.target.value})} placeholder="Was soll diese Initiative konkret erreichen?"/></div>
+        <div style={{gridColumn:'1/-1'}}><label style={s.label}>Bezeichnung *</label><input style={inp} value={f.title} onChange={e=>up({title:e.target.value})} placeholder="Was soll diese Vorhaben konkret erreichen?"/></div>
         <div style={{gridColumn:'1/-1'}}><label style={s.label}>Ziel & Beschreibung</label><textarea style={{...inp,resize:'vertical',minHeight:44}} value={f.desc||''} onChange={e=>up({desc:e.target.value})}/></div>
-        <div><label style={s.label}>Federführende Einheit</label><select style={sel} value={f.unitId} onChange={e=>up({unitId:e.target.value,tsId:'',goalId:'',owner:''})}>{UNITS.map(u=><option key={u.id} value={u.id}>{u.id} · {u.name}</option>)}</select></div>
-        <div><label style={s.label}>Teilstrategie *</label><select style={{...sel,borderColor:ts?C.border:C.coral}} value={ts?.id||''} onChange={e=>up({tsId:e.target.value,goalId:''})}>{unitTs.length===0&&<option value="">— keine Teilstrategie —</option>}{unitTs.map(t=><option key={t.id} value={t.id}>{t.id}</option>)}</select>{!ts&&<div style={{fontSize:10,color:C.coral}}>Zuerst in der Ansicht «Einheit» eine Teilstrategie anlegen.</div>}</div>
-        <div><label style={s.label}>Beitrag zu Jahresziel</label><select style={sel} value={f.goalId||''} onChange={e=>up({goalId:e.target.value})}><option value="">— ohne Zielbezug —</option>{contribGoals.map(g=><option key={g.id} value={g.id}>{hf(g.hf).short} · {g.text.slice(0,44)}</option>)}</select></div>
+        <div><label style={s.label}>Federführende Bereich</label><select style={sel} value={f.unitId} onChange={e=>up({unitId:e.target.value,tsId:'',goalId:'',owner:''})}>{UNITS.map(u=><option key={u.id} value={u.id}>{u.id} · {u.name}</option>)}</select></div>
+        <div><label style={s.label}>Teilstrategie *</label><select style={{...sel,borderColor:ts?C.border:C.coral}} value={ts?.id||''} onChange={e=>up({tsId:e.target.value,goalId:''})}>{unitTs.length===0&&<option value="">— keine Teilstrategie —</option>}{unitTs.map(t=><option key={t.id} value={t.id}>{t.id}</option>)}</select>{!ts&&<div style={{fontSize:10,color:C.coral}}>Zuerst in der Ansicht «Bereich» eine Teilstrategie anlegen.</div>}</div>
+        <div><label style={s.label}>Beitrag zu Ziel</label><select style={sel} value={f.goalId||''} onChange={e=>up({goalId:e.target.value})}><option value="">— ohne Zielbezug —</option>{contribGoals.map(g=><option key={g.id} value={g.id}>{hf(g.hf).short} · {g.text.slice(0,44)}</option>)}</select></div>
         {!goal&&<div><label style={s.label}>Handlungsfeld</label><select style={sel} value={f.hf} onChange={e=>up({hf:e.target.value})}>{HFS.map(h=><option key={h.id} value={h.id}>{h.label}</option>)}</select></div>}
-        <div><label style={s.label}>Verantwortlich</label><select style={sel} value={f.owner||''} onChange={e=>up({owner:e.target.value})}><option value="">— Leitung der Einheit —</option>{PERSONS.map(p=><option key={p.id} value={p.id}>{p.id} – {p.role}</option>)}</select></div>
+        <div><label style={s.label}>Verantwortlich</label><select style={sel} value={f.owner||''} onChange={e=>up({owner:e.target.value})}><option value="">— Leitung des Bereichs —</option>{PERSONS.map(p=><option key={p.id} value={p.id}>{p.id} – {p.role}</option>)}</select></div>
         <div><label style={s.label}>Status</label><select style={sel} value={f.status} onChange={e=>up({status:e.target.value})}>{INI_STATUS.filter(st=>!['pausiert','gestoppt'].includes(st.id)||st.id===f.status).map(st=><option key={st.id} value={st.id}>{st.label}</option>)}</select><div style={{fontSize:9,color:C.textSoft}}>Pausieren und Stoppen nur über Beschluss (Vorhaben)</div></div>
         <div><label style={s.label}>Von</label><input type="month" style={inp} value={f.from} onChange={e=>up({from:e.target.value})}/></div>
         <div><label style={s.label}>Bis</label><input type="month" style={inp} value={f.to} onChange={e=>up({to:e.target.value})}/></div>
         <div><label style={s.label}>Budget (kCHF)</label><input type="number" min="0" style={inp} value={f.budget||0} onChange={e=>up({budget:Number(e.target.value)||0})}/></div>
-        <div style={{gridColumn:'1/-1'}}><label style={s.label}>Beteiligte Einheiten</label><div style={{display:'flex',gap:10,flexWrap:'wrap',fontSize:12}}>{UNITS.filter(u=>u.id!==f.unitId).map(u=><label key={u.id}><input type="checkbox" checked={(f.participatingUnits||[]).includes(u.id)} onChange={e=>up({participatingUnits:e.target.checked?[...(f.participatingUnits||[]),u.id]:(f.participatingUnits||[]).filter(x=>x!==u.id)})}/> {u.id}</label>)}</div></div>
+        <div style={{gridColumn:'1/-1'}}><label style={s.label}>Beteiligte Bereiche</label><div style={{display:'flex',gap:10,flexWrap:'wrap',fontSize:12}}>{UNITS.filter(u=>u.id!==f.unitId).map(u=><label key={u.id}><input type="checkbox" checked={(f.participatingUnits||[]).includes(u.id)} onChange={e=>up({participatingUnits:e.target.checked?[...(f.participatingUnits||[]),u.id]:(f.participatingUnits||[]).filter(x=>x!==u.id)})}/> {u.id}</label>)}</div></div>
         <div><label style={s.label}>Art</label><select style={sel} value={f.kind} onChange={e=>up({kind:e.target.value})}>{Object.entries(INI_KINDS).filter(([k])=>k!=='produkt'||f.kind==='produkt').map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>
         {f.kind==='produkt'&&<div><label style={s.label}>Gate</label><select style={sel} value={f.gate||'exploration'} onChange={e=>up({gate:e.target.value})}>{GATES.map(g=><option key={g.id} value={g.id}>{g.label}</option>)}</select></div>}
-        {f.kind==='produkt'&&<div><label style={s.label}>Post-Launch-KPI (Bezeichnung / Ziel)</label><div style={{display:'flex',gap:4}}><input style={inp} value={f.postLaunchKpi?.label||''} onChange={e=>up({postLaunchKpi:{periods:[],target:0,...(f.postLaunchKpi||{}),label:e.target.value}})}/><input type="number" style={{...inp,width:80}} value={f.postLaunchKpi?.target||0} onChange={e=>up({postLaunchKpi:{periods:[],label:'',...(f.postLaunchKpi||{}),target:Number(e.target.value)||0}})}/></div></div>}
+        {f.kind==='produkt'&&<div><label style={s.label}>Kennzahl nach Start (Bezeichnung / Ziel)</label><div style={{display:'flex',gap:4}}><input style={inp} value={f.postLaunchKpi?.label||''} onChange={e=>up({postLaunchKpi:{periods:[],target:0,...(f.postLaunchKpi||{}),label:e.target.value}})}/><input type="number" style={{...inp,width:80}} value={f.postLaunchKpi?.target||0} onChange={e=>up({postLaunchKpi:{periods:[],label:'',...(f.postLaunchKpi||{}),target:Number(e.target.value)||0}})}/></div></div>}
         {f.kind==='pruefung'&&<div><label style={s.label}>Ergebnis des Prüffelds</label><select style={sel} value={f.outcome||'offen'} onChange={e=>up({outcome:e.target.value})}><option value="offen">offen</option><option value="weiterverfolgen">weiterverfolgen</option><option value="beenden">beenden</option></select></div>}
         <div style={{gridColumn:'1/-1'}}>
           <label style={s.label}>Capabilities (1–3)</label>
@@ -207,7 +208,7 @@ function InitiativeModal({ ini, defaultHf, defaultUnit, goals, teilstrategien, y
       {ini&&<ItemDepsSection itemId={ini.id}/>}
       <div style={{display:'flex',justifyContent:'flex-end',gap:8,marginTop:16,paddingTop:12,borderTop:`1px solid ${C.border}`}}>
         <button onClick={onClose} style={s.btn(C.bg,C.textMid,`1px solid ${C.border}`)}>Abbrechen</button>
-        <button onClick={save} disabled={!valid} style={{...s.btn(valid?C.blue:C.border),opacity:valid?1:.5}}>{ini?'Speichern →':'Initiative erfassen →'}</button>
+        <button onClick={save} disabled={!valid} style={{...s.btn(valid?C.blue:C.border),opacity:valid?1:.5}}>{ini?'Speichern →':'Vorhaben erfassen →'}</button>
       </div>
     </>
   );
@@ -239,8 +240,8 @@ function NewThemaModal({ initiatives, defaultSwimlane, defaultIniId, defaultUnit
   return (
     <>
       <div style={{background:C.amberP,border:`1px solid ${C.amber}30`,borderRadius:8,padding:'10px 14px',marginBottom:14}}>
-        <div style={{fontSize:11,fontWeight:700,color:C.amber,marginBottom:2}}>🔧 Ebene 3 · Massnahme · Zeithorizont: 5–20 Tage</div>
-        <div style={{fontSize:11,color:C.textMid}}>Konkrete Umsetzungseinheit unter einer Initiative. Wird im Monatstreffen geplant und nachverfolgt.</div>
+        <div style={{fontSize:11,fontWeight:700,color:C.amber,marginBottom:2}}>🔧 Ebene 3 · Aufgabe · Zeithorizont: 5–20 Tage</div>
+        <div style={{fontSize:11,color:C.textMid}}>Konkrete Umsetzungseinheit unter einer Vorhaben. Wird im Monthly geplant und nachverfolgt.</div>
       </div>
       <div style={{marginBottom:14}}>
         <label style={s.label}>Entscheidungsebene *</label>
@@ -259,30 +260,30 @@ function NewThemaModal({ initiatives, defaultSwimlane, defaultIniId, defaultUnit
         <div style={{gridColumn:'1/-1'}}><label style={s.label}>Was genau soll erarbeitet werden?</label><textarea style={{...inp,resize:'vertical',minHeight:52}} value={desc} onChange={e=>setDesc(e.target.value)} /></div>
         <div><label style={s.label}>Handlungsfeld</label><select style={sel} value={hfId} onChange={e=>{setHfId(e.target.value);setIniId('');}}>{HFS.map(h=><option key={h.id} value={h.id}>{h.label}</option>)}</select></div>
         <div>
-          <label style={s.label}>Initiative (Ebene 2)</label>
+          <label style={s.label}>Vorhaben (Ebene 2)</label>
           <select style={{...sel,borderColor:!iniId?C.coral:C.border}} value={iniId} onChange={e=>setIniId(e.target.value)}>
             <option value="">— keine Zuordnung —</option>
             {filteredInis.map(i=><option key={i.id} value={i.id}>{i.title.substring(0,40)}</option>)}
           </select>
-          {!iniId&&<div style={{fontSize:10,color:C.coral,marginTop:3}}>Empfehlung: Massnahmen einer Initiative zuordnen</div>}
+          {!iniId&&<div style={{fontSize:10,color:C.coral,marginTop:3}}>Empfehlung: Aufgaben einer Vorhaben zuordnen</div>}
         </div>
         <div><label style={s.label}>Verantwortlich</label><select style={sel} value={owner} onChange={e=>setOwner(e.target.value)}>{PERSONS.map(p=><option key={p.id} value={p.id}>{p.id} – {p.role}</option>)}</select></div>
         <div><label style={s.label}>Priorität</label><select style={sel} value={prio} onChange={e=>setPrio(e.target.value)}><option value="wichtig">Wichtig</option><option value="mittel">Mittel</option><option value="nachrangig">Nachrangig</option></select></div>
         <div><label style={s.label}>Aufwand (AT)</label><input type="number" min="0.5" max="20" step="0.5" style={{...inp,textAlign:'center'}} value={effort} onChange={e=>setEffort(parseFloat(e.target.value)||1)} /></div>
-        <div><label style={s.label}>Einheit</label><select style={sel} value={unitId} onChange={e=>{setUnitId(e.target.value);setOwner(personsOfUnit(e.target.value).find(p=>!p.gl)?.id||owner);}}>{UNITS.map(u=><option key={u.id} value={u.id}>{u.id} · {u.name}</option>)}</select></div>
+        <div><label style={s.label}>Bereich</label><select style={sel} value={unitId} onChange={e=>{setUnitId(e.target.value);setOwner(personsOfUnit(e.target.value).find(p=>!p.gl)?.id||owner);}}>{UNITS.map(u=><option key={u.id} value={u.id}>{u.id} · {u.name}</option>)}</select></div>
         <div><label style={s.label}>Fällig bis</label><input type="date" style={inp} value={dueDate} onChange={e=>setDueDate(e.target.value)}/></div>
-        <div><label style={s.label}>Bedarf (FTE)</label><input type="number" min="0" step="0.1" style={{...inp,textAlign:'center'}} value={fteDemand} onChange={e=>setFte(parseFloat(e.target.value)||0)}/></div>
+        <div><label style={s.label}>Bedarf (Stellen)</label><input type="number" min="0" step="0.1" style={{...inp,textAlign:'center'}} value={fteDemand} onChange={e=>setFte(parseFloat(e.target.value)||0)}/></div>
         <div style={{gridColumn:'1/-1'}}><label style={{fontSize:12}}><input type="checkbox" checked={nachhaltigkeit} onChange={e=>setNh(e.target.checked)}/> 🌱 Nachhaltigkeit</label></div>
       </div>
       <div style={{borderTop:`1px solid ${C.border}`,paddingTop:12}}>
         <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:8}}>
-          <div><span style={{fontWeight:700,fontSize:13}}>✅ Aktivitäten</span><span style={{...s.tag(C.violet,C.violetP),fontSize:9,marginLeft:6}}>Ebene 4 · Wochenrunde · 1–10 Tage</span></div>
-          <button onClick={addAkt} style={s.btn(C.violetP,C.violet,`1px solid ${C.violet}30`)}>+ Aktivität</button>
+          <div><span style={{fontWeight:700,fontSize:13}}>✅ Checklistenpunkte</span><span style={{...s.tag(C.violet,C.violetP),fontSize:9,marginLeft:6}}>Ebene 4 · Weekly · 1–10 Tage</span></div>
+          <button onClick={addAkt} style={s.btn(C.violetP,C.violet,`1px solid ${C.violet}30`)}>+ Checklistenpunkt</button>
         </div>
-        {aktivitaeten.length===0&&<div style={{fontSize:11,color:C.textSoft,fontStyle:'italic'}}>Noch keine Aktivitäten. Empfohlen: Massnahme in konkrete Schritte herunterbrechen.</div>}
+        {aktivitaeten.length===0&&<div style={{fontSize:11,color:C.textSoft,fontStyle:'italic'}}>Noch keine Checklistenpunkte. Empfohlen: Aufgabe in konkrete Schritte herunterbrechen.</div>}
         {aktivitaeten.map((a,i)=>(
           <div key={a.id} style={{display:'grid',gridTemplateColumns:'1fr 130px 80px 28px',gap:6,marginBottom:6,alignItems:'center'}}>
-            <input style={inp} placeholder={`Aktivität ${i+1} — Was genau?`} value={a.title} onChange={e=>updAkt(a.id,'title',e.target.value)} />
+            <input style={inp} placeholder={`Checklistenpunkt ${i+1} — Was genau?`} value={a.title} onChange={e=>updAkt(a.id,'title',e.target.value)} />
             <select style={sel} value={a.owner} onChange={e=>updAkt(a.id,'owner',e.target.value)}>{PERSONS.map(p=><option key={p.id} value={p.id}>{p.id}</option>)}</select>
             <input type="number" min="0.5" max="10" step="0.5" style={{...inp,textAlign:'center'}} value={a.effort} onChange={e=>updAkt(a.id,'effort',parseFloat(e.target.value)||0.5)} />
             <button onClick={()=>removeAkt(a.id)} style={{background:'none',border:`1px solid ${C.border}`,borderRadius:5,cursor:'pointer',color:C.textSoft,fontSize:14,padding:'4px 6px'}}>×</button>
@@ -291,7 +292,7 @@ function NewThemaModal({ initiatives, defaultSwimlane, defaultIniId, defaultUnit
       </div>
       <div style={{display:'flex',justifyContent:'flex-end',gap:8,marginTop:16,paddingTop:12,borderTop:`1px solid ${C.border}`}}>
         <button onClick={onClose} style={s.btn(C.bg,C.textMid,`1px solid ${C.border}`)}>Abbrechen</button>
-        <button onClick={()=>{if(!title.trim())return; onSave({id:genId(),title:title.trim(),desc,hf:hfId,initiativeId:iniId||null,unitId,owner,prio,swimlane,effort,dueDate,baselineDue:dueDate,fteDemand,verzoegert:false,nachhaltigkeit,nachhaltigkeitBezug:'',col:'analyse',aktivitaeten:aktivitaeten.filter(a=>a.title.trim()),qChecks:{},retro:null,log:[{date:today(),action:'Erstellt',by:owner}],created:today(),completed:null});}} disabled={!title.trim()} style={s.btn(title.trim()?sw.color:C.border)}>Massnahme in «{sw.label}» erfassen →</button>
+        <button onClick={()=>{if(!title.trim())return; onSave({id:genId(),title:title.trim(),desc,hf:hfId,initiativeId:iniId||null,unitId,owner,prio,swimlane,effort,dueDate,baselineDue:dueDate,fteDemand,verzoegert:false,nachhaltigkeit,nachhaltigkeitBezug:'',col:'analyse',aktivitaeten:aktivitaeten.filter(a=>a.title.trim()),qChecks:{},retro:null,log:[{date:today(),action:'Erstellt',by:owner}],created:today(),completed:null});}} disabled={!title.trim()} style={s.btn(title.trim()?sw.color:C.border)}>Aufgabe in «{sw.label}» erfassen →</button>
       </div>
     </>
   );
@@ -310,7 +311,7 @@ function ViewCardModal({ card, initiatives, onClose, moveCard, setModal, onUpdat
         <span style={s.tag(h.color,h.pale)}>{KASKADE_META.hf.icon} {h.label}</span>
         {ini&&<><span style={{color:C.textSoft}}>›</span><span onClick={()=>setModal({type:'editInitiative',iniId:ini.id})} style={{...s.tag(C.blue,C.blueP),cursor:'pointer'}}>{KASKADE_META.initiative.icon} {ini.title.substring(0,40)}{ini.title.length>40?'…':''}</span>{HIDDEN_INI_STATUS.includes(ini.status)&&<IniStatusBadge status={ini.status}/>}</>}
         <span style={{color:C.textSoft}}>›</span>
-        <span style={s.tag(C.amber,C.amberP)}>{KASKADE_META.massnahme.icon} Massnahme</span>
+        <span style={s.tag(C.amber,C.amberP)}>{KASKADE_META.massnahme.icon} Aufgabe</span>
       </div>
       <div style={{display:'flex',gap:12,marginBottom:14}}>
         <div style={{flex:1}}>
@@ -326,7 +327,7 @@ function ViewCardModal({ card, initiatives, onClose, moveCard, setModal, onUpdat
         <PersonAvatar id={card.owner} size={36}/>
       </div>
       <div style={{display:'grid',gridTemplateColumns:'120px 1fr 140px 90px 1fr',gap:6,alignItems:'end',marginBottom:12,background:C.bg,borderRadius:8,padding:'8px 10px'}}>
-        <div><label style={s.label}>Einheit</label><select style={{...s.input,padding:'4px 6px',fontSize:11}} value={card.unitId||''} onChange={e=>onUpdateCard(card.id,{unitId:e.target.value})}>{UNITS.map(u=><option key={u.id} value={u.id}>{u.id}</option>)}</select></div>
+        <div><label style={s.label}>Bereich</label><select style={{...s.input,padding:'4px 6px',fontSize:11}} value={card.unitId||''} onChange={e=>onUpdateCard(card.id,{unitId:e.target.value})}>{UNITS.map(u=><option key={u.id} value={u.id}>{u.id}</option>)}</select></div>
         <div><label style={s.label}>Verantwortlich</label><select style={{...s.input,padding:'4px 6px',fontSize:11}} value={card.owner} onChange={e=>onUpdateCard(card.id,{owner:e.target.value})}>{PERSONS.map(p=><option key={p.id} value={p.id}>{p.id} – {p.role} ({p.unitId})</option>)}</select></div>
         <div><label style={s.label}>Fällig {card.baselineDue&&card.dueDate>card.baselineDue?`(Plan ${formatShort(card.baselineDue)})`:''}</label><input type="date" style={{...s.input,padding:'4px 6px',fontSize:11,borderColor:card.baselineDue&&card.dueDate>card.baselineDue?C.coral:C.border}} value={card.dueDate||''} onChange={e=>onUpdateCard(card.id,{dueDate:e.target.value,baselineDue:card.baselineDue||card.dueDate||e.target.value})}/></div>
         <div><label style={s.label}>FTE</label><input type="number" step="0.1" min="0" style={{...s.input,padding:'4px 6px',fontSize:11}} value={card.fteDemand??0} onChange={e=>onUpdateCard(card.id,{fteDemand:parseFloat(e.target.value)||0})}/></div>
@@ -337,10 +338,10 @@ function ViewCardModal({ card, initiatives, onClose, moveCard, setModal, onUpdat
       </div>
       <div style={{marginBottom:12}}>
         <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:8}}>
-          <div style={{fontSize:11,fontWeight:700,color:C.violet}}>{KASKADE_META.aktivitaet.icon} Aktivitäten <span style={{...s.tag(C.violet,C.violetP),fontSize:8}}>Ebene 4 · Wochenrunde</span></div>
+          <div style={{fontSize:11,fontWeight:700,color:C.violet}}>{KASKADE_META.aktivitaet.icon} Checklistenpunkte <span style={{...s.tag(C.violet,C.violetP),fontSize:8}}>Ebene 4 · Weekly</span></div>
           {(card.aktivitaeten||[]).length>0&&<div style={{fontSize:10,color:allAktDone(card)?C.green:C.amber,fontWeight:600}}>{(card.aktivitaeten||[]).filter(a=>a.col==='done').length}/{(card.aktivitaeten||[]).length} erledigt</div>}
         </div>
-        {(!card.aktivitaeten||card.aktivitaeten.length===0)&&<div style={{fontSize:11,color:C.textSoft,fontStyle:'italic'}}>Keine Aktivitäten definiert.</div>}
+        {(!card.aktivitaeten||card.aktivitaeten.length===0)&&<div style={{fontSize:11,color:C.textSoft,fontStyle:'italic'}}>Keine Checklistenpunkte definiert.</div>}
         {(card.aktivitaeten||[]).map(a=>{
           const ast = AKT_STATUS.find(st=>st.id===a.col)||AKT_STATUS[0];
           return (
@@ -367,12 +368,12 @@ function ViewCardModal({ card, initiatives, onClose, moveCard, setModal, onUpdat
           <div style={{fontSize:11,color:C.textMid}}>✅ {card.retro.gut}</div>
         </div>
       )}
-      {ini&&(ini.guidance||[]).length>0&&<div style={{background:C.navyP,borderLeft:`3px solid ${C.navy}`,borderRadius:6,padding:'6px 10px',marginBottom:8,fontSize:11}}>🧭 <strong>Guidance der GL zur Initiative:</strong> {ini.guidance.at(-1).text} <span style={{color:C.textSoft}}>({formatShort(ini.guidance.at(-1).date)}, {ini.guidance.at(-1).by})</span></div>}
+      {ini&&(ini.guidance||[]).length>0&&<div style={{background:C.navyP,borderLeft:`3px solid ${C.navy}`,borderRadius:6,padding:'6px 10px',marginBottom:8,fontSize:11}}>🧭 <strong>Guidance der Leitung zur Vorhaben:</strong> {ini.guidance.at(-1).text} <span style={{color:C.textSoft}}>({formatShort(ini.guidance.at(-1).date)}, {ini.guidance.at(-1).by})</span></div>}
       <ItemDepsSection itemId={card.id} initiativeId={card.initiativeId}/>
       {blocked&&openCount>0&&(
         <div style={{background:C.coralP,border:`1px solid ${C.coral}`,borderRadius:8,padding:'10px 14px',marginBottom:12,marginTop:10}}>
           <div style={{fontSize:12,fontWeight:700,color:C.coral,marginBottom:4}}>🔒 Abschluss blockiert</div>
-          <div style={{fontSize:11,color:C.textMid}}>{openCount} Aktivität(en) noch nicht erledigt.</div>
+          <div style={{fontSize:11,color:C.textMid}}>{openCount} Checklistenpunkt(en) noch nicht erledigt.</div>
         </div>
       )}
       {COL_NEXT[card.col]&&(
@@ -526,7 +527,7 @@ function KanbanCard({ card, initiatives, onClick }) {
         <PersonAvatar id={card.owner} size={16}/>
         <PrioTag prio={card.prio}/>
         {(depOut+depIn)>0&&<span title={`braucht ${depOut} · wird gebraucht ${depIn}`} style={{fontSize:9,color:C.navy,fontWeight:700}}>🔗 {depOut}↗ {depIn}↙</span>}
-        {hint&&<span title="Initiative liefert an andere oder braucht von anderen Einheiten" style={{fontSize:9,color:C.blue}}>↔</span>}
+        {hint&&<span title="Vorhaben liefert an andere oder braucht von anderen Bereichen" style={{fontSize:9,color:C.blue}}>↔</span>}
         {ini&&(ini.guidance||[]).length>0&&<span title={`Guidance: ${ini.guidance.at(-1).text}`} style={{fontSize:9}}>🧭</span>}
         {card.nachhaltigkeit&&<span title="Nachhaltigkeit" style={{fontSize:9}}>🌱</span>}
         <span style={{fontSize:9,color:C.textSoft,marginLeft:'auto'}}>{card.dueDate?formatShort(card.dueDate).slice(0,6):''}</span>
@@ -538,10 +539,22 @@ function KanbanCard({ card, initiatives, onClick }) {
   );
 }
 
-// Swimlanes nach Entscheidungsmodus, Einheit oder Handlungsfeld (8.2)
-export const SWIM_MODES = { entscheid:'Entscheidungsmodus', einheit:'Einheit', hf:'Handlungsfeld' };
+// Swimlanes nach Entscheidungsmodus, Bereich oder Handlungsfeld (8.2)
+export const SWIM_MODES = { entscheid:'Entscheidungsmodus', einheit:'Bereich', hf:'Handlungsfeld' };
+// Aufgaben (Ebene Team): Board mit «+ Aufgabe». Paket H vereinfacht die Spalten.
+function AufgabenPage({ cards, initiatives, setModal, capacity, admin, todayISO, defaultUnit }) {
+  return (
+    <div>
+      <div style={{display:'flex',justifyContent:'flex-end',marginBottom:6}}>
+        <button onClick={()=>setModal({type:'newThema',defaultUnit})} style={s.btn(C.teal)}>+ Aufgabe</button>
+      </div>
+      <SwimlanesKanban cards={cards} initiatives={initiatives} setModal={setModal} capacity={capacity} mk={monthKey(todayISO)} admin={admin} mode="einheit" defaultUnit={defaultUnit}/>
+    </div>
+  );
+}
+
 function lanesFor(mode) {
-  if (mode === 'einheit') return UNITS.map(u => ({ id:u.id, label:u.name, sublabel:`${u.kind==='gremium'?'Gremium':'Einheit'} · ${u.capacityFte} FTE`, color:u.color, pale:`${u.color}12`, icon:'🏢', key:(c)=>c.unitId }));
+  if (mode === 'einheit') return UNITS.map(u => ({ id:u.id, label:u.name, sublabel:`${u.kind==='gremium'?'Gremium':'Bereich'}${u.status==='geplant'?' · geplant':''}`, color:u.color, pale:`${u.color}12`, icon:'🏢', key:(c)=>c.unitId }));
   if (mode === 'hf') return HFS.map(h => ({ id:h.id, label:h.label, sublabel:h.focus, color:h.color, pale:h.pale, icon:'🎯', key:(c)=>c.hf }));
   return SWIMLANES.map(sl => ({ ...sl, key:(c)=>c.swimlane }));
 }
@@ -592,7 +605,7 @@ function SwimlanesKanban({ cards, initiatives, setModal, capacity, mk, admin, mo
                 <div key={col.id} style={{background:C.bg,border:`1px solid ${C.border}`,borderRadius:8,padding:6,minHeight:80}}>
                   {wipActive&&colSlCards.length>0&&<div style={{fontSize:8,fontWeight:700,padding:'1px 5px',borderRadius:8,border:`1px solid ${wipColor}`,color:wipColor,background:`${wipColor}10`,marginBottom:4,display:'inline-block'}}>{colSlCards.length}/{wipLimit}</div>}
                   {colSlCards.map(c=><KanbanCard key={c.id} card={c} initiatives={initiatives} onClick={()=>setModal({type:'viewCard',cardId:c.id})}/>)}
-                  {col.id==='analyse'&&<button onClick={()=>setModal({type:'newThema',defaultSwimlane:mode==='entscheid'?sl.id:undefined,defaultUnit:mode==='einheit'?sl.id:defaultUnit})} className="addbtnsm" style={{width:'100%',padding:'5px 6px',background:'transparent',border:`1px dashed ${C.border}`,borderRadius:5,color:C.textSoft,fontSize:9,cursor:'pointer',fontFamily:'inherit',marginTop:colSlCards.length?4:0}}>+ Massnahme</button>}
+                  {col.id==='analyse'&&<button onClick={()=>setModal({type:'newThema',defaultSwimlane:mode==='entscheid'?sl.id:undefined,defaultUnit:mode==='einheit'?sl.id:defaultUnit})} className="addbtnsm" style={{width:'100%',padding:'5px 6px',background:'transparent',border:`1px dashed ${C.border}`,borderRadius:5,color:C.textSoft,fontSize:9,cursor:'pointer',fontFamily:'inherit',marginTop:colSlCards.length?4:0}}>+ Aufgabe</button>}
                 </div>
               );
             })}
@@ -657,8 +670,8 @@ function QuarterlyView({ scores, cards, initiatives, goals, setModal, onUpdateIn
                 <div key={h.id} style={{background:h.pale,border:`1px solid ${h.color}30`,borderLeft:`4px solid ${h.color}`,borderRadius:8,padding:'10px 12px',marginBottom:8}}>
                   <div style={{fontWeight:700,fontSize:12,color:h.color,marginBottom:4}}>{h.label}</div>
                   <div style={{display:'flex',gap:12,fontSize:10,color:C.textMid,marginBottom:6}}>
-                    <span>🚀 {p.initiatives} Initiativen ({p.initiativesDone} abgeschl.)</span>
-                    <span>🔧 {p.done}/{p.total} Massnahmen</span>
+                    <span>🚀 {p.initiatives} Vorhaben ({p.initiativesDone} abgeschl.)</span>
+                    <span>🔧 {p.done}/{p.total} Aufgaben</span>
                   </div>
                   <ProgressBar pct={p.pct} color={h.color} height={3}/>
                 </div>
@@ -669,10 +682,10 @@ function QuarterlyView({ scores, cards, initiatives, goals, setModal, onUpdateIn
 
         <div style={{display:'flex',flexDirection:'column',overflow:'hidden'}}>
           <div style={{background:C.surface,borderBottom:`1px solid ${C.border}`,padding:'8px 16px',display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}>
-            <SegTabs value={activeTab} onChange={setActiveTab} size={11} tabs={[['kaskade','🎯 Kaskade (HF → Initiative)'],['abh','🔗 Wer liefert wem?'],['agenda','📋 Workshop-Agenda'],['chart','📈 Score-Verlauf']]}/>
+            <SegTabs value={activeTab} onChange={setActiveTab} size={11} tabs={[['kaskade','🎯 Zielkette (Handlungsfeld → Vorhaben)'],['abh','🔗 Wer liefert wem?'],['agenda','📋 Workshop-Agenda'],['chart','📈 Score-Verlauf']]}/>
             <div style={{marginLeft:'auto',display:'flex',gap:8}}>
               <button onClick={()=>startModeration(replaced?replaced.type:'quarterly')} style={{...s.btn(C.tealP,C.tealD,`1px solid ${C.tealM}`),fontWeight:700}}>▶ Moderation {replaced?`(${formatTitle(replaced.type)})`:''}</button>
-              <button onClick={()=>setModal({type:'newInitiative'})} style={s.btn(C.blueP,C.blue,`1px solid ${C.blue}30`)}>+ Initiative</button>
+              <button onClick={()=>setModal({type:'newInitiative'})} style={s.btn(C.blueP,C.blue,`1px solid ${C.blue}30`)}>+ Vorhaben</button>
               <button onClick={()=>setModal({type:'scoreInput'})} style={s.btn(C.tealP,C.tealD,`1px solid ${C.tealM}`)}>+ Score-Abfrage</button>
             </div>
           </div>
@@ -698,10 +711,10 @@ function QuarterlyView({ scores, cards, initiatives, goals, setModal, onUpdateIn
                           <span style={{fontSize:18}}>{KASKADE_META.hf.icon}</span>
                           <div><div style={{fontWeight:700,fontSize:14,color:h.color}}>{h.label}</div><div style={{fontSize:10,color:C.textSoft,marginTop:1}}>{h.focus}</div></div>
                         </div>
-                        <button onClick={()=>setModal({type:'newInitiative',defaultHf:h.id})} style={{...s.btn(C.blueP,C.blue,`1px solid ${C.blue}30`),fontSize:10}}>+ Initiative</button>
+                        <button onClick={()=>setModal({type:'newInitiative',defaultHf:h.id})} style={{...s.btn(C.blueP,C.blue,`1px solid ${C.blue}30`),fontSize:10}}>+ Vorhaben</button>
                       </div>
                       <div style={{padding:'10px 16px'}}>
-                        {hfInis.length===0&&<div style={{fontSize:11,color:C.textSoft,fontStyle:'italic',padding:'8px 0'}}>Noch keine Initiative.</div>}
+                        {hfInis.length===0&&<div style={{fontSize:11,color:C.textSoft,fontStyle:'italic',padding:'8px 0'}}>Noch kein Vorhaben.</div>}
                         {hfInis.map(ini=>{
                           const pr=initiativeProgress(ini, cards);
                           const canClose=allMassnahmenDone(ini,cards);
@@ -722,18 +735,18 @@ function QuarterlyView({ scores, cards, initiatives, goals, setModal, onUpdateIn
                                     <span style={{fontSize:10,color:C.textSoft}}>{ini.from} → {ini.to}</span>
                                     {ini.budget>0&&<span style={{fontSize:10,color:C.textSoft}}>· {fmtNum(ini.budget)} kCHF</span>}
                                   </div>
-                                  {goal&&<div style={{fontSize:10,color:C.navy,marginBottom:3}}>🎯 Jahresziel: {goal.text}</div>}
+                                  {goal&&<div style={{fontSize:10,color:C.navy,marginBottom:3}}>🎯 Ziel: {goal.text}</div>}
                                   {ini.ergebnis&&<div style={{fontSize:11,color:C.textMid,marginBottom:4}}>📦 {ini.ergebnis}</div>}
                                   <div style={{display:'flex',gap:12,fontSize:10,color:C.textSoft,alignItems:'center',flexWrap:'wrap'}}>
                                     <div style={{display:'flex',alignItems:'center',gap:4}}><PersonAvatar id={ini.owner} size={14}/> {ini.owner}</div>
-                                    <span>🔧 {pr.total} Massnahmen ({pr.done} abgeschlossen)</span>
+                                    <span>🔧 {pr.total} Aufgaben ({pr.done} abgeschlossen)</span>
                                     {!canClose&&pr.total>0&&<span style={{color:C.coral,fontWeight:600}}>🔒 {pr.total-pr.done} offen</span>}
                                     {canClose&&pr.total>0&&ini.status!=='abgeschlossen'&&<span style={{color:C.green,fontWeight:600}}>✅ kann abgeschlossen werden</span>}
                                   </div>
-                                  {pr.total>0&&<div style={{marginTop:6}}><ProgressBar pct={pr.pct} color={canClose?C.green:C.blue} label={`${pr.pct} % Massnahmen abgeschlossen`}/></div>}
+                                  {pr.total>0&&<div style={{marginTop:6}}><ProgressBar pct={pr.pct} color={canClose?C.green:C.blue} label={`${pr.pct} % Aufgaben abgeschlossen`}/></div>}
                                 </div>
                                 {ini.status!=='abgeschlossen'&&canClose&&pr.total>0&&<button onClick={()=>onUpdateInitiative(ini.id,{status:'abgeschlossen',completed:today()})} style={{...s.btn(C.greenP,C.green,`1px solid ${C.green}30`),fontSize:9,flexShrink:0}}>✓ Abschliessen</button>}
-                                {ini.status!=='abgeschlossen'&&!hidden&&(!canClose||pr.total===0)&&<button onClick={()=>setModal({type:'newThema',defaultIniId:ini.id})} style={{...s.btn(C.amberP,C.amber,`1px solid ${C.amber}30`),fontSize:9,flexShrink:0}}>+ Massnahme</button>}
+                                {ini.status!=='abgeschlossen'&&!hidden&&(!canClose||pr.total===0)&&<button onClick={()=>setModal({type:'newThema',defaultIniId:ini.id})} style={{...s.btn(C.amberP,C.amber,`1px solid ${C.amber}30`),fontSize:9,flexShrink:0}}>+ Aufgabe</button>}
                               </div>
                             </div>
                           );
@@ -744,7 +757,7 @@ function QuarterlyView({ scores, cards, initiatives, goals, setModal, onUpdateIn
                 })}
               </div>
             )}
-            {activeTab==='abh'&&<div style={{...s.section,padding:16}}><div style={{fontSize:13,fontWeight:700,marginBottom:2}}>Einheiten-Abhängigkeiten vereinbaren</div><div style={{fontSize:11,color:C.textMid,marginBottom:10}}>Der {formatTitle('quarterly')} trägt E1 und E2 gemeinsam: Was wir nicht vereinbaren können, eskalieren wir.</div><DepAgendaPanel format="quarterly"/></div>}
+            {activeTab==='abh'&&<div style={{...s.section,padding:16}}><div style={{fontSize:13,fontWeight:700,marginBottom:2}}>Bereiche-Abhängigkeiten vereinbaren</div><div style={{fontSize:11,color:C.textMid,marginBottom:10}}>Der {formatTitle('quarterly')} trägt E1 und E2 gemeinsam: Was wir nicht vereinbaren können, eskalieren wir.</div><DepAgendaPanel format="quarterly"/></div>}
             {activeTab==='agenda'&&(<>
               {replaced&&<div style={{background:FORMAT_META[replaced.type].pale,border:`1px solid ${FORMAT_META[replaced.type].color}40`,borderRadius:8,padding:'10px 14px',marginBottom:12,fontSize:12}}>Im laufenden Quartal findet kein eigener {formatTitle('quarterly')} statt. Die Planung erfolgt im <strong>{formatTitle(replaced.type)}</strong>. Nächster reiner {formatTitle('quarterly')}: <strong>{nextQ?formatMonthYear(nextQ.date):'–'}</strong>.</div>}
               <div style={{fontSize:11,color:C.textSoft,marginBottom:10}}>{formatTitle('quarterly')} · {FORMAT_META.quarterly.duration} · nächster Termin {nextQ?formatMonthYear(nextQ.date):'–'} · {totalMinutes(agenda.steps)} Min.</div>
@@ -791,12 +804,12 @@ function MonthlyView({ cards, initiatives, setModal, capacity, startModeration, 
       <div style={{background:C.surface,borderRight:`1px solid ${C.border}`,overflowY:'auto'}}>
         <CapacitySidebar capacity={capacity} cards={base} mk={mk} persons={sidebarPersons} onEdit={()=>setModal({type:'capacity',persons:sidebarPersons.map(p=>p.id)})}/>
         <div style={{padding:'12px 16px',borderBottom:`1px solid ${C.border}`}}>
-          <div style={{...s.caps,fontSize:9,marginBottom:8}}>Auslastung Einheiten (FTE)</div>
+          <div style={{...s.caps,fontSize:9,marginBottom:8}}>Auslastung Bereiche (Stellen)</div>
           <UnitLoadPanel units={uid?UNITS.filter(u=>u.id===uid):undefined} n={2}/>
         </div>
         <div style={{padding:'12px 16px',borderBottom:`1px solid ${C.border}`}}>
-          <div style={{...s.caps,fontSize:9,marginBottom:8}}>Filter nach Initiative</div>
-          <div onClick={()=>setFilterIni('alle')} style={{padding:'6px 10px',borderRadius:6,background:filterIni==='alle'?C.blueP:C.bg,border:`1px solid ${filterIni==='alle'?C.blue:C.border}`,cursor:'pointer',marginBottom:4,fontSize:11,fontWeight:filterIni==='alle'?700:400,color:filterIni==='alle'?C.blue:C.textMid}}>Alle Massnahmen</div>
+          <div style={{...s.caps,fontSize:9,marginBottom:8}}>Filter nach Vorhaben</div>
+          <div onClick={()=>setFilterIni('alle')} style={{padding:'6px 10px',borderRadius:6,background:filterIni==='alle'?C.blueP:C.bg,border:`1px solid ${filterIni==='alle'?C.blue:C.border}`,cursor:'pointer',marginBottom:4,fontSize:11,fontWeight:filterIni==='alle'?700:400,color:filterIni==='alle'?C.blue:C.textMid}}>Alle Aufgaben</div>
           {initiatives.filter(i=>i.status!=='abgeschlossen'&&(showHidden||!HIDDEN_INI_STATUS.includes(i.status))).map(ini=>{
             const h=hf(ini.hf);
             return (
@@ -828,7 +841,7 @@ function MonthlyView({ cards, initiatives, setModal, capacity, startModeration, 
         <div style={{background:C.surface,borderBottom:`1px solid ${C.border}`,padding:'10px 16px',display:'flex',alignItems:'center',gap:10,flexShrink:0}}>
           <span style={{fontSize:10,fontWeight:700,letterSpacing:'.08em',textTransform:'uppercase',color:C.textSoft,whiteSpace:'nowrap'}}>{formatTitle('monthly')}{uid?` ${unit(uid).name}`:''} · {formatMonthYear(todayISO)} · {RT.gremien?.monthly||''}</span>
           {filterIni!=='alle'
-            ? <div style={{flex:1,background:C.amberP,border:`1px solid ${C.amber}30`,borderRadius:6,padding:'6px 12px',fontSize:12,fontWeight:600,color:C.amber}}>Initiative: {initiatives.find(i=>i.id===filterIni)?.title||'–'}</div>
+            ? <div style={{flex:1,background:C.amberP,border:`1px solid ${C.amber}30`,borderRadius:6,padding:'6px 12px',fontSize:12,fontWeight:600,color:C.amber}}>Vorhaben: {initiatives.find(i=>i.id===filterIni)?.title||'–'}</div>
             : <input value={monthFocus[mk]||''} onChange={e=>setMonthFocus(p=>({...p,[mk]:e.target.value}))} placeholder="Monatsfokus formulieren" style={{flex:1,background:C.amberP,border:`1px solid ${C.amber}30`,borderRadius:6,padding:'6px 12px',fontSize:12,fontWeight:600,color:C.amber,fontFamily:'inherit',outline:'none'}}/>}
           <div style={{display:'flex',gap:5,flexShrink:0}}>
             {[['Aktiv',filteredCards.filter(c=>c.col!=='done').length],['Done',filteredCards.filter(c=>c.col==='done').length]].map(([l,v])=><div key={l} style={{fontSize:10,padding:'4px 9px',background:C.bg,border:`1px solid ${C.border}`,borderRadius:20,color:C.textMid}}>{l}: <strong style={{color:C.text}}>{v}</strong></div>)}
@@ -836,14 +849,14 @@ function MonthlyView({ cards, initiatives, setModal, capacity, startModeration, 
           </div>
         </div>
         <div style={{background:C.surface,borderBottom:`1px solid ${C.border}`,padding:'5px 16px',display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}}>
-          <SegTabs value={panel} onChange={setPanel} size={11} tabs={[['kanban','📋 Kanban'],['deps','🔗 Abhängigkeiten'],...(B.persp.mode==='gl'&&B.rules.glMonthly?[['gl','🏛 GL-Monatstreffen']]:[])]}/>
+          <SegTabs value={panel} onChange={setPanel} size={11} tabs={[['kanban','📋 Kanban'],['deps','🔗 Abhängigkeiten'],...(B.persp.mode==='gl'&&B.rules.glMonthly?[['gl','🏛 GL-Monthly']]:[])]}/>
           {panel==='kanban'&&<><span style={{fontSize:10,color:C.textSoft}}>Swimlanes nach</span><SegTabs value={swimMode} onChange={setSwimMode} size={10} tabs={Object.entries(SWIM_MODES)}/></>}
-          <div style={{marginLeft:'auto',fontSize:9,color:C.textSoft}}>🔒 Aktivitäten offen · 🔗 Abhängigkeiten · ⏰ verzögert · ⚠ betroffen{hiddenCount>0&&!showHidden?` · ${hiddenCount} pausiert/gestoppt ausgeblendet`:''}</div>
+          <div style={{marginLeft:'auto',fontSize:9,color:C.textSoft}}>🔒 Checklistenpunkte offen · 🔗 Abhängigkeiten · ⏰ verzögert · ⚠ betroffen{hiddenCount>0&&!showHidden?` · ${hiddenCount} pausiert/gestoppt ausgeblendet`:''}</div>
         </div>
         {panel==='kanban'&&<SwimlanesKanban cards={filteredCards} initiatives={initiatives} setModal={setModal} capacity={capacity} mk={mk} admin={admin} mode={swimMode} defaultUnit={uid}/>}
         {panel==='deps'&&<div style={{padding:16,overflow:'auto'}}><div style={{...s.section,padding:16}}><div style={{fontSize:13,fontWeight:700,marginBottom:8}}>Agendapunkt Abhängigkeiten: Was brauchen wir von anderen?</div><DepAgendaPanel format="monthly" unitFilter={uid}/></div></div>}
         {panel==='gl'&&<div style={{padding:16,overflow:'auto'}}>
-          <div style={{...s.section,padding:16,marginBottom:12}}><div style={{fontSize:13,fontWeight:700,marginBottom:4}}>🏛 Kurzes GL-Monatstreffen</div><div style={{fontSize:11,color:C.textMid,marginBottom:10}}>Nur aggregierte Ressort-Updates und eskalierte Abhängigkeiten (Admin › Regeln).</div>
+          <div style={{...s.section,padding:16,marginBottom:12}}><div style={{fontSize:13,fontWeight:700,marginBottom:4}}>🏛 Kurzes GL-Monthly</div><div style={{fontSize:11,color:C.textMid,marginBottom:10}}>Nur aggregierte Bereichsberichte und eskalierte Abhängigkeiten (Admin › Regeln).</div>
             <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(260px,1fr))',gap:8}}>{UNITS.map(u=>{const r=ressorts[u.id]||{};const AM={green:['auf Kurs',C.green],amber:['im Blick',C.amber],red:['kritisch',C.coral]}[r.status]||['–',C.textSoft];return <div key={u.id} style={{border:`1px solid ${C.border}`,borderLeft:`3px solid ${u.color}`,borderRadius:8,padding:'8px 10px',fontSize:11}}><div style={{display:'flex',gap:6,alignItems:'center'}}><UnitChip id={u.id}/><strong style={{flex:1}}>{u.name}</strong><span style={{color:AM[1],fontWeight:700}}>{AM[0]}</span></div><div style={{color:C.textMid,marginTop:4}}>{(r.entscheide||[]).length} Entscheidungsbedarf · {(r.risiken||'').split('\n').filter(Boolean).length} Risiken</div></div>;})}</div>
           </div>
           <div style={{...s.section,padding:16}}><div style={{fontSize:13,fontWeight:700,marginBottom:8}}>Eskalierte und strategische Abhängigkeiten</div><DependencyMatrix initialMode="E1"/></div>
@@ -882,7 +895,7 @@ function WeeklyView({ cards, initiatives, setModal, onUpdateAkt, startModeration
             <div style={{fontSize:11,color:C.textMid,marginTop:1}}>{weekdayShort(meetingDay)}, {formatDate(meetingDay)} · {CONFIG.weeklyTime}</div>
           </div>
           <div style={{display:'flex',gap:7}}>
-            {[['Aktive Massnahmen',active.length,C.teal],['Offene Aktivitäten',weekAkt.length,C.violet]].map(([l,n,c])=>(
+            {[['Aktive Aufgaben',active.length,C.teal],['Offene Checklistenpunkte',weekAkt.length,C.violet]].map(([l,n,c])=>(
               <div key={l} style={{textAlign:'center',background:C.bg,borderRadius:8,padding:'7px 12px',border:`1px solid ${C.border}`}}><div style={{fontSize:18,fontWeight:700,color:c}}>{n}</div><div style={{fontSize:9,color:C.textSoft,textTransform:'uppercase',letterSpacing:'.06em'}}>{l}</div></div>
             ))}
             <button onClick={()=>startModeration('weekly')} style={{...s.btn(C.amberP,C.amber,`1px solid ${C.amber}40`),fontWeight:700,alignSelf:'center'}}>▶ Moderation</button>
@@ -900,7 +913,7 @@ function WeeklyView({ cards, initiatives, setModal, onUpdateAkt, startModeration
                   <span title={`Auslastung ${Math.round(sm.pct)} % der verfügbaren Tage`} style={{fontSize:10,padding:'2px 7px',borderRadius:10,fontWeight:600,background:sm.b,color:sm.c,whiteSpace:'nowrap'}}>{sm.s}</span>
                 </div>
                 <div style={{padding:'10px 13px'}}>
-                  {pc.length===0&&<div style={{fontSize:11,color:C.textSoft,fontStyle:'italic'}}>Keine aktiven Massnahmen.</div>}
+                  {pc.length===0&&<div style={{fontSize:11,color:C.textSoft,fontStyle:'italic'}}>Keine aktiven Aufgaben.</div>}
                   {pc.map(c=>{
                     const sw=swimDef(c.swimlane); const ini=initiatives?.find(i=>i.id===c.initiativeId);
                     const openAkt=(c.aktivitaeten||[]).filter(a=>a.col!=='done').length;
@@ -921,7 +934,7 @@ function WeeklyView({ cards, initiatives, setModal, onUpdateAkt, startModeration
           <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:8,flexWrap:'wrap'}}>
             <div style={{fontSize:13,fontWeight:700,color:C.amber,flex:1}}>🔗 Blocker & Abhängigkeiten <TierChip tier={3}/></div>
             <select value={blockerFrom} onChange={e=>setBlockerFrom(e.target.value)} style={{...s.input,width:280,padding:'4px 8px',fontSize:11}}>
-              <option value="">— Massnahme mit Blocker wählen —</option>
+              <option value="">— Aufgabe mit Blocker wählen —</option>
               {cards.filter(c=>c.col!=='done').map(c=><option key={c.id} value={c.id}>{c.title}</option>)}
             </select>
             <button disabled={!blockerFrom} onClick={()=>setModal({type:'newDep',fromId:blockerFrom})} style={{...s.btn(blockerFrom?C.amber:C.border),padding:'4px 12px',fontSize:11}}>+ Blocker erfassen</button>
@@ -930,10 +943,10 @@ function WeeklyView({ cards, initiatives, setModal, onUpdateAkt, startModeration
         </div>
         <div style={{background:C.surface,border:`2px solid ${C.violet}30`,borderRadius:10,overflow:'hidden'}}>
           <div style={{background:C.violetP,borderBottom:`1px solid ${C.violet}30`,padding:'10px 16px'}}>
-            <div style={{fontSize:13,fontWeight:700,color:C.violet}}>✅ Aktivitäten diese Woche <span style={{...s.tag(C.violet,`${C.violet}15`),fontSize:9}}>Ebene 4 · 1–10 Tage</span></div>
-            <div style={{fontSize:11,color:C.textMid,marginTop:2}}>Alle offenen Aktivitäten aus aktiven Massnahmen, direkt auf «In Arbeit» oder «Erledigt» setzen</div>
+            <div style={{fontSize:13,fontWeight:700,color:C.violet}}>✅ Checklistenpunkte diese Woche <span style={{...s.tag(C.violet,`${C.violet}15`),fontSize:9}}>Ebene 4 · 1–10 Tage</span></div>
+            <div style={{fontSize:11,color:C.textMid,marginTop:2}}>Alle offenen Checklistenpunkte aus aktiven Aufgaben, direkt auf «In Arbeit» oder «Erledigt» setzen</div>
           </div>
-          {weekAkt.length===0&&<div style={{padding:20,textAlign:'center',fontSize:11,color:C.textSoft,fontStyle:'italic'}}>Keine offenen Aktivitäten.</div>}
+          {weekAkt.length===0&&<div style={{padding:20,textAlign:'center',fontSize:11,color:C.textSoft,fontStyle:'italic'}}>Keine offenen Checklistenpunkte.</div>}
           {weekAkt.length>0&&(
             <div style={{padding:'12px 16px'}}>
               {PERSONS.filter(p=>!uid||p.unitId===uid||weekAkt.some(a=>a.owner===p.id)).map(p=>{
@@ -967,9 +980,9 @@ function WeeklyView({ cards, initiatives, setModal, onUpdateAkt, startModeration
           <AgendaList steps={withTimes(agenda.steps, CONFIG.weeklyTime.slice(0,5))}/>
           <div style={{background:C.coralP,borderRadius:7,padding:'9px 11px',marginTop:8,fontSize:10,color:C.coral,lineHeight:1.5}}><strong style={{display:'block',marginBottom:1}}>Spielregeln</strong>📵 Handy weg · 💻 Laptop nur fürs Board · ⏱ Thema &gt;5 Min → Folgetermin</div>
           <div style={{background:C.violetP,borderRadius:7,padding:'9px 11px',marginTop:8,fontSize:10,color:C.violet,lineHeight:1.6}}>
-            <strong style={{display:'block',marginBottom:3}}>Kaskaden-Fokus Woche</strong>
-            <div>✅ <strong>Ebene 4</strong> Aktivitäten: Status setzen</div>
-            <div>🔧 <strong>Ebene 3</strong> Massnahmen: Fortschritt prüfen</div>
+            <strong style={{display:'block',marginBottom:3}}>Fokus Woche</strong>
+            <div>✅ <strong>Ebene 4</strong> Checklistenpunkte: Status setzen</div>
+            <div>🔧 <strong>Ebene 3</strong> Aufgaben: Fortschritt prüfen</div>
           </div>
         </div>
       </div>
@@ -985,8 +998,8 @@ function HistoryView({ cards, sessions, scores, initiatives, reviews }) {
   const shownSessions=[...sessions].filter(ses=>typeFilter==='alle'||ses.type===typeFilter).sort((a,b)=>b.date.localeCompare(a.date));
   return (
     <div style={{padding:'20px 24px',maxWidth:1100,margin:'0 auto'}}>
-      <div style={{marginBottom:16}}><div style={{fontSize:17,fontWeight:700}}>Verlauf & Dokumentation</div><div style={{fontSize:12,color:C.textMid,marginTop:2}}>Historische Entwicklung · Kaskade · Treffen · Portfolio-Entscheide · Erkenntnisse</div></div>
-      <div style={{marginBottom:18}}><SegTabs value={tab} onChange={setTab} tabs={[['scores','📈 Ziel-Entwicklung'],['kaskade','🎯 Kaskade gesamt'],['sessions','📋 Protokolle'],['decisions','📌 Entscheidungsregister'],['portfolio','⚖️ Portfolio-Entscheide'],['retros','🔄 Retrospektiven'],['done','✅ Abgeschlossen']]}/></div>
+      <div style={{marginBottom:16}}><div style={{fontSize:17,fontWeight:700}}>Verlauf & Dokumentation</div><div style={{fontSize:12,color:C.textMid,marginTop:2}}>Historische Entwicklung · Zielkette · Treffen · Portfolio-Entscheide · Erkenntnisse</div></div>
+      <div style={{marginBottom:18}}><SegTabs value={tab} onChange={setTab} tabs={[['scores','📈 Ziel-Entwicklung'],['kaskade','🎯 Zielkette gesamt'],['sessions','📋 Protokolle'],['decisions','📌 Entscheidungsregister'],['portfolio','⚖️ Portfolio-Entscheide'],['retros','🔄 Retrospektiven'],['done','✅ Abgeschlossen']]}/></div>
 
       {tab==='decisions'&&<DecisionRegister/>}
       {tab==='scores'&&<div style={{...s.section,padding:22}}><div style={{fontSize:13,fontWeight:700,marginBottom:8}}>«{RT.motto}»</div><ScoreChart scores={scores} width={1000} height={240}/></div>}
@@ -1003,7 +1016,7 @@ function HistoryView({ cards, sessions, scores, initiatives, reviews }) {
                   <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:4}}>
                     <span style={{fontSize:11}}>{KASKADE_META.initiative.icon}</span><span style={{fontWeight:600,fontSize:12}}>{ini.title}</span><IniStatusBadge status={ini.status} small/>
                     <span style={{fontSize:10,color:C.textSoft}}>{ini.from} → {ini.to}</span>
-                    <span style={{fontSize:10,color:C.textSoft,marginLeft:'auto'}}>{pr.done}/{pr.total} Massnahmen</span>
+                    <span style={{fontSize:10,color:C.textSoft,marginLeft:'auto'}}>{pr.done}/{pr.total} Aufgaben</span>
                   </div>
                   <div style={{display:'flex',flexWrap:'wrap',gap:4,paddingLeft:20}}>
                     {iniCards.map(c=><span key={c.id} style={{...s.tag(c.col==='done'?C.green:C.amber,c.col==='done'?C.greenP:C.amberP),fontSize:8}}>{KASKADE_META.massnahme.icon} {c.title.substring(0,30)}{c.title.length>30?'…':''} {c.col==='done'?'✓':''}</span>)}
@@ -1061,7 +1074,7 @@ function HistoryView({ cards, sessions, scores, initiatives, reviews }) {
                   <span style={{marginLeft:'auto',display:'flex',gap:4}}>{PORTFOLIO_DECISIONS.map(d=><span key={d.id} style={s.tag(d.color,`${d.color}18`)}>{d.icon} {dec.filter(x=>x.decision===d.id).length}</span>)}</span>
                 </div>
                 <div style={{padding:'10px 14px'}}>
-                  {dec.filter(d=>d.decision!=='weiter').length===0&&<div style={{fontSize:11,color:C.textSoft}}>Alle Initiativen weitergeführt.</div>}
+                  {dec.filter(d=>d.decision!=='weiter').length===0&&<div style={{fontSize:11,color:C.textSoft}}>Alle Vorhaben weitergeführt.</div>}
                   {dec.filter(d=>d.decision!=='weiter').map(d=>{const def=PORTFOLIO_DECISIONS.find(x=>x.id===d.decision);const ini=initiatives.find(i=>i.id===d.initiativeId);return <div key={d.initiativeId} style={{fontSize:12,marginBottom:4}}><span style={s.tag(def.color,`${def.color}18`)}>{def.icon} {def.label}</span> <strong>{ini?.title||d.initiativeId}</strong>{d.rationale&&<span style={{color:C.textMid}}> – {d.rationale}</span>}</div>;})}
                 </div>
               </div>
@@ -1104,7 +1117,7 @@ function HistoryView({ cards, sessions, scores, initiatives, reviews }) {
               </div>
             );
           })}
-          {done.length===0&&<div style={{...s.section,padding:24,textAlign:'center',color:C.textSoft}}>Noch keine abgeschlossenen Massnahmen.</div>}
+          {done.length===0&&<div style={{...s.section,padding:24,textAlign:'center',color:C.textSoft}}>Noch keine abgeschlossenen Aufgaben.</div>}
         </div>
       )}
     </div>
@@ -1129,7 +1142,7 @@ function KpiCard({ kpi, mini=false, noLever }) {
         <div style={{flex:1,height:20,display:'flex',alignItems:'center'}}><Sparkline data={kpi.trend} color={tc.color}/></div>
       </div>
       <div style={{fontSize:10,color:C.textSoft,marginTop:4}}>{kpiTargetLabel(kpi)}</div>
-      {noLever&&<div style={{fontSize:9,color:C.amber,fontWeight:700,marginTop:3}}>kein Hebel in der Kaskade</div>}
+      {noLever&&<div style={{fontSize:9,color:C.amber,fontWeight:700,marginTop:3}}>kein Hebel in der Zielkette</div>}
     </div>
   );
 }
@@ -1150,7 +1163,7 @@ function CockpitView({ ressorts, cards, setView, kpis, cadence, todayISO, initia
   return (
     <div style={{padding:'16px 24px',maxWidth:1180,margin:'0 auto'}}>
       <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:12,gap:10,flexWrap:'wrap'}}>
-        <SegTabs value={tab} onChange={setTab} tabs={[['overview','📊 Gesamtübersicht'],['ressorts','👤 Ressort-Updates'],['trends','📈 Trends'],['rhythmus','🔄 Steuerungsrhythmus']]}/>
+        <SegTabs value={tab} onChange={setTab} tabs={[['overview','📊 Gesamtübersicht'],['ressorts','👤 Bereichsberichte'],['trends','📈 Trends'],['rhythmus','🔄 Steuerungsrhythmus']]}/>
         <div style={{display:'flex',gap:6,fontSize:11}}>{Object.entries(counts).map(([k,n])=><span key={k} style={{background:AMPEL[k].bg,color:AMPEL[k].color,padding:'3px 10px',borderRadius:20,fontWeight:600}}>{AMPEL[k].label}: {n}</span>)}</div>
       </div>
 
@@ -1170,7 +1183,7 @@ function CockpitView({ ressorts, cards, setView, kpis, cadence, todayISO, initia
         <PostLaunchBlock/>
         {kpis.filter(noLever).length>0&&(
           <div style={{background:C.amberP,border:`1px solid ${C.amber}55`,borderRadius:10,padding:'8px 14px',marginBottom:14}}>
-            <div style={{fontSize:11,fontWeight:700,color:C.amber,marginBottom:4}}>Kein Hebel in der Kaskade: KPI ausserhalb Ziel ohne zugeordnetes Vorhaben</div>
+            <div style={{fontSize:11,fontWeight:700,color:C.amber,marginBottom:4}}>Kein Hebel in der Zielkette: Kennzahl ausserhalb Ziel ohne zugeordnetes Vorhaben</div>
             {kpis.filter(noLever).map(k=>(
               <div key={k.id} style={{display:'flex',gap:8,alignItems:'center',fontSize:12,marginBottom:3}}>
                 <span style={{flex:1}}>{k.label}: {fmtNum(k.actual,k.decimals)} {k.unit} ({AMPEL[kpiStatus(k)].label})</span>
@@ -1187,11 +1200,11 @@ function CockpitView({ ressorts, cards, setView, kpis, cadence, todayISO, initia
             {blockedCards.map(c=><span key={c.id} style={{fontSize:11,padding:'2px 10px',borderRadius:20,background:C.amberP,color:C.amber,border:`1px solid ${C.amber}30`}}>🔒 {c.title.substring(0,34)}</span>)}
           </div>
         )}
-        <div style={{...s.caps,fontSize:11,marginBottom:8}}>Gesamtsteuerung · Geschäftsleitung</div>
+        <div style={{...s.caps,fontSize:11,marginBottom:8}}>Gesamtsteuerung · Leitung</div>
         <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:8,marginBottom:14}}>{main.map(k=><KpiCard key={k.id} kpi={k} noLever={noLever(k)}/>)}</div>
-        <div style={{...s.caps,fontSize:11,marginBottom:8}}>Ressort-Indikatoren</div>
+        <div style={{...s.caps,fontSize:11,marginBottom:8}}>Bereichsampeln</div>
         <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(210px,1fr))',gap:8,marginBottom:14}}>{mini.map(k=><KpiCard key={k.id} kpi={k} mini noLever={noLever(k)}/>)}</div>
-        <div style={{...s.caps,fontSize:11,marginBottom:8}}>Einheiten · Abhängigkeiten und Auslastung</div>
+        <div style={{...s.caps,fontSize:11,marginBottom:8}}>Bereiche · Abhängigkeiten und Auslastung</div>
         <div style={{display:'grid',gridTemplateColumns:`repeat(${UNITS.length},1fr)`,gap:8,marginBottom:14}}>
           {UNITS.map(u=>{ const out=B.A.list.filter(d=>d.open&&d.crossUnit&&d.fromUnit===u.id).length; const inn=B.A.list.filter(d=>d.open&&d.crossUnit&&d.toUnit===u.id).length; const r=ressorts[u.id]||{}; const st=AMPEL[r.status]||AMPEL.amber;
             return (
@@ -1205,11 +1218,11 @@ function CockpitView({ ressorts, cards, setView, kpis, cadence, todayISO, initia
               </div>
             ); })}
         </div>
-        <div style={{fontSize:10,color:C.textSoft}}>Alle Werte fiktiv (Demo). Ziele und Schwellen unter ⚙ Admin › KPIs.</div>
+        <div style={{fontSize:10,color:C.textSoft}}>Alle Werte fiktiv (Demo). Ziele und Schwellen unter ⚙ Admin › Kennzahlen.</div>
       </>)}
 
       {tab==='ressorts'&&(<>
-        <div style={{fontSize:11,color:C.textSoft,marginBottom:14}}>Ressort-Updates der Einheiten an die GL · {formatMonthYear(todayISO)} · Vorschläge aus Abhängigkeiten und Wirkungskette bestätigen oder verwerfen</div>
+        <div style={{fontSize:11,color:C.textSoft,marginBottom:14}}>Bereichsberichte der Bereiche an die Leitung · {formatMonthYear(todayISO)} · Vorschläge aus Abhängigkeiten und Wirkungskette bestätigen oder verwerfen</div>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12}}>
           {shownUnits.map(u=><RessortUnitCard key={u.id} unitId={u.id}/>)}
         </div>
@@ -1272,7 +1285,7 @@ function ScenarioSwitch() {
     </div>
   );
 }
-function TopBar({ view, setView, tabs, openSession, openAdmin, todayISO, perspective, setPerspective, showPerspective, foreground, onHome }) {
+function TopBar({ view, setView, tabs, openSession, openAdmin, todayISO, perspective, setPerspective, showPerspective, foreground, onHome, expert }) {
   return (
     <div style={{background:C.surface,borderBottom:`2px solid ${C.teal}`,padding:'0 16px',display:'flex',alignItems:'center',justifyContent:'space-between',height:56,position:'sticky',top:0,zIndex:200,boxShadow:'0 1px 5px rgba(0,0,0,.07)',gap:12}}>
       <button type="button" onClick={onHome} title="Zum Startbildschirm (Cockpit)" aria-label="Zum Startbildschirm" className="homebtn"
@@ -1293,7 +1306,7 @@ function TopBar({ view, setView, tabs, openSession, openAdmin, todayISO, perspec
       </div>
       <div style={{display:'flex',gap:8,alignItems:'center'}}>
         <ScenarioSwitch/>
-        {showPerspective&&<PerspectiveSelect value={perspective} onChange={setPerspective}/>}
+        {showPerspective&&<PerspectiveSelect value={perspective} onChange={setPerspective} expert={expert}/>}
         <button onClick={openSession} style={{...s.btn(C.tealP,C.tealD,`1px solid ${C.tealM}`),whiteSpace:'nowrap',padding:'7px 10px'}}>+ Treffen</button>
         <button onClick={openAdmin} style={{...s.btn(C.bg,C.textMid,`1px solid ${C.border}`),padding:'7px 10px'}} title="Admin">⚙</button>
         <span title={hasTodayOverride()?'Demo-Datum aktiv (Admin › Demo)':'Stichtag'} style={{fontSize:10,color:hasTodayOverride()?C.coral:C.textSoft,background:hasTodayOverride()?C.coralP:C.bg,padding:'4px 9px',borderRadius:20,border:`1px solid ${hasTodayOverride()?C.coral:C.border}`,whiteSpace:'nowrap'}}>{hasTodayOverride()?'🧪 ':''}{formatShort(todayISO)}</span>
@@ -1307,7 +1320,7 @@ export default function App() {
   const todayISO = today();
   const [demo] = useState(() => buildDemoData(todayISO, normalizeCadence(load('cadence', DEFAULT_CADENCE)), getScenario()));
 
-  const [view,        setView]        = usePersisted('view', 'steuerung');
+  const [view,        setView]        = usePersisted('view', 'heute');
   const [org,         setOrg]         = usePersisted('org', demo.org);
   const [kpisRaw,     setKpis]        = usePersisted('kpis', demo.kpis);
   const [cadenceRaw,  setCadence]     = usePersisted('cadence', DEFAULT_CADENCE);
@@ -1333,6 +1346,7 @@ export default function App() {
   const [unitTab,     setUnitTab]     = usePersisted('unitTab', 'NE');
   const [swimMode,    setSwimMode]    = usePersisted('swimMode', 'entscheid');
   const [run,         setRun]         = usePersisted('run', null);
+  const [quarterNo,   setQuarterNo]   = usePersisted('quarterNo', demo.quarterNo || {});
   const [subNav,      setSubNav]      = useState({});
   const [modal,       setModal]       = useState(null);
 
@@ -1358,18 +1372,18 @@ export default function App() {
   // Perspektive (Filter, keine Berechtigung)
   const persp = rules.perspectiveEnabled ? parsePerspective(perspective) : { mode:'gl', unitId:null };
   const touchesUnit = (id, uid) => A.list.some(d => (d.fromId === id && d.toUnit === uid) || (d.toId === id && d.fromUnit === uid));
-  const cardVisible = (c) => persp.mode !== 'unit' || c.unitId === persp.unitId || touchesUnit(c.id, persp.unitId);
+  const cardVisible = (c) => persp.mode === 'person' ? (c.owner === persp.personId || (c.aktivitaeten || []).some(a => a.owner === persp.personId) || (persp.unitId && c.unitId === persp.unitId)) : persp.mode !== 'unit' || c.unitId === persp.unitId || touchesUnit(c.id, persp.unitId);
   const iniVisible = (i) => persp.mode !== 'unit' || i.unitId === persp.unitId || (i.participatingUnits || []).includes(persp.unitId) || touchesUnit(i.id, persp.unitId) || cards.some(c => c.initiativeId === i.id && c.unitId === persp.unitId);
   const visCards = cards.filter(cardVisible);
   const visInis = initiatives.filter(iniVisible);
   const foreground = rules.perspectiveEnabled ? FOREGROUND[persp.mode] : null;
-  const setPerspective = (p) => { setPerspectiveRaw(p); const pp = parsePerspective(p); if (pp.unitId) setUnitTab(pp.unitId); setView('steuerung'); };
+  const setPerspective = (p) => { setPerspectiveRaw(p); const pp = parsePerspective(p); if (pp.unitId) setUnitTab(pp.unitId); setSubNav({}); setView('heute'); };
 
   // ── Prozess-Steuerung (Paket F) ──
   const P = { cards, initiatives, ventures, pipeline:pipeCtx, goals, teilstrategien, deps, decisions, ressorts, tsReviews, strategy, units:UNITS, hfs:HFS, capabilities:CAPABILITIES, today:todayISO, rules, A, kpis };
   const prepFor = (format, event, unitId, extra = {}) => PREP_CHECKS(format, P, { event, unitId, ...extra });
-  const needs = decisionNeeds({ ...P, capPeriod:rules.capPeriod, agendaItems, competence });
-  const needsForPersp = persp.mode === 'gl' ? needs.filter(n => ['GL', 'CEO', 'VR'].includes(n.instance)) : persp.mode === 'unit' ? needs.filter(n => n.unitId === persp.unitId || n.context?.unitId === persp.unitId) : [];
+  const needs = decisionNeeds({ ...P, capPeriod:rules.capPeriod, agendaItems, competence }).filter(n => expert || !n.id.startsWith('kpi:'));
+  const needsForPersp = (persp.mode === 'gl' || (persp.mode === 'person' && persp.isGl)) ? needs.filter(n => ['GL', 'CEO', 'VR'].includes(n.instance)) : persp.mode === 'unit' ? needs.filter(n => n.unitId === persp.unitId || n.context?.unitId === persp.unitId) : [];
   const alignmentData = computeAlignment(P);
   const unitIdsL2 = unitsL2().map(u => u.id);
   const openRun = (e) => {
@@ -1458,7 +1472,7 @@ export default function App() {
   };
   const onUpdateAkt=(cardId, aktId, newCol)=>setCards(prev=>prev.map(c=>c.id!==cardId?c:{...c,aktivitaeten:(c.aktivitaeten||[]).map(a=>a.id===aktId?{...a,col:newCol}:a)}));
   const onUpdateInitiative=(iniId, updates)=>setInitiatives(prev=>prev.map(i=>i.id===iniId?{...i,...updates}:i));
-  // Portfolio-Entscheid im Halbjahr: wirkt auf die Initiative und wird als Beschluss protokolliert
+  // Portfolio-Entscheid im Halbjahr: wirkt auf das Vorhaben und wird als Beschluss protokolliert
   const onApplyDecision=(iniId, decision)=>{
     const def=PORTFOLIO_DECISIONS.find(d=>d.id===decision);
     if(!def) return;
@@ -1484,23 +1498,41 @@ export default function App() {
   // Hauptnavigation nach Prozess (links) und Information (rechts)
   const isDone = (e) => e.type === 'tsreview' && tsReviews.some(r => r.unitId === (e.unitId || persp.unitId) && r.cycle === e.cycle && r.completedAt);
   const nxt = nextFormat(cadence, todayISO, persp, unitIdsL2, isDone);
-  const openDeps = A.list.filter(d=>d.open&&d.crossUnit).length;
+  const openBlockers = deps.filter(d => d.type === 'blockiert' && d.status !== 'erledigt').length;
+  const gefZusagen = deps.filter(d => d.type !== 'blockiert' && d.status === 'gefaehrdet').length;
+  const qGoals = goals.filter(g => g.quarter === quarterLabel(todayISO));
+  const nextMeeting = (() => {
+    const uid = persp.unitId || (persp.mode === 'person' && !persp.isGl ? persp.unitId : null);
+    if (persp.mode === 'unit' || (persp.mode === 'person' && !persp.isGl)) {
+      const d = nextWeekly(todayISO); return { type:'weekly', date:d, unitId:uid, title:`${formatTitle('weekly')} ${uid ? unit(uid).name : ''}`.trim() };
+    }
+    const e = cycleEvents(cadence, todayISO, 13, unitIdsL2).find(x => x.date >= todayISO && !x.unitId && ['quarterly','halfyear','annual','monthly'].includes(x.type));
+    return e ? { ...e, title:`${formatTitle(e.type)} der Leitung` } : null;
+  })();
   const tabs = [
-    { id:'steuerung',   label:'🧭 Steuerung',  sub: nxt ? `${FORMAT_META[nxt.type]?.short||''} ${daysUntil(todayISO,nxt.date)<0?'überfällig':`in ${daysUntil(todayISO,nxt.date)} T.`}` : 'Start' },
-    { id:'ausrichtung', label:'🎯 Ausrichtung', sub:`${alignmentData.goals.ok}/${alignmentData.goals.total} Ziele` },
-    { id:'vorhaben',    label:'🚀 Vorhaben',    sub:`${initiatives.filter(i=>i.status==='aktiv').length} aktiv` },
-    { id:'pipeline',    label:'🧪 Pipeline',    sub:`${ventures.filter(v=>['aktiv','gehalten'].includes(v.status)).length} in Prüfung` },
-    { id:'zusagen',     label:'🤝 Zusagen',     sub:`${openDeps} offen` },
-    { id:'beschluesse', label:'⚖️ Beschlüsse',  sub:`${needs.length} Bedarfe` },
-    { id:'formate',     label:'🗓 Formate',     sub:'5 Stationen' },
-    { id:'cockpit',     label:'📊 Cockpit',     sub:'KPIs' },
-    { id:'history',     label:'📁 Verlauf',     sub:'Historie' },
+    { id:'heute',      label:'☀️ Heute',      sub:'Was ist für mich dran?' },
+    { id:'ziele',      label:'🎯 Ziele',      sub:`${qGoals.filter(g=>g.status==='auf-kurs'||g.status==='erreicht').length} von ${qGoals.length} auf Kurs` },
+    { id:'arbeit',     label:'🔧 Arbeit',     sub:`${initiatives.filter(i=>i.status==='aktiv').length} Vorhaben` },
+    { id:'absprachen', label:'🤝 Absprachen', sub:`${openBlockers} Blocker, ${gefZusagen} gefährdet` },
+    { id:'rhythmus',   label:'🗓 Rhythmus',   sub: nxt ? `${formatTitle(nxt.type)} in ${Math.max(0,daysUntil(todayISO,nxt.date))} Tagen` : 'Kalender' },
   ];
-  const curView = tabs.some(t=>t.id===view) ? view : 'steuerung';
+  // Unterseiten je Ansicht. Expertenmodus ergänzt die Werkzeuge aus v10.
+  const SUBS = {
+    ziele:      [['horizonte','Horizonte'],['ziele','Ziele'],['kennzahlen','Kennzahlen'],['optionen','Optionen'], ...(expert?[['ausrichtung','Ausrichtung']]:[])],
+    arbeit:     [['vorhaben','Vorhaben'],['aufgaben','Aufgaben'], ...(expert?[['woche','Woche'],['monat','Monat']]:[])],
+    absprachen: [['zusagen','Zusagen'],['beschluesse','Beschlüsse'], ...(expert?[['matrix','Matrix und Kapazität']]:[])],
+    rhythmus:   [['kalender','Kalender'],['verlauf','Verlauf'], ...(expert?[['steuerung','Steuerung'],['formate','Formate']]:[])],
+  };
+  const readOnlyVR = persp.mode === 'vr';
+  if (readOnlyVR) { tabs.splice(0, tabs.length, tabs.find(x => x.id === 'ziele')); SUBS.ziele = [['horizonte','Horizonte'],['kennzahlen','Kennzahlen'],['optionen','Optionen']]; }
+  const DEFAULT_SUB = { ziele: readOnlyVR ? 'horizonte' : 'ziele', arbeit:'vorhaben', absprachen:'zusagen', rhythmus:'kalender' };
+  const subOf = (v) => { const x = subNav[v]; return (SUBS[v] || []).some(([id]) => id === x) ? x : DEFAULT_SUB[v]; };
+  const setSubOf = (v) => (x) => setSubNav(p => ({ ...p, [v]: x }));
+  const curView = tabs.some(t=>t.id===view) ? view : tabs[0].id;
   const runSession = run ? sessions.find(x => x.id === run.sessionId) : null;
   const viewFormat = runSession?.type === 'tsreview' ? 'monthly' : runSession?.type || VIEW_FORMAT[curView] || 'monthly';
 
-  const modalTitles={ venture:'Vorhaben der Innovationspipeline', gate:'Gate-Entscheid', admin:'⚙ Admin-Einstellungen', newInitiative:'Vorhaben vorschlagen (E2)', editInitiative:'Initiative (E2)', newThema:'Massnahme planen (E3)', quality:'Qualitätscheck', retro:'Retrospektive durchführen', session:'Treffen festhalten', scoreInput:'Ziel-Abfrage', viewCard:'Massnahme (E3)', capacity:'Kapazität planen', newDep:'Abhängigkeit erfassen', depAgenda:'Agendapunkt Abhängigkeiten', vorlage:'Vorlage beschliessen' };
+  const modalTitles={ venture:'Vorhaben der Innovationspipeline', gate:'Gate-Entscheid', admin:'⚙ Admin-Einstellungen', newInitiative:'Vorhaben vorschlagen (E2)', editInitiative:'Vorhaben (E2)', newThema:'Aufgabe planen (E3)', quality:'Qualitätscheck', retro:'Retrospektive durchführen', session:'Treffen festhalten', scoreInput:'Ziel-Abfrage', viewCard:'Aufgabe (E3)', capacity:'Kapazität planen', newDep:'Abhängigkeit erfassen', depAgenda:'Agendapunkt Abhängigkeiten', vorlage:'Vorlage beschliessen' };
   const modalWide={venture:true,gate:true,admin:true,quality:true,retro:true,capacity:true,viewCard:true,newInitiative:true,editInitiative:true,newDep:true,depAgenda:true,vorlage:true};
   const defaultFormat = runSession?.type || (replacedBy(cadence, quarterOf(todayISO))?.type) || 'quarterly';
   const close=()=>setModal(modal?.back||null);
@@ -1522,7 +1554,7 @@ export default function App() {
     </>
   );
 
-  const ctx = { expert, ventures, setVentures, pipelineSettings, pipeCtx, applyGate, S, A, todayISO, viewFormat, rules, deps, setDeps, teilstrategien, setTeilstrategien, initiatives, setInitiatives, cards, setCards, goals, decisions, setDecisions, ressorts, setRessorts,
+  const ctx = { expert, quarterNo, setQuarterNo, ventures, setVentures, pipelineSettings, pipeCtx, applyGate, S, A, todayISO, viewFormat, rules, deps, setDeps, teilstrategien, setTeilstrategien, initiatives, setInitiatives, cards, setCards, goals, decisions, setDecisions, ressorts, setRessorts,
     persp, setModal, modal, setView, unitTab:persp.unitId||unitTab, setUnitTab, strategyYear,
     cadence, strategy, setStrategy, sessions, setSessions, tsReviews, setTsReviews, annualReviews, setAnnualReviews, agendaItems, kpis, competence,
     prepFor, isDone, needs, needsForPersp, alignment:alignmentData, openRun, openStation:openRun, navigate, putOnAgenda, createDecision, setFollowUpDone, expectationFor, run, setRun, subNav };
@@ -1530,20 +1562,36 @@ export default function App() {
   return (
     <BoardCtx.Provider value={ctx}>
     <div style={{fontFamily:'"Segoe UI",system-ui,sans-serif',background:C.bg,minHeight:'100vh',color:C.text,fontSize:13}}>
-      <style>{`.addbtnsm:hover{border-color:${C.teal}!important;color:${C.teal}!important;background:${C.tealP}!important} button:disabled{cursor:not-allowed} .homebtn:hover{background:${C.tealP}!important}`}</style>
-      <TopBar view={curView} setView={(v)=>{setSubNav({});setView(v);}} tabs={tabs} todayISO={todayISO} onHome={()=>{setModal(null);setRun(null);setSubNav({});setView('steuerung');window.scrollTo(0,0);}} openSession={()=>setModal({type:'session'})} openAdmin={()=>setModal({type:'admin'})}
-        perspective={rules.perspectiveEnabled?perspective:'gl'} setPerspective={setPerspective} showPerspective={rules.perspectiveEnabled} foreground={foreground}/>
-      {persp.mode!=='gl'&&<div style={{background:C.navyP,borderBottom:`1px solid ${C.navy}33`,padding:'5px 16px',fontSize:11,color:C.navy}}>👁 Perspektive <strong>{persp.mode==='op'?'Operativ':`Einheit ${unit(persp.unitId).name}`}</strong>: {persp.mode==='op'?'Massnahmen und Aktivitäten im Vordergrund.':'Objekte der Einheit und alles mit einer Abhängigkeit zu ihr.'} Filter, keine Berechtigung.</div>}
+      <style>{`.addbtnsm:hover{border-color:${C.teal}!important;color:${C.teal}!important;background:${C.tealP}!important} button:disabled{cursor:not-allowed} .homebtn:hover{background:${C.tealP}!important} .lc-sub > div[style*="max-width: 1280px"]{padding:0!important;max-width:none!important}`}</style>
+      <TopBar view={curView} setView={(v)=>{setSubNav({});setView(v);}} tabs={tabs} todayISO={todayISO} onHome={()=>{setModal(null);setRun(null);setSubNav({});setView('heute');window.scrollTo(0,0);}} openSession={()=>setModal({type:'session'})} openAdmin={()=>setModal({type:'admin'})}
+        perspective={rules.perspectiveEnabled?perspective:'gl'} setPerspective={setPerspective} showPerspective={rules.perspectiveEnabled} foreground={foreground} expert={expert}/>
+      {persp.mode!=='gl'&&<div style={{background:C.navyP,borderBottom:`1px solid ${C.navy}33`,padding:'5px 16px',fontSize:11,color:C.navy}}>👁 Perspektive <strong>{persp.mode==='op'?'Operativ':`Bereich ${unit(persp.unitId).name}`}</strong>: {persp.mode==='op'?'Aufgaben und Checklistenpunkte im Vordergrund.':'Objekte des Bereichs und alles mit einer Abhängigkeit zu ihr.'} Filter, keine Berechtigung.</div>}
 
-      {curView==='steuerung'  &&<SteuerungView/>}
-      {curView==='ausrichtung'&&<AusrichtungView key={JSON.stringify(subNav.ausrichtung||'')}/>}
-      {curView==='vorhaben'   &&<VorhabenView/>}
-      {curView==='pipeline'   &&<PipelineView key={JSON.stringify(subNav.pipeline||'')}/>}
-      {curView==='zusagen'    &&<ZusagenView key={JSON.stringify(subNav.zusagen||'')}/>}
-      {curView==='beschluesse'&&<BeschluesseView/>}
-      {curView==='formate'    &&<FormateView key={JSON.stringify(subNav.formate||'')} renderWorkView={renderWorkView}/>}
-      {curView==='cockpit'    &&<CockpitView key={JSON.stringify(subNav.cockpit||'')} initialTab={subNav.cockpit} ressorts={ressorts} cards={visCards} setView={setView} kpis={kpis} cadence={cadence} todayISO={todayISO}/>}
-      {curView==='history'    &&<HistoryView cards={visCards} sessions={sessions} scores={scores} initiatives={visInis} reviews={reviews}/>}
+      {curView==='heute'&&<HeuteView nextMeeting={nextMeeting}/>}
+      {curView==='ziele'&&<Page icon="🎯" title="Ziele" question="Sind wir auf Kurs?" tabs={SUBS.ziele} sub={subOf('ziele')} setSub={setSubOf('ziele')}>
+        {subOf('ziele')==='horizonte'&&<HorizontePage/>}
+        {subOf('ziele')==='ziele'&&<ZieleListe quarterNo={quarterNo}/>}
+        {subOf('ziele')==='kennzahlen'&&<CockpitView key={JSON.stringify(subNav.cockpit||'')} initialTab={subNav.cockpit} ressorts={ressorts} cards={visCards} setView={setView} kpis={kpis} cadence={cadence} todayISO={todayISO} embedded/>}
+        {subOf('ziele')==='optionen'&&<PipelineView key={JSON.stringify(subNav.pipeline||'')}/>}
+        {subOf('ziele')==='ausrichtung'&&<AusrichtungView key={JSON.stringify(subNav.ausrichtung||'')}/>}
+      </Page>}
+      {curView==='arbeit'&&<Page icon="🔧" title="Arbeit" question="Was tun wir diesen Monat und diese Woche?" tabs={SUBS.arbeit} sub={subOf('arbeit')} setSub={setSubOf('arbeit')}>
+        {subOf('arbeit')==='vorhaben'&&<VorhabenView/>}
+        {subOf('arbeit')==='aufgaben'&&<AufgabenPage cards={visCards} initiatives={initiatives} setModal={setModal} capacity={capacity} admin={admin} todayISO={todayISO} defaultUnit={persp.unitId}/>}
+        {subOf('arbeit')==='woche'&&renderWorkView('weekly')}
+        {subOf('arbeit')==='monat'&&renderWorkView('monthly')}
+      </Page>}
+      {curView==='absprachen'&&<Page icon="🤝" title="Absprachen" question="Wer wartet auf wen, wer entscheidet was?" tabs={SUBS.absprachen} sub={subOf('absprachen')} setSub={setSubOf('absprachen')}>
+        {subOf('absprachen')==='zusagen'&&<ZusagenListe/>}
+        {subOf('absprachen')==='beschluesse'&&<BeschluesseView/>}
+        {subOf('absprachen')==='matrix'&&<ZusagenView key={JSON.stringify(subNav.zusagen||'')}/>}
+      </Page>}
+      {curView==='rhythmus'&&<Page icon="🗓" title="Rhythmus" question="Wann treffen wir uns, was haben wir beschlossen?" tabs={SUBS.rhythmus} sub={subOf('rhythmus')} setSub={setSubOf('rhythmus')}>
+        {subOf('rhythmus')==='kalender'&&<FormateView key={JSON.stringify(subNav.formate||'')} renderWorkView={renderWorkView}/>}
+        {subOf('rhythmus')==='verlauf'&&<HistoryView cards={visCards} sessions={sessions} scores={scores} initiatives={visInis} reviews={reviews} quarterNo={quarterNo} goals={goals} decisions={decisions}/>}
+        {subOf('rhythmus')==='steuerung'&&<SteuerungView/>}
+        {subOf('rhythmus')==='formate'&&<FormateView renderWorkView={renderWorkView}/>}
+      </Page>}
 
       {runSession&&<GuidedRun key={runSession.id}/>}
 

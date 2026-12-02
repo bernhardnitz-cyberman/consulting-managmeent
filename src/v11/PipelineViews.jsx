@@ -14,7 +14,7 @@ const inp = { ...s.input, marginBottom:0 };
 const sel = { ...inp, cursor:'pointer' };
 const xBtn = { background:'none', border:`1px solid ${C.border}`, borderRadius:5, cursor:'pointer', color:C.textSoft, padding:'2px 8px' };
 const STATUS_LABEL = { aktiv:'aktiv', gehalten:'gehalten', beendet:'beendet', umgewandelt:'umgewandelt' };
-function UC({ uc }) { return <span style={{...s.tag(C.slate,C.slateP),fontSize:9}}>{uc}</span>; }
+function UC({ uc }) { const B = useBoard(); if (!B?.expert) return null; return <span style={{...s.tag(C.slate,C.slateP),fontSize:9}}>{uc}</span>; }
 export function AmbitionChip({ a }) { return <span style={{...s.tag('white',AMBITION_COLOR[a]||C.slate),fontSize:9}}>{AMBITIONS[a]||a}</span>; }
 export function PhaseTag({ p }) { return <span style={{...s.tag(C.navy,C.navyP),fontSize:9}}>{p} {PHASE_META[p]?.label}</span>; }
 
@@ -115,7 +115,7 @@ function VentureCard({ v }) {
         <span title={`${lm.inPhase} von ${lm.norm} Tagen Richtwert`} style={{marginLeft:'auto',color:lm.overdue?C.coral:C.textSoft}}>⏱ {lm.inPhase}/{lm.norm} T.</span>
       </div>}
       {refuted&&['aktiv','gehalten'].includes(v.status)&&<div style={{fontSize:9,color:C.coral,fontWeight:700,marginTop:3}}>kritische Annahme widerlegt</div>}
-      {v.status==='umgewandelt'&&<div style={{fontSize:9,color:C.navy,marginTop:3}}>→ Initiative {B.initiatives.find(i=>i.id===v.convertedToInitiativeId)?.title||v.convertedToInitiativeId}</div>}
+      {v.status==='umgewandelt'&&<div style={{fontSize:9,color:C.navy,marginTop:3}}>→ Vorhaben {B.initiatives.find(i=>i.id===v.convertedToInitiativeId)?.title||v.convertedToInitiativeId}</div>}
     </div>
   );
 }
@@ -142,7 +142,7 @@ export function PortfolioPanel() {
         {Object.keys(AMBITIONS).map(k=><Bar key={k} k={k} val={b.byBudget[k]} tgt={b.target[k]}/>)}
         <div style={{fontSize:12,fontWeight:700,margin:'8px 0 4px'}}>Ist {b.byBudget.kern}-{b.byBudget.angrenzend}-{b.byBudget.transformativ} gegen Ziel {b.target.kern}-{b.target.angrenzend}-{b.target.transformativ}{b.deviation.length?<span style={{color:C.coral}}> · Abweichung bei {b.deviation.map(k=>AMBITIONS[k]).join(', ')}</span>:''}</div>
         <div style={{fontSize:11,color:C.textMid}}>Nach Anzahl ({b.count} aktive Vorhaben): {Object.keys(AMBITIONS).map(k=>`${AMBITIONS[k]} ${b.byCount[k]} %`).join(' · ')}</div>
-        <div style={{fontSize:10,color:C.textSoft,marginTop:6}}>Hinweis: 70-20-10 ist ein Referenzwert aus Nagji und Tuff (HBR 2012) für grosse US-Unternehmen, keine Regel. Die Zielverteilung setzt die GL für die eigene Organisation (⚙ Admin › Pipeline).</div>
+        <div style={{fontSize:10,color:C.textSoft,marginTop:6}}>Hinweis: 70-20-10 ist ein Referenzwert aus Nagji und Tuff (HBR 2012) für grosse US-Unternehmen, keine Regel. Die Zielverteilung setzt die Leitung für die eigene Organisation (⚙ Admin › Pipeline).</div>
       </Panel>
       <Panel title="Geschütztes Explorationsbudget" sub="Reserve für P2 und P3, nicht durch Umsetzungsinitiativen beanspruchbar (letzte 12 Monate)" right={<UC uc="UC2"/>}>
         <ProgressBar pct={eb.pct} color={C.violet} height={12} label={`${fmtNum(eb.used)} von ${fmtNum(eb.reserve)} kCHF verbraucht · ${eb.pct} %`}/>
@@ -197,7 +197,7 @@ export function VentureDetail({ ventureId, onClose }) {
       <div style={{display:'flex',gap:6,alignItems:'center',marginBottom:10,flexWrap:'wrap'}}>
         <PhaseTag p={v.phase}/><AmbitionChip a={v.ambition}/>{v.pathType==='leicht'&&<span style={s.tag(C.slate,C.slateP)}>leichter Pfad</span>}
         <span style={s.tag(C.textMid,C.bg)}>{STATUS_LABEL[v.status]}</span>
-        {v.convertedToInitiativeId&&<span style={s.tag(C.navy,C.navyP)}>umgewandelt in Initiative {B.initiatives.find(i=>i.id===v.convertedToInitiativeId)?.title}</span>}
+        {v.convertedToInitiativeId&&<span style={s.tag(C.navy,C.navyP)}>umgewandelt in Vorhaben {B.initiatives.find(i=>i.id===v.convertedToInitiativeId)?.title}</span>}
         <span style={{flex:1}}/>
         {existing&&active&&g&&<button onClick={()=>B.setModal({type:'gate',ventureId:v.id,gateId:g})} style={{...s.btn(C.navy),fontWeight:700}}>{gateLabel(g,v)} entscheiden →</button>}
         {existing&&active&&g&&<button disabled={checks.some(c=>!c.ok)} title={checks.some(c=>!c.ok)?'Ad-hoc-Gate erst, wenn alle Muss-Kriterien erfüllt sind':''} onClick={()=>B.openRun({type:'gate',date:B.todayISO,ventureId:v.id,gateId:g,unitId:null})} style={{...s.btn(C.bg,C.navy,`1px solid ${C.navy}44`),opacity:checks.some(c=>!c.ok)?.5:1}}>Ad-hoc-Gate beantragen</button>}
@@ -205,14 +205,14 @@ export function VentureDetail({ ventureId, onClose }) {
       <div style={{display:'grid',gridTemplateColumns:'2fr 1fr 1fr 1fr',gap:8,marginBottom:10}}>
         <div><label style={s.label}>Vorhaben</label><input style={inp} value={v.title} onChange={e=>up({title:e.target.value})}/></div>
         <div><label style={s.label}>Handlungsfeld</label><select style={sel} value={v.hf} onChange={e=>up({hf:e.target.value})}>{HFS.map(h=><option key={h.id} value={h.id}>{h.label}</option>)}</select></div>
-        <div><label style={s.label}>Einheit</label><select style={sel} value={v.ownerUnit} onChange={e=>up({ownerUnit:e.target.value})}>{UNITS.map(u=><option key={u.id} value={u.id}>{u.id} · {u.name}</option>)}</select></div>
+        <div><label style={s.label}>Bereich</label><select style={sel} value={v.ownerUnit} onChange={e=>up({ownerUnit:e.target.value})}>{UNITS.map(u=><option key={u.id} value={u.id}>{u.id} · {u.name}</option>)}</select></div>
         <div><label style={s.label}>Ambition</label><select style={sel} value={v.ambition} onChange={e=>up({ambition:e.target.value})}>{Object.entries(AMBITIONS).map(([k,l])=><option key={k} value={k}>{l}</option>)}</select></div>
-        <div><label style={s.label}>Jahresziel (optional)</label><select style={sel} value={v.goalId||''} onChange={e=>up({goalId:e.target.value})}><option value="">–</option>{B.goals.filter(x=>x.hf===v.hf).map(x=><option key={x.id} value={x.id}>{x.text.slice(0,50)}</option>)}</select></div>
+        <div><label style={s.label}>Ziel (optional)</label><select style={sel} value={v.goalId||''} onChange={e=>up({goalId:e.target.value})}><option value="">–</option>{B.goals.filter(x=>x.hf===v.hf).map(x=><option key={x.id} value={x.id}>{x.text.slice(0,50)}</option>)}</select></div>
         <div><label style={s.label}>Sponsor</label><select style={sel} value={v.sponsor||''} onChange={e=>up({sponsor:e.target.value})}><option value="">–</option>{PERSONS.filter(p=>p.gl).map(p=><option key={p.id} value={p.id}>{p.id}</option>)}</select></div>
         <div><label style={s.label}>Leitung</label><select style={sel} value={v.lead||''} onChange={e=>up({lead:e.target.value})}><option value="">–</option>{PERSONS.map(p=><option key={p.id} value={p.id}>{p.id}</option>)}</select></div>
         <div><label style={s.label}>Geplantes Entwicklungsbudget (kCHF)</label><input type="number" style={inp} value={v.plannedDevBudget||0} onChange={e=>up({plannedDevBudget:Number(e.target.value)||0})}/></div>
       </div>
-      {!existing&&<div style={{fontSize:11,color:C.textMid,marginBottom:10}}>Pfad: {isLight(v, B.pipelineSettings)?'leichter Pfad (Kern unter Schwelle): Start in P2, G1 und G2 fallen zusammen, G4 entfällt, die Einheitsleitung entscheidet bis G3':'voller Pfad: Start in P1'}</div>}
+      {!existing&&<div style={{fontSize:11,color:C.textMid,marginBottom:10}}>Pfad: {isLight(v, B.pipelineSettings)?'leichter Pfad (Kern unter Schwelle): Start in P2, G1 und G2 fallen zusammen, G4 entfällt, die Bereichsleitung entscheidet bis G3':'voller Pfad: Start in P1'}</div>}
       <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:14}}>
         <div><label style={s.label}>Problem oder Chance (ein Satz)</label><textarea style={{...inp,minHeight:50}} value={v.problem} onChange={e=>up({problem:e.target.value})}/></div>
         <div><label style={s.label}>Lösungshypothese</label><textarea style={{...inp,minHeight:50}} value={v.solutionHypothesis} onChange={e=>up({solutionHypothesis:e.target.value})}/></div>
@@ -247,9 +247,9 @@ export function VentureDetail({ ventureId, onClose }) {
               <select style={{...sel,fontSize:10,padding:'2px 4px'}} value={st?.verdict||''} onChange={e=>setSt(fn,{verdict:e.target.value})}><option value="" disabled>Urteil</option>{Object.entries(VERDICTS).map(([k,l])=><option key={k} value={k}>{l}</option>)}</select>
               <input placeholder="Notiz" style={{...inp,fontSize:10,padding:'2px 6px'}} defaultValue={st?.note||''} onBlur={e=>st&&setSt(fn,{note:e.target.value})}/>
             </div>; })}
-          {g==='G3'&&<><div style={{fontSize:11,fontWeight:700,margin:'10px 0 4px'}}>Kapazitätsbedarf je Einheit (FTE, wird erst ab G3 gebunden)</div>
+          {g==='G3'&&<><div style={{fontSize:11,fontWeight:700,margin:'10px 0 4px'}}>Kapazitätsbedarf je Bereich (Stellen, wird erst ab G3 gebunden)</div>
             {(v.capacityNeeds||[]).map((c,i)=><div key={i} style={{display:'flex',gap:4,marginBottom:3}}><select style={{...sel,width:90,fontSize:11,padding:'2px 4px'}} value={c.unitId} onChange={e=>up(x=>({capacityNeeds:x.capacityNeeds.map((y,j)=>j===i?{...y,unitId:e.target.value}:y)}))}>{UNITS.map(u=><option key={u.id} value={u.id}>{u.id}</option>)}</select><input type="number" step="0.1" style={{...inp,width:70,fontSize:11,padding:'2px 4px'}} value={c.fte} onChange={e=>up(x=>({capacityNeeds:x.capacityNeeds.map((y,j)=>j===i?{...y,fte:Number(e.target.value)}:y)}))}/><button style={xBtn} onClick={()=>up(x=>({capacityNeeds:x.capacityNeeds.filter((_,j)=>j!==i)}))}>×</button></div>)}
-            <button onClick={()=>up(x=>({capacityNeeds:[...(x.capacityNeeds||[]),{unitId:'NE',fte:0.5}]}))} style={{...s.btn(C.bg,C.textMid,`1px dashed ${C.border}`),padding:'2px 8px',fontSize:10}}>+ Einheit</button>
+            <button onClick={()=>up(x=>({capacityNeeds:[...(x.capacityNeeds||[]),{unitId:'NE',fte:0.5}]}))} style={{...s.btn(C.bg,C.textMid,`1px dashed ${C.border}`),padding:'2px 8px',fontSize:10}}>+ Bereich</button>
             <div style={{fontSize:11,fontWeight:700,margin:'10px 0 4px'}}>Wirtschaftlichkeit (Grössenordnung)</div>
             <div style={{display:'grid',gridTemplateColumns:'1fr 90px 1fr',gap:4}}><input placeholder="Deckungsbeitrag" style={{...inp,fontSize:11,padding:'3px 6px'}} value={v.economics?.db||''} onChange={e=>up(x=>({economics:{...(x.economics||{}),db:e.target.value}}))}/><input type="number" placeholder="Invest." style={{...inp,fontSize:11,padding:'3px 6px'}} value={v.economics?.investment||''} onChange={e=>up(x=>({economics:{...(x.economics||{}),investment:Number(e.target.value)}}))}/><input placeholder="Amortisation" style={{...inp,fontSize:11,padding:'3px 6px'}} value={v.economics?.payback||''} onChange={e=>up(x=>({economics:{...(x.economics||{}),payback:e.target.value}}))}/></div>
           </>}
@@ -261,7 +261,7 @@ export function VentureDetail({ ventureId, onClose }) {
         <span>Budget <strong>{fmtNum(lm.spent)}</strong> von <strong>{fmtNum(lm.approved)}</strong> kCHF</span>
         <span style={{color:lm.overdue?C.coral:C.text}}>In Phase seit <strong>{lm.inPhase}</strong> Tagen (Richtwert {lm.norm})</span>
       </div>)}
-      {v.phase==='P5'&&sect('Post-Launch-KPIs', <div>{(v.postLaunch?.kpis||[]).map((k,i)=><div key={i} style={{fontSize:12,color:k.actual!=null&&k.actual<k.target?C.coral:C.text}}>{k.period}: {k.label} {k.actual??'–'} (Ziel {k.target})</div>)}</div>)}
+      {v.phase==='P5'&&sect('Kennzahlen nach Start', <div>{(v.postLaunch?.kpis||[]).map((k,i)=><div key={i} style={{fontSize:12,color:k.actual!=null&&k.actual<k.target?C.coral:C.text}}>{k.period}: {k.label} {k.actual??'–'} (Ziel {k.target})</div>)}</div>)}
       {sect('Finanzierung je Phase', <div style={{fontSize:12}}>{(v.funding||[]).map((f,i)=><div key={i}>{f.phase} {PHASE_META[f.phase]?.label}: {fmtNum(f.approved)} kCHF freigegeben, {fmtNum(f.spent)} verbraucht{f.at?` · ${formatShort(f.at)}`:''}</div>)}{(v.funding||[]).length===0&&<span style={{color:C.textSoft}}>Noch keine Freigabe (Eigenzeit).</span>}</div>)}
       {sect('Gate-Historie', <div>{(v.gates||[]).slice().reverse().map((x,i)=><div key={i} style={{fontSize:12,marginBottom:3}}><strong>{x.gateId}</strong> {formatShort(x.date)}: <span style={{color:GATE_DECISIONS[x.decision]?.color,fontWeight:700}}>{GATE_DECISIONS[x.decision]?.label}</span>{Object.keys(x.score||{}).length?` · Score Ø ${(Object.values(x.score).reduce((a,b)=>a+b,0)/Object.values(x.score).length).toFixed(1)}`:''}{x.note?` · ${x.note}`:''}{(x.reviewerStatements||[]).length?` · ${x.reviewerStatements.length} Stellungnahmen`:''}{(x.overrides||[]).length?<span style={{color:C.amber}}> · übersteuert: {x.overrides.join(', ')}</span>:''}</div>)}{(v.gates||[]).length===0&&<span style={{fontSize:12,color:C.textSoft}}>Noch kein Gate.</span>}</div>)}
       {(v.status==='beendet'||v.status==='umgewandelt')&&sect('Was wir gelernt haben', <div style={{fontSize:12}}><div><strong>Bestätigt:</strong> {v.learnings?.confirmed}</div><div><strong>Widerlegt:</strong> {v.learnings?.refuted}</div><div><strong>Anders machen:</strong> {v.learnings?.wouldDoDifferently}</div></div>)}
@@ -322,7 +322,7 @@ export function GateForm({ ventureId, gateId, presetDecision, session, onDone, n
               {k==='halten'&&!allowed&&' (bereits zweimal gehalten)'}{k==='umwandeln'&&!allowed&&' (nur an G3 oder G5)'}{k==='zurueck'&&' – eine Phase zurück, kein Scheitern'}{k==='beenden'&&' – ehrenhafter Ausstieg'}</label>; })}
           {f.decision==='weiter'&&<div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:6,marginTop:6}}><div><label style={s.label}>Freigabe nächste Phase (kCHF)</label><input type="number" style={inp} value={f.budget} onChange={e=>up({budget:e.target.value})}/></div><div><label style={s.label}>Nächstes Gate</label><input type="date" style={inp} value={f.nextGateDue} onChange={e=>up({nextGateDue:e.target.value})}/></div></div>}
           {['zurueck','halten'].includes(f.decision)&&<div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:6,marginTop:6}}><div><label style={s.label}>{f.decision==='halten'?'Wiedervorlage':'Nächstes Gate'}</label><input type="date" style={inp} value={f.nextGateDue} onChange={e=>up({nextGateDue:e.target.value})}/></div></div>}
-          {f.decision==='umwandeln'&&<div style={{marginTop:6}}><label style={s.label}>Budget der Initiative (kCHF)</label><input type="number" style={inp} value={f.budget} onChange={e=>up({budget:e.target.value})}/><div style={{fontSize:10,color:C.textSoft}}>Wird Initiative in der Umsetzungskaskade der Einheit {v.ownerUnit}, mit Rückverweis.</div></div>}
+          {f.decision==='umwandeln'&&<div style={{marginTop:6}}><label style={s.label}>Budget des Vorhabens (kCHF)</label><input type="number" style={inp} value={f.budget} onChange={e=>up({budget:e.target.value})}/><div style={{fontSize:10,color:C.textSoft}}>Wird Vorhaben in der Umsetzungskaskade des Bereichs {v.ownerUnit}, mit Rückverweis.</div></div>}
           <div style={{marginTop:6}}><label style={s.label}>{f.decision==='zurueck'?'Grund und neue Annahme *':'Begründung'}</label><textarea style={{...inp,minHeight:44,fontSize:12}} value={f.note} onChange={e=>up({note:e.target.value})}/></div>
           {(needLearn||f.decision==='umwandeln')&&<div style={{marginTop:6}}>
             <div style={{fontSize:11,fontWeight:700,marginBottom:3}}>Was wir gelernt haben{needLearn?' (Pflicht)':''}</div>
@@ -392,7 +392,7 @@ export function PostLaunchBlock() {
     <div style={{...s.section,padding:'10px 14px',marginBottom:14}}>
       <div style={{fontSize:13,fontWeight:700,marginBottom:6}}>Post-Launch aus der Pipeline</div>
       {l.map(v=>{ const k = v.postLaunch.kpis.at(-1); const below = k.actual != null && k.actual < k.target;
-        return <div key={v.id} style={{display:'flex',gap:8,fontSize:12,alignItems:'center',marginBottom:3}}><span style={{flex:1}}>{v.title}{v.status==='umgewandelt'?' (Initiative)':''}</span><span>{k.label}: <strong style={{color:below?C.coral:C.green}}>{k.actual}</strong> / Ziel {k.target} · {k.period}</span></div>; })}
+        return <div key={v.id} style={{display:'flex',gap:8,fontSize:12,alignItems:'center',marginBottom:3}}><span style={{flex:1}}>{v.title}{v.status==='umgewandelt'?' (Vorhaben)':''}</span><span>{k.label}: <strong style={{color:below?C.coral:C.green}}>{k.actual}</strong> / Ziel {k.target} · {k.period}</span></div>; })}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { C, s } from './theme.js';
-import { UNITS, HFS, CAPABILITIES, TIER_META, UNIT_KINDS, KASKADE_META, unit, hf, person, personsOfUnit, unitsL2 } from './org.js';
+import { UNITS, HFS, CAPABILITIES, PERSONS, TIER_META, UNIT_KINDS, KASKADE_META, unit, hf, person, personsOfUnit, unitsL2 } from './org.js';
 import { DEP_TYPES, DEP_STATUS, FORMAT_TIERS, agendaBlocks, unitPairs, pairSummary, pruefauftraege, dependentsTree, unitLoad,
   contributionGaps, sustainabilityOk, nextDepId, riskSuggestions, decisionSuggestions, unitDepCounts } from './deps.js';
 import { formatShort, addMonths, quarterLabel, monthKey, monthName, addDays } from './config.js';
@@ -12,7 +12,7 @@ import { PersonAvatar, Panel, SegTabs } from './ui.jsx';
 const inp = { ...s.input, marginBottom:0 };
 const sel = { ...inp, cursor:'pointer' };
 const xBtn = { background:'none', border:`1px solid ${C.border}`, borderRadius:5, cursor:'pointer', color:C.textSoft, padding:'2px 8px' };
-export const KIND_LABEL = { hf:'Handlungsfeld', ziel:'Jahresziel', teilstrategie:'Teilstrategie', initiative:'Initiative', massnahme:'Massnahme', unit:'Einheit' };
+export const KIND_LABEL = { hf:'Handlungsfeld', ziel:'Ziel', teilstrategie:'Teilstrategie', initiative:'Vorhaben', massnahme:'Aufgabe', unit:'Bereich' };
 const KIND_ICON = { hf:KASKADE_META.hf.icon, ziel:KASKADE_META.ziel.icon, teilstrategie:KASKADE_META.teilstrategie.icon, initiative:KASKADE_META.initiative.icon, massnahme:KASKADE_META.massnahme.icon, unit:'🏢' };
 const STATUS_COLOR = { offen:C.blue, vereinbart:C.teal, gefaehrdet:C.coral, erledigt:C.green };
 
@@ -78,7 +78,7 @@ export function DepRow({ d, showFlags = true, agree, claim }) {
           <span style={{fontSize:9,color:C.textSoft}}>erkannt {TIER_META[d.identifiedTier]?.short} · {formatTitle(d.identifiedIn)} · {formatShort(d.identifiedAt)}</span>
           <span style={{marginLeft:'auto',display:'flex',gap:4}}>
             {agree&&d.status!=='vereinbart'&&d.status!=='erledigt'&&<button onClick={()=>upd({status:'vereinbart'})} style={{...s.btn(C.tealP,C.tealD,`1px solid ${C.tealM}`),padding:'2px 8px',fontSize:10}}>✓ vereinbaren</button>}
-            {claim&&d.crossUnit&&d.status!=='vereinbart'&&d.status!=='erledigt'&&!((B.ressorts[d.toUnit]?.entscheide)||[]).some(e=>e.dependencyId===d.id)&&<button title="Legt bei der liefernden Einheit einen Beschlussbedarf an" onClick={()=>B.setRessorts(prev=>({...prev,[d.toUnit]:{...(prev[d.toUnit]||{}),entscheide:[...((prev[d.toUnit]||{}).entscheide||[]),{id:`e${Date.now()}`,text:`Zusage an ${d.fromUnit}: ${d.description||d.from.title}`,urgent:d.atRisk,itemId:d.toKind==='unit'?null:d.toId,dependencyId:d.id,since:B.todayISO,type:'zusage'}]}}))} style={{...s.btn(C.bg,C.coral,`1px solid ${C.coral}55`),padding:'2px 8px',fontSize:10}}>Zusage einfordern</button>}
+            {claim&&d.crossUnit&&d.status!=='vereinbart'&&d.status!=='erledigt'&&!((B.ressorts[d.toUnit]?.entscheide)||[]).some(e=>e.dependencyId===d.id)&&<button title="Legt bei der liefernden Bereich einen Beschlussbedarf an" onClick={()=>B.setRessorts(prev=>({...prev,[d.toUnit]:{...(prev[d.toUnit]||{}),entscheide:[...((prev[d.toUnit]||{}).entscheide||[]),{id:`e${Date.now()}`,text:`Zusage an ${d.fromUnit}: ${d.description||d.from.title}`,urgent:d.atRisk,itemId:d.toKind==='unit'?null:d.toId,dependencyId:d.id,since:B.todayISO,type:'zusage'}]}}))} style={{...s.btn(C.bg,C.coral,`1px solid ${C.coral}55`),padding:'2px 8px',fontSize:10}}>Zusage einfordern</button>}
             {d.effectiveTier>1&&d.active&&<button onClick={()=>upd({escalatedTo:d.effectiveTier-1,escalatedAt:B.todayISO})} style={{...s.btn(C.bg,C.navy,`1px solid ${C.navy}44`),padding:'2px 8px',fontSize:10}}>↑ eskalieren nach E{d.effectiveTier-1}</button>}
           </span>
         </div>
@@ -137,8 +137,8 @@ export function DependencyDialog({ fromId, onClose }) {
         <div style={{gridColumn:'1/-1'}}>
           <label style={s.label}>Ziel: von wem wird etwas gebraucht?</label>
           <div style={{display:'flex',gap:12,marginBottom:6,fontSize:12}}>
-            <label><input type="radio" checked={toKind==='item'} onChange={()=>{setToKind('item');setToId('');}}/> Objekt der Kaskade</label>
-            <label><input type="radio" checked={toKind==='unit'} onChange={()=>{setToKind('unit');setToId('');}}/> Einheit als Leistungserbringer</label>
+            <label><input type="radio" checked={toKind==='item'} onChange={()=>{setToKind('item');setToId('');}}/> Objekt der Zielkette</label>
+            <label><input type="radio" checked={toKind==='unit'} onChange={()=>{setToKind('unit');setToId('');}}/> Bereich als Leistungserbringer</label>
           </div>
           {toKind==='item'?(<>
             <input style={{...inp,marginBottom:6}} placeholder="Suchen …" value={q} onChange={e=>setQ(e.target.value)}/>
@@ -147,14 +147,14 @@ export function DependencyDialog({ fromId, onClose }) {
             </select>
           </>):(
             <select style={sel} value={toId} onChange={e=>setToId(e.target.value)}>
-              <option value="">— Einheit wählen —</option>
+              <option value="">— Bereich wählen —</option>
               {UNITS.map(u=><option key={u.id} value={u.id}>{u.id} · {u.name}</option>)}
             </select>
           )}
         </div>
         <div><label style={s.label}>Bis wann</label><input type="date" style={inp} value={neededBy||''} onChange={e=>setNeededBy(e.target.value)}/></div>
         {type==='benoetigt_ressource'
-          ? <div><label style={s.label}>Bedarf (FTE)</label><input type="number" min="0" step="0.5" style={inp} value={fteDemand} onChange={e=>setFte(e.target.value)}/></div>
+          ? <div><label style={s.label}>Bedarf (Stellen)</label><input type="number" min="0" step="0.5" style={inp} value={fteDemand} onChange={e=>setFte(e.target.value)}/></div>
           : <div/>}
         <div style={{gridColumn:'1/-1'}}><label style={s.label}>Beschreibung</label><textarea style={{...inp,minHeight:50,resize:'vertical'}} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Was genau wird gebraucht?"/></div>
       </div>
@@ -207,7 +207,7 @@ export function ItemDepsSection({ itemId, initiativeId }) {
       </div>
       {delayed&&<div style={{background:C.coralP,border:`1px solid ${C.coral}55`,borderRadius:6,padding:'6px 10px',fontSize:11,color:C.coral,marginBottom:6}}>⏰ Dieses Objekt ist verzögert. Alle Abhängigen über «liefert» oder «blockiert» sind markiert.</div>}
       {affectedBy&&<div style={{background:C.amberP,border:`1px solid ${C.amber}55`,borderRadius:6,padding:'6px 10px',fontSize:11,color:C.amber,marginBottom:6}}>⚠ Betroffen von der Verzögerung «{B.A.idx.get(affectedBy)?.title}».</div>}
-      {hints.length>0&&<div style={{background:C.blueP,borderRadius:6,padding:'6px 10px',fontSize:11,color:C.blue,marginBottom:6}}>↗ Die Initiative hat {hints.length} Einheiten-Abhängigkeit(en): {hints.map(h=>`${h.fromUnit} braucht von ${h.toUnit} (${DEP_TYPES[h.type]?.label})`).join('; ')}.</div>}
+      {hints.length>0&&<div style={{background:C.blueP,borderRadius:6,padding:'6px 10px',fontSize:11,color:C.blue,marginBottom:6}}>↗ das Vorhaben hat {hints.length} Bereiche-Abhängigkeit(en): {hints.map(h=>`${h.fromUnit} braucht von ${h.toUnit} (${DEP_TYPES[h.type]?.label})`).join('; ')}.</div>}
       <div style={{fontSize:10,fontWeight:700,color:C.textSoft,margin:'4px 0'}}>BRAUCHT VON ({out.length})</div>
       <DepList list={out} empty="Braucht nichts von anderen."/>
       <div style={{fontSize:10,fontWeight:700,color:C.textSoft,margin:'8px 0 4px'}}>WIRD GEBRAUCHT VON ({inc.length})</div>
@@ -232,8 +232,8 @@ export function DepAgendaPanel({ format, unitFilter, compact, agreeAll }) {
       </div>
       {pairs.length>0&&(
         <div style={{marginTop:10}}>
-          <div style={{...s.caps,marginBottom:6}}>Verdichtet auf E2: Einheiten-Abhängigkeiten</div>
-          {pairs.map(p=><div key={`${p.fromUnit}${p.toUnit}`} style={{fontSize:12,padding:'5px 8px',background:C.bg,borderRadius:6,marginBottom:4}}>Einheit <strong>{p.fromUnit}</strong> braucht von Einheit <strong>{p.toUnit}</strong>: {pairSummary(p)}{p.next?`, nächste Fälligkeit ${formatShort(p.next)}`:''}{p.risk?` · ⚠ ${p.risk} gefährdet`:''}</div>)}
+          <div style={{...s.caps,marginBottom:6}}>Verdichtet auf E2: Bereiche-Abhängigkeiten</div>
+          {pairs.map(p=><div key={`${p.fromUnit}${p.toUnit}`} style={{fontSize:12,padding:'5px 8px',background:C.bg,borderRadius:6,marginBottom:4}}>Bereich <strong>{p.fromUnit}</strong> braucht von Bereich <strong>{p.toUnit}</strong>: {pairSummary(p)}{p.next?`, nächste Fälligkeit ${formatShort(p.next)}`:''}{p.risk?` · ⚠ ${p.risk} gefährdet`:''}</div>)}
         </div>
       )}
       {format==='halfyear'&&<div style={{marginTop:10}}><div style={{...s.caps,marginBottom:6}}>Kapazitätskonflikte</div><CapacityConflicts/></div>}
@@ -253,7 +253,7 @@ export function CapacityConflicts() {
   const S = { ...B.S, units:UNITS };
   const list = periodsAhead(B.todayISO, gran, 3).flatMap(p => UNITS.map(u => unitLoad(S, u.id, p, gran))).filter(l => l.over);
   if (!list.length) return <div style={{fontSize:11,color:C.textSoft}}>Keine Überlast in den nächsten Perioden.</div>;
-  return <div>{list.map(l=><div key={l.unitId+l.period} style={{fontSize:12,padding:'5px 8px',background:C.coralP,borderRadius:6,marginBottom:4,color:C.coral}}><strong>{l.unitId} {periodLabel(l.period,gran)}:</strong> {fmtNum(l.total,1)} FTE Bedarf bei {l.capacity} FTE ({fmtNum(l.ownFte,1)} eigene, {fmtNum(l.othersFte,1)} für {[...new Set(l.forOthers.map(d=>B.A.list.find(x=>x.id===d.id)?.fromUnit))].join(', ')})</div>)}</div>;
+  return <div>{list.map(l=><div key={l.unitId+l.period} style={{fontSize:12,padding:'5px 8px',background:C.coralP,borderRadius:6,marginBottom:4,color:C.coral}}><strong>{l.unitId} {periodLabel(l.period,gran)}:</strong> {fmtNum(l.total,1)} Stellen Bedarf bei {l.capacity} Stellen ({fmtNum(l.ownFte,1)} eigene, {fmtNum(l.othersFte,1)} für {[...new Set(l.forOthers.map(d=>B.A.list.find(x=>x.id===d.id)?.fromUnit))].join(', ')})</div>)}</div>;
 }
 
 export function UnitLoadPanel({ units, n = 3 }) {
@@ -268,7 +268,7 @@ export function UnitLoadPanel({ units, n = 3 }) {
     <div>
       <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:8}}>
         <SegTabs value={gran} onChange={setGran} size={11} tabs={[['quarter','Quartal'],['month','Monat']]}/>
-        <span style={{fontSize:10,color:C.textSoft}}><span style={{display:'inline-block',width:10,height:10,background:C.teal,borderRadius:2}}/> eigene Massnahmen · <span style={{display:'inline-block',width:10,height:10,background:C.violet,borderRadius:2}}/> Leistungen für andere · | Kapazität (FTE)</span>
+        <span style={{fontSize:10,color:C.textSoft}}><span style={{display:'inline-block',width:10,height:10,background:C.teal,borderRadius:2}}/> eigene Aufgaben · <span style={{display:'inline-block',width:10,height:10,background:C.violet,borderRadius:2}}/> Leistungen für andere · | Kapazität (Stellen)</span>
       </div>
       {list.map(u=>(
         <div key={u.id} style={{display:'grid',gridTemplateColumns:`130px repeat(${periods.length},1fr)`,gap:8,alignItems:'center',marginBottom:6}}>
@@ -310,7 +310,7 @@ export function DependencyMatrix({ initialMode = 'E1' }) {
   return (
     <div>
       <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:10}}>
-        <SegTabs value={mode} onChange={(m)=>{setMode(m);setCell(null);}} size={11} tabs={[['E1','Nur strategische (E1)'],['E2','Alle Einheiten-Abhängigkeiten (E2)']]}/>
+        <SegTabs value={mode} onChange={(m)=>{setMode(m);setCell(null);}} size={11} tabs={[['E1','Nur strategische'],['E2','Alle zwischen Bereichen']]}/>
         <span style={{fontSize:10,color:C.textSoft}}>Zeilen brauchen, Spalten liefern. Zelle: offen · gefährdet · nächste Fälligkeit.</span>
       </div>
       <div style={{overflowX:'auto'}}>
@@ -332,7 +332,7 @@ export function DependencyMatrix({ initialMode = 'E1' }) {
           ))}</tbody>
         </table>
       </div>
-      {sel&&<div style={{marginTop:10}}><div style={{fontSize:12,fontWeight:700,marginBottom:6}}>Einheit {sel.fromUnit} braucht von Einheit {sel.toUnit}: {pairSummary(sel)}</div><DepList list={sel.deps}/></div>}
+      {sel&&<div style={{marginTop:10}}><div style={{fontSize:12,fontWeight:700,marginBottom:6}}>Bereich {sel.fromUnit} braucht von Bereich {sel.toUnit}: {pairSummary(sel)}</div><DepList list={sel.deps}/></div>}
     </div>
   );
 }
@@ -350,12 +350,12 @@ export function DepsView() {
     <div style={{padding:'16px 24px',maxWidth:1280,margin:'0 auto'}}>
       <div style={{fontSize:17,fontWeight:700,marginBottom:2}}>🔗 Abhängigkeiten</div>
       <div style={{fontSize:11,color:C.textMid,marginBottom:12}}>Identifiziert, wo sie entstehen; traktandiert, wo sie entschieden werden können.</div>
-      <Panel title="Abhängigkeitsmatrix" sub="Einheiten als Zeilen (brauchen) und Spalten (liefern)" color={C.navy}><DependencyMatrix initialMode={B.persp.mode==='gl'?'E1':'E2'}/></Panel>
-      <Panel title="Auslastung Einheiten" sub="Bedarf aus eigenen Massnahmen und Ressourcen-Abhängigkeiten anderer Einheiten"><UnitLoadPanel/></Panel>
+      <Panel title="Abhängigkeitsmatrix" sub="Bereiche als Zeilen (brauchen) und Spalten (liefern)" color={C.navy}><DependencyMatrix initialMode={B.persp.mode==='gl'?'E1':'E2'}/></Panel>
+      <Panel title="Auslastung Bereiche" sub="Bedarf aus eigenen Aufgaben und Ressourcen-Abhängigkeiten anderer Bereiche"><UnitLoadPanel/></Panel>
       <Panel title={`Alle Abhängigkeiten (${list.length})`} right={<div style={{display:'flex',gap:6}}>
         <select style={{...sel,width:120,padding:'4px 6px',fontSize:11}} value={tier} onChange={e=>setTier(e.target.value)}><option value="alle">alle Ebenen</option>{[1,2,3].map(t=><option key={t} value={t}>sichtbar auf {TIER_META[t].short}</option>)}</select>
         <select style={{...sel,width:120,padding:'4px 6px',fontSize:11}} value={status} onChange={e=>setStatus(e.target.value)}><option value="aktiv">nicht erledigt</option><option value="alle">alle Status</option>{Object.entries(DEP_STATUS).map(([k,v])=><option key={k} value={k}>{v.label}</option>)}</select>
-        <select style={{...sel,width:110,padding:'4px 6px',fontSize:11}} value={unitF} onChange={e=>setUnitF(e.target.value)}><option value="alle">alle Einheiten</option>{UNITS.map(u=><option key={u.id} value={u.id}>{u.id}</option>)}</select>
+        <select style={{...sel,width:110,padding:'4px 6px',fontSize:11}} value={unitF} onChange={e=>setUnitF(e.target.value)}><option value="alle">alle Bereiche</option>{UNITS.map(u=><option key={u.id} value={u.id}>{u.id}</option>)}</select>
       </div>}>
         <DepList list={list}/>
       </Panel>
@@ -395,9 +395,9 @@ export function TeilstrategieEditor({ ts }) {
         {B.rules.nachhaltigkeitRule&&<span style={{...s.tag(nhOk?C.green:C.coral,nhOk?C.greenP:C.coralP),fontSize:10}}>🌱 Nachhaltigkeit {nhOk?'erfüllt':'fehlt'}</span>}
       </div>
       {B.rules.nachhaltigkeitRule&&!nhOk&&<input placeholder="Begründung, falls kein Vorhaben mit Nachhaltigkeitsbezug" value={ts.nachhaltigkeitBegruendung||''} onChange={e=>upTs(ts.id,{nachhaltigkeitBegruendung:e.target.value})} style={{...inp,fontSize:11,marginBottom:10}}/>}
-      {B.expectationFor?.(ts.unitId)&&<div style={{background:C.navyP,borderLeft:`3px solid ${C.navy}`,borderRadius:6,padding:'8px 12px',marginBottom:10,fontSize:12}}><strong>Erwartung der GL:</strong> {B.expectationFor(ts.unitId)}</div>}
-      <label style={s.label}>Leitsatz der Einheit</label>
-      <input style={{...inp,fontWeight:600,marginBottom:12}} value={ts.leitsatz} onChange={e=>upTs(ts.id,{leitsatz:e.target.value})} placeholder="Ein Satz: Stossrichtung der Einheit"/>
+      {B.expectationFor?.(ts.unitId)&&<div style={{background:C.navyP,borderLeft:`3px solid ${C.navy}`,borderRadius:6,padding:'8px 12px',marginBottom:10,fontSize:12}}><strong>Erwartung der Leitung:</strong> {B.expectationFor(ts.unitId)}</div>}
+      <label style={s.label}>Leitsatz des Bereichs</label>
+      <input style={{...inp,fontWeight:600,marginBottom:12}} value={ts.leitsatz} onChange={e=>upTs(ts.id,{leitsatz:e.target.value})} placeholder="Ein Satz: Stossrichtung des Bereichs"/>
 
       <div style={{...s.caps,marginBottom:6}}>Beiträge zu Jahreszielen</div>
       {ts.contributions.map((c,i)=>{
@@ -406,12 +406,12 @@ export function TeilstrategieEditor({ ts }) {
           <div key={i} style={{border:`1px solid ${gaps.includes(c.goalId)?`${C.coral}88`:C.border}`,borderRadius:8,padding:8,marginBottom:6}}>
             <div style={{display:'grid',gridTemplateColumns:'260px 1fr 26px',gap:6,marginBottom:4}}>
               <select style={{...sel,fontSize:11,padding:'5px 6px'}} value={c.goalId} onChange={e=>setContrib(i,{goalId:e.target.value})}>{goals.map(x=><option key={x.id} value={x.id}>{hf(x.hf).short} · {x.text.slice(0,48)}</option>)}</select>
-              <input style={{...inp,fontSize:11,padding:'5px 8px'}} value={c.contributionText} placeholder="Beitrag der Einheit" onChange={e=>setContrib(i,{contributionText:e.target.value})}/>
+              <input style={{...inp,fontSize:11,padding:'5px 8px'}} value={c.contributionText} placeholder="Beitrag des Bereichs" onChange={e=>setContrib(i,{contributionText:e.target.value})}/>
               <button style={xBtn} onClick={()=>upTs(ts.id,t=>({contributions:t.contributions.filter((_,j)=>j!==i)}))}>×</button>
             </div>
             <div style={{fontSize:10,color:C.textMid,display:'flex',gap:6,flexWrap:'wrap',alignItems:'center'}}>
               {g&&<span>🏁 {g.text}</span>}
-              {gaps.includes(c.goalId)?<span style={{...s.tag(C.coral,C.coralP)}}>nicht operationalisiert: keine Initiative</span>
+              {gaps.includes(c.goalId)?<span style={{...s.tag(C.coral,C.coralP)}}>nicht operationalisiert: kein Vorhaben</span>
                 :ci.map(x=><span key={x.id} onClick={()=>openItem({kind:'initiative',id:x.id})} style={{...s.tag(C.blue,C.blueP),cursor:'pointer'}}>🚀 {x.title}</span>)}
             </div>
           </div>
@@ -433,10 +433,10 @@ export function TeilstrategieEditor({ ts }) {
         <div>
           <div style={{...s.caps,marginBottom:6}}>Ressourcenplan</div>
           <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:6}}>
-            <div><label style={s.label}>FTE zugesagt</label><input type="number" step="0.5" style={inp} value={ts.resourcePlan?.fteCommitted??0} onChange={e=>upTs(ts.id,t=>({resourcePlan:{...t.resourcePlan,fteCommitted:Number(e.target.value)||0}}))}/></div>
+            <div><label style={s.label}>Stellen zugesagt</label><input type="number" step="0.5" style={inp} value={ts.resourcePlan?.fteCommitted??0} onChange={e=>upTs(ts.id,t=>({resourcePlan:{...t.resourcePlan,fteCommitted:Number(e.target.value)||0}}))}/></div>
             <div><label style={s.label}>Budget (kCHF)</label><input type="number" style={inp} value={ts.resourcePlan?.budget??0} onChange={e=>upTs(ts.id,t=>({resourcePlan:{...t.resourcePlan,budget:Number(e.target.value)||0}}))}/></div>
           </div>
-          <div style={{fontSize:10,color:C.textSoft,marginTop:4}}>Verfügbare Kapazität der Einheit: {unit(ts.unitId).capacityFte} FTE</div>
+          <div style={{fontSize:10,color:C.textSoft,marginTop:4}}>Verfügbare Kapazität des Bereichs: {unit(ts.unitId).capacityFte} FTE</div>
         </div>
       </div>
 
@@ -444,7 +444,7 @@ export function TeilstrategieEditor({ ts }) {
       {pa.length===0&&<div style={{fontSize:11,color:C.textSoft,fontStyle:'italic'}}>Keine Prüfaufträge.</div>}
       {pa.map(p=>(
         <div key={p.dep.id} style={{border:`1px solid ${p.open?`${C.coral}88`:C.border}`,borderRadius:8,padding:8,marginBottom:6,background:p.open?C.coralP:C.surface}}>
-          <div style={{fontSize:12}}><strong>{p.open?'Offen':'Bearbeitet'}:</strong> Strategische Abhängigkeit zu {KIND_LABEL[p.other.kind]} «{p.other.title}» ({DEP_TYPES[p.dep.type]?.label}). Welche Initiativen und Massnahmen sind betroffen?</div>
+          <div style={{fontSize:12}}><strong>{p.open?'Offen':'Bearbeitet'}:</strong> Strategische Abhängigkeit zu {KIND_LABEL[p.other.kind]} «{p.other.title}» ({DEP_TYPES[p.dep.type]?.label}). Welche Vorhaben und Aufgaben sind betroffen?</div>
           <div style={{fontSize:10,color:C.textMid,margin:'3px 0 5px'}}>{p.dep.description}</div>
           <select multiple size={Math.min(6,unitItems.length)} value={p.links} onChange={e=>setLinks(p.dep.id,[...e.target.selectedOptions].map(o=>o.value))} style={{...sel,fontSize:11}}>
             {unitItems.map(x=><option key={x.id} value={x.id}>{KIND_ICON[x.kind]} {x.title}</option>)}
@@ -462,7 +462,7 @@ export function TeilstrategienOverview({ compact }) {
   const rows = B.teilstrategien.slice().sort((a,b)=>UNITS.findIndex(u=>u.id===a.unitId)-UNITS.findIndex(u=>u.id===b.unitId));
   return (
     <table style={{width:'100%',borderCollapse:'collapse',fontSize:12}}>
-      <thead><tr style={{background:C.bg}}>{['Einheit','Status','Leitsatz','Beiträge','nicht operationalisiert','Prüfaufträge offen',...(B.rules.nachhaltigkeitRule?['Nachhaltigkeit']:[]),''].map(h=><th key={h} style={{textAlign:'left',padding:'6px 8px',fontSize:10,color:C.textSoft}}>{h}</th>)}</tr></thead>
+      <thead><tr style={{background:C.bg}}>{['Bereich','Status','Leitsatz','Beiträge','nicht operationalisiert','Prüfaufträge offen',...(B.rules.nachhaltigkeitRule?['Nachhaltigkeit']:[]),''].map(h=><th key={h} style={{textAlign:'left',padding:'6px 8px',fontSize:10,color:C.textSoft}}>{h}</th>)}</tr></thead>
       <tbody>{rows.map(t=>{
         const gaps = contributionGaps(t, B.initiatives, B.ventures || []).length; const open = pa.filter(p=>p.unitId===t.unitId&&p.open).length; const nh = sustainabilityOk(t, B.initiatives, B.cards);
         return (
@@ -495,11 +495,11 @@ export function UnitView({ RessortSlot }) {
   return (
     <div style={{padding:'16px 24px',maxWidth:1280,margin:'0 auto'}}>
       <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:12,flexWrap:'wrap'}}>
-        <div style={{fontSize:17,fontWeight:700}}>🧩 Einheit</div>
+        <div style={{fontSize:17,fontWeight:700}}>🧩 Bereich</div>
         <SegTabs value={uid} onChange={B.setUnitTab} tabs={UNITS.map(x=>[x.id,`${x.id} · ${x.name}`])} size={11}/>
       </div>
       <div style={{display:'flex',gap:10,marginBottom:12,flexWrap:'wrap',fontSize:12,alignItems:'center'}}>
-        <span style={{...s.tag(u.color,`${u.color}18`),fontSize:11}}>{UNIT_KINDS[u.kind]} · Ebene {u.level===1?'E1':'E2'}</span>
+        <span style={{...s.tag(u.color,`${u.color}18`),fontSize:11}}>{UNIT_KINDS[u.kind]} · {u.level===1?'Leitung':'Bereich'}</span>
         <span>Leitung: <strong>{u.lead}</strong> {person(u.lead).role}</span>
         <span>Kapazität: <strong>{u.capacityFte} FTE</strong></span>
         <span>Team: {personsOfUnit(uid).map(p=><span key={p.id} style={{marginRight:3,display:'inline-block'}}><PersonAvatar id={p.id} size={20}/></span>)}</span>
@@ -507,10 +507,10 @@ export function UnitView({ RessortSlot }) {
       </div>
       <div style={{display:'grid',gridTemplateColumns:'1fr 420px',gap:14,alignItems:'start'}}>
         <Panel title="Teilstrategie" sub="Was bedeutet die Gesamtstrategie für uns, und welchen Beitrag leisten wir?" color={C.green}>
-          {ts?<TeilstrategieEditor ts={ts}/>:<div><div style={{fontSize:12,color:C.textMid,marginBottom:8}}>Für diese Einheit gibt es noch keine Teilstrategie {B.strategyYear}.</div><button onClick={createTs} style={s.btn(C.green)}>Teilstrategie anlegen</button></div>}
+          {ts?<TeilstrategieEditor ts={ts}/>:<div><div style={{fontSize:12,color:C.textMid,marginBottom:8}}>Für diese Bereich gibt es noch keine Teilstrategie {B.strategyYear}.</div><button onClick={createTs} style={s.btn(C.green)}>Teilstrategie anlegen</button></div>}
         </Panel>
         <div>
-          <Panel title="Auslastung der Einheit"><UnitLoadPanel units={[u]}/></Panel>
+          <Panel title="Auslastung des Bereichs"><UnitLoadPanel units={[u]}/></Panel>
           <Panel title={`Braucht von anderen (${out.length})`}><DepList list={out} empty="Keine."/></Panel>
           <Panel title={`Wird von anderen gebraucht (${inc.length})`}><DepList list={inc} empty="Keine."/></Panel>
           {RessortSlot&&<RessortSlot unitId={uid}/>}
@@ -524,7 +524,7 @@ export function UnitView({ RessortSlot }) {
 export function CapabilityHeatmap() {
   const B = useBoard();
   const th = B.rules.capThreshold || 2;
-  // Initiativen und aktive Vorhaben der Innovationspipeline gemeinsam
+  // Vorhaben und aktive Vorhaben der Innovationspipeline gemeinsam
   const inis = [...B.initiatives.filter(i => i.status !== 'gestoppt'),
     ...(B.ventures || []).filter(v => ['aktiv', 'gehalten'].includes(v.status)).map(v => ({ id:v.id, hf:v.hf, title:`${v.title} (Pipeline ${v.phase})`, capabilities:(v.capabilities || []).map(c => ({ capId:c.capabilityId, mode:c.builds ? 'builds' : 'uses' })) }))];
   const cell = (capId, hfId) => {
@@ -548,7 +548,7 @@ export function CapabilityHeatmap() {
           );
         })}</tbody>
       </table>
-      <div style={{fontSize:10,color:C.textSoft,marginTop:6}}>▲ Initiativen und Pipeline-Vorhaben, die die Capability aufbauen · ● die sie nutzen. ⚠ = mindestens {th} nutzen sie, keine baut sie auf (Schwelle im Admin › Regeln).</div>
+      <div style={{fontSize:10,color:C.textSoft,marginTop:6}}>▲ Vorhaben und Pipeline-Vorhaben, die die Capability aufbauen · ● die sie nutzen. ⚠ = mindestens {th} nutzen sie, keine baut sie auf (Schwelle im Admin › Regeln).</div>
     </div>
   );
 }
@@ -570,7 +570,7 @@ export function DecisionRegister() {
       <div style={{display:'flex',gap:6,marginBottom:10,flexWrap:'wrap',alignItems:'center'}}>
         <select style={fs} value={f.format} onChange={e=>setF({...f,format:e.target.value})}><option value="alle">alle Formate</option>{Object.keys(PERIOD_DAYS).map(k=><option key={k} value={k}>{formatTitle(k)}</option>)}</select>
         <select style={fs} value={f.tier} onChange={e=>setF({...f,tier:e.target.value})}><option value="alle">alle Ebenen</option>{[1,2,3].map(t=><option key={t} value={t}>{TIER_META[t].short}</option>)}</select>
-        <select style={fs} value={f.unit} onChange={e=>setF({...f,unit:e.target.value})}><option value="alle">alle Einheiten</option>{UNITS.map(u=><option key={u.id} value={u.id}>{u.id}</option>)}</select>
+        <select style={fs} value={f.unit} onChange={e=>setF({...f,unit:e.target.value})}><option value="alle">alle Bereiche</option>{UNITS.map(u=><option key={u.id} value={u.id}>{u.id}</option>)}</select>
         <select style={fs} value={f.status} onChange={e=>setF({...f,status:e.target.value})}><option value="alle">alle Status</option><option value="offen">offen</option><option value="umgesetzt">umgesetzt</option></select>
         <span style={{fontSize:11,color:C.coral,marginLeft:'auto'}}>{B.decisions.filter(overdue).length} seit mehr als einer Periode offen</span>
       </div>
@@ -617,7 +617,7 @@ export function DecisionCapture({ format, onClose }) {
   };
   return (
     <>
-      <p style={{fontSize:12,color:C.textMid,marginBottom:10}}>Abschluss {formatTitle(format)}: Entscheidungsbedarf aus den Ressort-Updates {scope.length===1?`von ${scope[0]} `:''}ins Register übernehmen. Ein Entscheid zu einer Abhängigkeit «benötigt Entscheid» setzt diese auf erledigt.</p>
+      <p style={{fontSize:12,color:C.textMid,marginBottom:10}}>Abschluss {formatTitle(format)}: Entscheidungsbedarf aus den Bereichsberichte {scope.length===1?`von ${scope[0]} `:''}ins Register übernehmen. Ein Entscheid zu einer Abhängigkeit «benötigt Entscheid» setzt diese auf erledigt.</p>
       {cand.length===0&&<div style={{fontSize:12,color:C.textSoft,marginBottom:8}}>Kein offener Entscheidungsbedarf.</div>}
       {cand.map(c=>(
         <div key={c.id} style={{display:'grid',gridTemplateColumns:'24px 50px 1fr 140px 90px 130px',gap:6,alignItems:'center',marginBottom:6,fontSize:12}}>
@@ -660,7 +660,7 @@ export function RessortUnitCard({ unitId }) {
     <div style={{...s.section,marginBottom:12}}>
       <div style={{padding:'9px 14px',display:'flex',alignItems:'center',gap:8,borderBottom:`1px solid ${C.border}`,background:`${u.color}0D`}}>
         <UnitChip id={unitId}/>
-        <div style={{flex:1}}><div style={{fontSize:13,fontWeight:600}}>{u.name}</div><div style={{fontSize:10,color:C.textSoft}}>Ressort-Update an die GL · {monthName(`${(r.period||B.todayISO.slice(0,7))}-01`)} · Leitung {u.lead}</div></div>
+        <div style={{flex:1}}><div style={{fontSize:13,fontWeight:600}}>{u.name}</div><div style={{fontSize:10,color:C.textSoft}}>Bereichsbericht an die Leitung · {monthName(`${(r.period||B.todayISO.slice(0,7))}-01`)} · Leitung {u.lead}</div></div>
         <span title="offene Abhängigkeiten nach aussen / von aussen" style={{fontSize:10,color:C.textMid}}>🔗 ↗{counts.out} ↙{counts.in}</span>
         {edit?<select value={r.status} onChange={e=>up({status:e.target.value})} style={{...sel,width:110,padding:'3px 6px',fontSize:11}}>{Object.entries(AM).map(([k,v])=><option key={k} value={k}>{v.label}</option>)}</select>
           :<span style={{fontSize:11,padding:'2px 8px',borderRadius:20,background:tc.bg,color:tc.color}}>{tc.label}</span>}
@@ -704,12 +704,14 @@ export function RessortUnitCard({ unitId }) {
 }
 
 // ══ PERSPEKTIVE (4.4) ════════════════════════════════════════════
-export function PerspectiveSelect({ value, onChange }) {
+export function PerspectiveSelect({ value, onChange, expert }) {
   return (
-    <select value={value} onChange={e=>onChange(e.target.value)} title="Perspektive: Filter, keine Berechtigung" style={{...sel,width:190,padding:'5px 8px',fontSize:11,fontWeight:700}}>
-      <option value="gl">👁 Geschäftsleitung</option>
-      {unitsL2().map(u=><option key={u.id} value={`unit:${u.id}`}>👁 Einheit: {u.name}</option>)}
-      <option value="op">👁 Operativ</option>
+    <select value={value} onChange={e=>onChange(e.target.value)} title="Perspektive: Filter, keine Berechtigung" aria-label="Perspektive" style={{...sel,width:200,padding:'5px 8px',fontSize:11,fontWeight:700}}>
+      <option value="gl">👁 Leitung</option>
+      <optgroup label="Bereiche">{unitsL2().filter(u=>u.status!=='geplant').map(u=><option key={u.id} value={`unit:${u.id}`}>👁 {u.name}</option>)}</optgroup>
+      <optgroup label="Personen">{PERSONS.map(p=><option key={p.id} value={`person:${p.id}`}>👤 {p.name}</option>)}</optgroup>
+      <option value="vr">👁 Verwaltungsrat (lesen)</option>
+      {expert&&<option value="op">👁 Operativ</option>}
     </select>
   );
 }

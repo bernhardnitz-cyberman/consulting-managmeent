@@ -46,7 +46,7 @@ function StatusSelect({ options, value, onChange, width = 120 }) {
   );
 }
 
-// ══ PORTFOLIO-ENTSCHEIDE (Halbjahr und Strategiereview) ══════════
+// ══ PORTFOLIO-ENTSCHEIDE (Halbjahr und Strategie-Quartal) ══════════
 export function PortfolioDecisions({ period, date, source, reviews, setReviews, initiatives, cards, onApplyDecision }) {
   const review = reviews.find(r=>r.period===period);
   const earlier = reviews.filter(r=>r.period!==period && r.date < (date || '9999')).sort((a,b)=>a.date.localeCompare(b.date));
@@ -73,12 +73,12 @@ export function PortfolioDecisions({ period, date, source, reviews, setReviews, 
       <div style={{display:'flex',gap:8,marginBottom:10,flexWrap:'wrap',alignItems:'center'}}>
         <span style={{fontSize:11,color:C.textMid}}>Entscheide {period}:</span>
         {PORTFOLIO_DECISIONS.map(d=><Pill key={d.id} color={d.color}>{d.icon} {d.label}: {counts[d.id]}</Pill>)}
-        <span style={{fontSize:10,color:C.textSoft,marginLeft:'auto'}}>«Pausieren» und «Stoppen» blenden die Massnahmen im Monats-Kanban aus.</span>
+        <span style={{fontSize:10,color:C.textSoft,marginLeft:'auto'}}>«Pausieren» und «Stoppen» blenden die Aufgaben im Monats-Kanban aus.</span>
       </div>
       <div style={{overflowX:'auto'}}>
         <table style={{width:'100%',borderCollapse:'collapse',fontSize:12}}>
           <thead><tr style={{background:C.bg}}>
-            {['Initiative','Status','Fortschritt','Budget','Entscheid','Begründung'].map(h=><th key={h} style={{textAlign:'left',padding:'7px 8px',fontSize:10,color:C.textSoft,borderBottom:`2px solid ${C.border}`}}>{h}</th>)}
+            {['Vorhaben','Status','Fortschritt','Budget','Entscheid','Begründung'].map(h=><th key={h} style={{textAlign:'left',padding:'7px 8px',fontSize:10,color:C.textSoft,borderBottom:`2px solid ${C.border}`}}>{h}</th>)}
           </tr></thead>
           <tbody>
             {list.map(ini=>{
@@ -93,7 +93,7 @@ export function PortfolioDecisions({ period, date, source, reviews, setReviews, 
                     {prev&&<div style={{fontSize:9,color:C.textSoft}}>zuletzt: {decisionDef(prev.decision)?.label}</div>}
                   </td>
                   <td style={{padding:'7px 8px'}}><IniStatusBadge status={ini.status}/></td>
-                  <td style={{padding:'7px 8px',width:110}}><ProgressBar pct={p.pct} color={C.blue} label={`${p.done}/${p.total} Massnahmen`}/></td>
+                  <td style={{padding:'7px 8px',width:110}}><ProgressBar pct={p.pct} color={C.blue} label={`${p.done}/${p.total} Aufgaben`}/></td>
                   <td style={{padding:'7px 8px',whiteSpace:'nowrap'}}>{ini.budget?`${fmtNum(ini.budget)} kCHF`:'–'}</td>
                   <td style={{padding:'7px 8px'}}>
                     <div style={{display:'flex',gap:3}}>
@@ -155,7 +155,7 @@ export function YearView({ strategy, setStrategy, initiatives, cards, scores, kp
           <div style={{fontSize:11,color:C.textMid}}>Gesetzt im {formatTitle('annual')}{annualEvent?` (${formatMonthYear(annualEvent.date)})`:''} · Kernfrage: {FORMAT_META.annual.question}</div>
         </div>
         <div style={{marginLeft:'auto',display:'flex',gap:8}}>
-          <SegTabs value={tab} onChange={setTab} size={11} tabs={[['overview','🎯 Überblick & Ziele'],['teilstrategien','🧩 Teilstrategien'],['abh','🔗 Abhängigkeiten E1'],['umfeld','🌍 Umfeld & Annahmen'],['portfolio','📊 Portfolio'],['budget','💰 Budget'],['agenda','📋 Agenda']]}/>
+          <SegTabs value={tab} onChange={setTab} size={11} tabs={[['overview','🎯 Überblick & Ziele'],['teilstrategien','🧩 Teilstrategien'],['abh','🔗 Strategische Abhängigkeiten'],['umfeld','🌍 Umfeld & Annahmen'],['portfolio','📊 Portfolio'],['budget','💰 Budget'],['agenda','📋 Agenda']]}/>
           <button onClick={()=>startModeration('annual')} style={{...s.btn(FORMAT_META.annual.pale,FORMAT_META.annual.color,`1px solid ${FORMAT_META.annual.color}55`),fontWeight:700}}>▶ Moderation</button>
         </div>
       </div>
@@ -184,35 +184,35 @@ export function YearView({ strategy, setStrategy, initiatives, cards, scores, kp
                   <div style={{fontWeight:700,fontSize:14,color:h.color}}>{h.label}</div>
                   <div style={{fontSize:11,color:C.textMid}}>{h.focus}</div>
                 </div>
-                <div style={{width:180}}><ProgressBar pct={hp.pct} color={h.color} label={`${hp.pct} % · ${hp.done}/${hp.total} Massnahmen · ${hp.initiatives} Initiativen`}/></div>
+                <div style={{width:180}}><ProgressBar pct={hp.pct} color={h.color} label={`${hp.pct} % · ${hp.done}/${hp.total} Aufgaben · ${hp.initiatives} Vorhaben`}/></div>
                 <StatusSelect options={HF_DECISIONS} value={rev.decision} onChange={v=>setHfReview(h.id,{decision:v})}/>
                 <input style={{...inp,width:220,fontSize:11,padding:'5px 8px'}} placeholder="Notiz zum Entscheid" value={rev.note} onChange={e=>setHfReview(h.id,{note:e.target.value})}/>
               </div>
               <div style={{padding:'10px 16px'}}>
-                {hg.length===0&&<div style={{fontSize:11,color:C.textSoft,fontStyle:'italic',marginBottom:6}}>Noch keine Jahresziele.</div>}
+                {hg.length===0&&<div style={{fontSize:11,color:C.textSoft,fontStyle:'italic',marginBottom:6}}>Noch keine Ziele.</div>}
                 {hg.map(g=>{
                   const gp = goalProgress(g, initiatives, cards);
                   const k = kpis.find(x=>x.id===g.kpiId);
                   const ks = k ? kpiStatus(k) : null;
                   return (
                     <div key={g.id} style={{display:'grid',gridTemplateColumns:'1fr 120px 150px 130px 110px 130px 26px',gap:6,alignItems:'center',marginBottom:6}}>
-                      <input style={{...inp,fontSize:12,padding:'6px 8px'}} value={g.text} placeholder="Messbares Jahresziel" onChange={e=>setGoal(g.id,{text:e.target.value})}/>
+                      <input style={{...inp,fontSize:12,padding:'6px 8px'}} value={g.text} placeholder="Messbares Ziel" onChange={e=>setGoal(g.id,{text:e.target.value})}/>
                       <div title="Beitragende Teilstrategien"><GoalBreakdownBadge goalId={g.id}/></div>
                       <select style={{...sel,fontSize:11,padding:'5px 6px'}} value={g.kpiId||''} onChange={e=>setGoal(g.id,{kpiId:e.target.value})}>
-                        <option value="">— ohne KPI —</option>
+                        <option value="">— ohne Kennzahl —</option>
                         {kpis.map(x=><option key={x.id} value={x.id}>{x.label}</option>)}
                       </select>
                       <input style={{...inp,fontSize:11,padding:'5px 8px'}} value={g.target} placeholder="Zielwert" onChange={e=>setGoal(g.id,{target:e.target.value})}/>
                       <StatusSelect options={GOAL_STATUS} value={g.status} onChange={v=>setGoal(g.id,{status:v})} width={120}/>
                       <div title={k?`${k.label}: ${fmtNum(k.actual,k.decimals)} ${k.unit}`:''}>
-                        <ProgressBar pct={gp.pct} color={ks?AMPEL[ks].color:C.blue} label={`${gp.pct} % · ${gp.initiatives} Init.${k?` · KPI ${AMPEL[ks].label}`:''}`}/>
+                        <ProgressBar pct={gp.pct} color={ks?AMPEL[ks].color:C.blue} label={`${gp.pct} % · ${gp.initiatives} Init.${k?` · Kennzahl ${AMPEL[ks].label}`:''}`}/>
                       </div>
                       <button onClick={()=>delGoal(g.id)} title="Ziel entfernen" style={{background:'none',border:`1px solid ${C.border}`,borderRadius:5,cursor:'pointer',color:C.textSoft}}>×</button>
                     </div>
                   );
                 })}
                 <button disabled={hg.length>=MAX_GOALS_PER_HF} onClick={()=>addGoal(h.id)} style={{...s.btn(C.bg,hg.length>=MAX_GOALS_PER_HF?C.border:C.textMid,`1px dashed ${C.border}`),padding:'4px 10px',fontSize:11}}>
-                  {hg.length>=MAX_GOALS_PER_HF?`Maximal ${MAX_GOALS_PER_HF} Ziele je Handlungsfeld`:'+ Jahresziel'}
+                  {hg.length>=MAX_GOALS_PER_HF?`Maximal ${MAX_GOALS_PER_HF} Ziele je Handlungsfeld`:'+ Ziel'}
                 </button>
               </div>
             </div>
@@ -222,14 +222,14 @@ export function YearView({ strategy, setStrategy, initiatives, cards, scores, kp
       </>)}
 
       {tab==='teilstrategien'&&(
-        <Panel title={`Teilstrategien ${year}`} sub="Je Einheit: Leitsatz, Beiträge zu Jahreszielen, Lücken, Prüfaufträge. Teilstrategie-Phase 4 bis 6 Wochen nach dem Strategiereview." color={C.green}>
+        <Panel title={`Teilstrategien ${year}`} sub="Je Bereich: Leitsatz, Beiträge zu Jahreszielen, Lücken, Prüfaufträge. Teilstrategie-Phase 4 bis 6 Wochen nach dem Strategie-Quartal." color={C.green}>
           <TeilstrategienOverview/>
-          <div style={{fontSize:11,color:C.textMid,marginTop:10}}>Jahresziele ohne Beitrag einer Teilstrategie: {(strategy.goals||[]).filter(g=>!B.teilstrategien.some(t=>(t.contributions||[]).some(c=>c.goalId===g.id))).map(g=><span key={g.id} style={{...s.tag(C.coral,C.coralP),marginRight:4}}>{hf(g.hf).short} · {g.text}</span>)}</div>
+          <div style={{fontSize:11,color:C.textMid,marginTop:10}}>Ziele ohne Beitrag einer Teilstrategie: {(strategy.goals||[]).filter(g=>!B.teilstrategien.some(t=>(t.contributions||[]).some(c=>c.goalId===g.id))).map(g=><span key={g.id} style={{...s.tag(C.coral,C.coralP),marginRight:4}}>{hf(g.hf).short} · {g.text}</span>)}</div>
         </Panel>
       )}
 
       {tab==='abh'&&(<>
-        <Panel title="Strategische Abhängigkeiten zwischen Handlungsfeldern" sub="Erfassen im Strategiereview (Typ «wirkt auf» oder «benötigt Ressource»). Erzeugt Prüfaufträge in den Teilstrategien." color={C.navy}
+        <Panel title="Strategische Abhängigkeiten zwischen Handlungsfeldern" sub="Erfassen im Strategie-Quartal (Typ «wirkt auf» oder «benötigt Ressource»). Erzeugt Prüfaufträge in den Teilstrategien." color={C.navy}
           right={<div style={{display:'flex',gap:6}}><select value={depHf} onChange={e=>setDepHf(e.target.value)} style={{...sel,width:200,padding:'4px 6px',fontSize:11}}>{HFS.map(h=><option key={h.id} value={h.id}>{h.label}</option>)}</select><button onClick={()=>B.setModal({type:'newDep',fromId:depHf})} style={{...s.btn(C.navy),padding:'4px 10px',fontSize:11}}>+ Abhängigkeit</button></div>}>
           <DepAgendaPanel format="annual"/>
         </Panel>
@@ -265,9 +265,9 @@ export function YearView({ strategy, setStrategy, initiatives, cards, scores, kp
       )}
 
       {tab==='portfolio'&&(<>
-        <Panel title="Initiativen-Portfolio grob priorisieren" sub="Wirkung und Machbarkeit je 1 (tief) bis 5 (hoch)">
+        <Panel title="Vorhaben-Portfolio grob priorisieren" sub="Wirkung und Machbarkeit je 1 (tief) bis 5 (hoch)">
           <table style={{width:'100%',borderCollapse:'collapse',fontSize:12}}>
-            <thead><tr style={{background:C.bg}}>{['Initiative','Jahresziel','Wirkung','Machbarkeit','Einordnung'].map(h=><th key={h} style={{textAlign:'left',padding:'7px 8px',fontSize:10,color:C.textSoft,borderBottom:`2px solid ${C.border}`}}>{h}</th>)}</tr></thead>
+            <thead><tr style={{background:C.bg}}>{['Vorhaben','Ziel','Wirkung','Machbarkeit','Einordnung'].map(h=><th key={h} style={{textAlign:'left',padding:'7px 8px',fontSize:10,color:C.textSoft,borderBottom:`2px solid ${C.border}`}}>{h}</th>)}</tr></thead>
             <tbody>
               {initiatives.filter(i=>i.status!=='abgeschlossen').map(ini=>{
                 const mx = { wirkung:3, machbarkeit:3, ...(matrix[ini.id]||{}) };
@@ -290,7 +290,7 @@ export function YearView({ strategy, setStrategy, initiatives, cards, scores, kp
           </table>
         </Panel>
         {cadence.replaceQuarterly&&annualPeriod&&(
-          <Panel title={`Portfolio-Entscheide ${annualPeriod}`} sub="Der zweite Halbjahres-Review fällt mit dem Strategiereview zusammen. Entscheide hier gelten wie im Halbjahres-Review." color={FORMAT_META.halfyear.color}>
+          <Panel title={`Portfolio-Entscheide ${annualPeriod}`} sub="Der zweite Portfolio-Quartal fällt mit dem Strategie-Quartal zusammen. Entscheide hier gelten wie im Portfolio-Quartal." color={FORMAT_META.halfyear.color}>
             <PortfolioDecisions period={annualPeriod} date={annualEvent.date} source="annual" reviews={reviews} setReviews={setReviews} initiatives={initiatives} cards={cards} onApplyDecision={onApplyDecision}/>
           </Panel>
         )}
@@ -312,7 +312,7 @@ export function YearView({ strategy, setStrategy, initiatives, cards, scores, kp
       )}
 
       {tab==='agenda'&&(
-        <Panel title={`Agenda ${formatTitle('annual')}`} sub={`${FORMAT_META.annual.duration} · ${totalMinutes(agenda.steps)} Min. Programm${cadence.replaceQuarterly?' · inkl. Planungsteil des Quartals-Workshops':''}`}
+        <Panel title={`Agenda ${formatTitle('annual')}`} sub={`${FORMAT_META.annual.duration} · ${totalMinutes(agenda.steps)} Min. Programm${cadence.replaceQuarterly?' · inkl. Planungsteil des Quartal':''}`}
           right={<button onClick={()=>startModeration('annual')} style={{...s.btn(FORMAT_META.annual.color),fontWeight:700}}>▶ Moderation starten</button>}>
           <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:16}}>
             {['Tag 1','Tag 2'].map(day=>(
@@ -369,7 +369,7 @@ export function HalfYearView({ reviews, setReviews, initiatives, cards, kpis, st
         </div>
         <select value={period} onChange={e=>setPeriod(e.target.value)} style={{...sel,width:140,padding:'5px 8px'}}>{periods.map(p=><option key={p} value={p}>{p}{p===nextPeriod?' (nächstes)':''}</option>)}</select>
         <div style={{marginLeft:'auto',display:'flex',gap:8}}>
-          <SegTabs value={tab} onChange={setTab} size={11} tabs={[['portfolio','📊 Portfolio'],['abh','🔗 Abhängigkeiten'],['ressourcen','⚙️ Ressourcen'],['teilstrategien','🧩 Teilstrategien'],['produkte','🧪 Pipeline'],['capabilities','🧱 Capabilities'],['kpi','🎯 KPI-Bilanz'],['bericht','📝 Bericht VR'],['zusammenarbeit','🤝 Zusammenarbeit'],['agenda','📋 Agenda']]}/>
+          <SegTabs value={tab} onChange={setTab} size={11} tabs={[['portfolio','📊 Portfolio'],['abh','🔗 Abhängigkeiten'],['ressourcen','⚙️ Ressourcen'],['teilstrategien','🧩 Teilstrategien'],['produkte','🧪 Pipeline'],['capabilities','🧱 Capabilities'],['kpi','🎯 Bilanz der Kennzahlen'],['bericht','📝 Bericht VR'],['zusammenarbeit','🤝 Zusammenarbeit'],['agenda','📋 Agenda']]}/>
           <button onClick={()=>startModeration(inAnnual?'annual':'halfyear')} style={{...s.btn(FORMAT_META.halfyear.pale,FORMAT_META.halfyear.color,`1px solid ${FORMAT_META.halfyear.color}55`),fontWeight:700}}>▶ Moderation</button>
         </div>
       </div>
@@ -381,7 +381,7 @@ export function HalfYearView({ reviews, setReviews, initiatives, cards, kpis, st
       )}
 
       {tab==='portfolio'&&(
-        <Panel title="Portfolio-Review aller Initiativen" sub="Entscheid je Initiative dokumentieren" color={FORMAT_META.halfyear.color}>
+        <Panel title="Portfolio-Review aller Vorhaben" sub="Entscheid je Vorhaben dokumentieren" color={FORMAT_META.halfyear.color}>
           <PortfolioDecisions period={period} date={evDate} source={evSource} reviews={reviews} setReviews={setReviews} initiatives={initiatives} cards={cards} onApplyDecision={onApplyDecision}/>
         </Panel>
       )}
@@ -390,17 +390,17 @@ export function HalfYearView({ reviews, setReviews, initiatives, cards, kpis, st
         <Panel title="Übergreifende Prioritäten und Abhängigkeiten" sub="Strategische Abhängigkeiten (E1), eskalierte und zeitlich überfällige, dazu Kapazitätskonflikte" color={C.navy}><DepAgendaPanel format="halfyear"/></Panel>
         <Panel title="Abhängigkeitsmatrix"><DependencyMatrix initialMode="E1"/></Panel>
       </>)}
-      {tab==='teilstrategien'&&<Panel title="Teilstrategien gegen den Fortschritt prüfen" sub="«nicht operationalisiert» = Beitrag zu einem Jahresziel ohne Initiative" color={C.green}><TeilstrategienOverview/></Panel>}
+      {tab==='teilstrategien'&&<Panel title="Teilstrategien gegen den Fortschritt prüfen" sub="«nicht operationalisiert» = Beitrag zu einem Ziel ohne Vorhaben" color={C.green}><TeilstrategienOverview/></Panel>}
       {tab==='produkte'&&<PortfolioPanel/>}
       {tab==='capabilities'&&<Panel title="Capability-Heatmap" sub="Capabilities × Handlungsfelder: aufbauend (▲) versus nutzend (●)"><CapabilityHeatmap/></Panel>}
 
       {tab==='ressourcen'&&(<>
-        <Panel title="Auslastung Einheiten" sub="Eigene Massnahmen und Leistungen für andere Einheiten gegen verfügbare FTE" color={C.navy}>
+        <Panel title="Auslastung Bereiche" sub="Eigene Aufgaben und Leistungen für andere Bereiche gegen verfügbare FTE" color={C.navy}>
           <UnitLoadPanel/>
           <div style={{marginTop:8}}><CapacityConflicts/></div>
         </Panel>
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:14}}>
-          <Panel title={`Kapazität je Person ${formatMonthYear(todayISO)}`} sub="Verfügbare Tage (ohne Bereichsintern) gegen offene Massnahmen aktiver Initiativen">
+          <Panel title={`Kapazität je Person ${formatMonthYear(todayISO)}`} sub="Verfügbare Tage (ohne Bereichsintern) gegen offene Aufgaben aktiver Vorhaben">
             <table style={{width:'100%',borderCollapse:'collapse',fontSize:12}}>
               <thead><tr style={{background:C.bg}}>{['Person','verfügbar','geplant','Auslastung'].map(h=><th key={h} style={{textAlign:'left',padding:'6px 8px',fontSize:10,color:C.textSoft}}>{h}</th>)}</tr></thead>
               <tbody>{PERSONS.filter(p=>p.gl||visibleCards.some(c=>c.col!=='done'&&c.owner===p.id)).map(p=>{
@@ -419,8 +419,8 @@ export function HalfYearView({ reviews, setReviews, initiatives, cards, kpis, st
               })}</tbody>
             </table>
           </Panel>
-          <Panel title="Budget gegen Portfolio" sub="Budgets der Initiativen und Anträge aus dem Strategiereview (kCHF)">
-            {[['Aktive Initiativen',budgetActive,C.teal],['Pausiert oder gestoppt (frei)',budgetHeld,C.slate],['Budgetanträge Strategiereview',brSum,C.navy]].map(([l,v,c])=>(
+          <Panel title="Budget gegen Portfolio" sub="Budgets der Vorhaben und Anträge aus dem Strategie-Quartal (kCHF)">
+            {[['Aktive Vorhaben',budgetActive,C.teal],['Pausiert oder gestoppt (frei)',budgetHeld,C.slate],['Budgetanträge Strategie-Quartal',brSum,C.navy]].map(([l,v,c])=>(
               <div key={l} style={{display:'flex',justifyContent:'space-between',padding:'8px 0',borderBottom:`1px solid ${C.border}`}}><span style={{color:C.textMid}}>{l}</span><strong style={{color:c}}>{fmtNum(v)} kCHF</strong></div>
             ))}
           </Panel>
@@ -431,9 +431,9 @@ export function HalfYearView({ reviews, setReviews, initiatives, cards, kpis, st
       </>)}
 
       {tab==='kpi'&&(
-        <Panel title="KPI-Halbjahresbilanz gegen Jahresziele" sub={`Jahresziele ${strategy.year}`}>
+        <Panel title="Halbjahresbilanz der Kennzahlen gegen Ziele" sub={`Ziele ${strategy.year}`}>
           <table style={{width:'100%',borderCollapse:'collapse',fontSize:12}}>
-            <thead><tr style={{background:C.bg}}>{['HF','Jahresziel','Zielwert','KPI','Ist','Ampel','Fortschritt'].map(h=><th key={h} style={{textAlign:'left',padding:'7px 8px',fontSize:10,color:C.textSoft,borderBottom:`2px solid ${C.border}`}}>{h}</th>)}</tr></thead>
+            <thead><tr style={{background:C.bg}}>{['HF','Ziel','Zielwert','KPI','Ist','Ampel','Fortschritt'].map(h=><th key={h} style={{textAlign:'left',padding:'7px 8px',fontSize:10,color:C.textSoft,borderBottom:`2px solid ${C.border}`}}>{h}</th>)}</tr></thead>
             <tbody>{(strategy.goals||[]).map(g=>{
               const k = kpis.find(x=>x.id===g.kpiId); const st = k?kpiStatus(k):null; const gp = goalProgress(g, initiatives, cards);
               const gs = GOAL_STATUS.find(x=>x.id===g.status)||GOAL_STATUS[0];
@@ -445,7 +445,7 @@ export function HalfYearView({ reviews, setReviews, initiatives, cards, kpis, st
                   <td style={{padding:'6px 8px',color:C.textMid}}>{k?.label||'–'}</td>
                   <td style={{padding:'6px 8px',fontWeight:600}}>{k?`${fmtNum(k.actual,k.decimals)} ${k.unit}`:'–'}</td>
                   <td style={{padding:'6px 8px'}}>{st?<span style={{background:AMPEL[st].bg,color:AMPEL[st].color,fontSize:10,fontWeight:700,padding:'2px 8px',borderRadius:10}}>{AMPEL[st].label}</span>:<Pill color={gs.color}>{gs.label}</Pill>}</td>
-                  <td style={{padding:'6px 8px',width:120}}><ProgressBar pct={gp.pct} color={C.blue} label={`${gp.pct} % Massnahmen`}/></td>
+                  <td style={{padding:'6px 8px',width:120}}><ProgressBar pct={gp.pct} color={C.blue} label={`${gp.pct} % Aufgaben`}/></td>
                 </tr>
               );
             })}</tbody>
@@ -459,18 +459,18 @@ export function HalfYearView({ reviews, setReviews, initiatives, cards, kpis, st
             <button onClick={generate} style={{...s.btn(FORMAT_META.halfyear.color),fontWeight:700}}>Berichtsentwurf erzeugen</button>
             <button onClick={()=>{try{navigator.clipboard?.writeText(review?.boardReportDraft||'');}catch{/* Zwischenablage nicht verfügbar */}}} style={s.btn(C.bg,C.textMid,`1px solid ${C.border}`)}>Kopieren</button>
           </div>}>
-          <textarea style={{...inp,minHeight:420,fontFamily:'ui-monospace,Consolas,monospace',fontSize:12,lineHeight:1.5}} value={review?.boardReportDraft||''} onChange={e=>upsert({boardReportDraft:e.target.value})} placeholder="«Berichtsentwurf erzeugen» füllt dieses Feld aus Handlungsfeldern, Portfolio-Entscheiden, KPIs und Ressort-Updates."/>
+          <textarea style={{...inp,minHeight:420,fontFamily:'ui-monospace,Consolas,monospace',fontSize:12,lineHeight:1.5}} value={review?.boardReportDraft||''} onChange={e=>upsert({boardReportDraft:e.target.value})} placeholder="«Berichtsentwurf erzeugen» füllt dieses Feld aus Handlungsfeldern, Portfolio-Entscheiden, Kennzahlen und Bereichsberichte."/>
         </Panel>
       )}
 
       {tab==='zusammenarbeit'&&(
-        <Panel title="Zusammenarbeit der GL reflektieren" sub="Was läuft gut, was soll im nächsten Halbjahr anders werden?">
+        <Panel title="Zusammenarbeit der Leitung reflektieren" sub="Was läuft gut, was soll im nächsten Halbjahr anders werden?">
           <textarea style={{...inp,minHeight:160,resize:'vertical'}} value={review?.collaborationNotes||''} onChange={e=>upsert({collaborationNotes:e.target.value})}/>
         </Panel>
       )}
 
       {tab==='agenda'&&(
-        <Panel title={`Agenda ${formatTitle('halfyear')}`} sub={`${FORMAT_META.halfyear.duration} · ${totalMinutes(agenda.steps)} Min.${cadence.replaceQuarterly?' · inkl. Planungsteil des Quartals-Workshops':''}`}
+        <Panel title={`Agenda ${formatTitle('halfyear')}`} sub={`${FORMAT_META.halfyear.duration} · ${totalMinutes(agenda.steps)} Min.${cadence.replaceQuarterly?' · inkl. Planungsteil des Quartal':''}`}
           right={<button onClick={()=>startModeration('halfyear')} style={{...s.btn(FORMAT_META.halfyear.color),fontWeight:700}}>▶ Moderation starten</button>}>
           <AgendaList steps={withTimes(agenda.steps)}/>
         </Panel>

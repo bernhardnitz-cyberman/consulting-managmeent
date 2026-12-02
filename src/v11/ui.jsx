@@ -42,7 +42,7 @@ export function BlockingIndicator({ card }) {
   if (!card.aktivitaeten || card.aktivitaeten.length === 0) return null;
   const open = card.aktivitaeten.filter(a=>a.col!=='done');
   if (open.length === 0) return null;
-  return <span title={`${open.length} Aktivität(en) noch offen — Abschluss blockiert`} style={{...s.tag(C.coral,C.coralP),fontSize:8}}>🔒 {open.length} offen</span>;
+  return <span title={`${open.length} Checklistenpunkt(en) noch offen — Abschluss blockiert`} style={{...s.tag(C.coral,C.coralP),fontSize:8}}>🔒 {open.length} offen</span>;
 }
 
 export function IniStatusBadge({ status, small }) {
@@ -195,7 +195,7 @@ export function CadenceCalendar({ cadence, todayISO, onOpen, initialYear }) {
         <div style={{fontSize:13,fontWeight:700,minWidth:110,textAlign:'center'}}>Geschäftsjahr {fy}</div>
         <button onClick={()=>setFy(fy+1)} style={{...s.btn(C.bg,C.textMid,`1px solid ${C.border}`),padding:'3px 10px'}}>›</button>
         <span style={{fontSize:11,color:C.textSoft,marginLeft:8}}>
-          {cadence.replaceQuarterly ? 'Ersetzen-Regel aktiv: Strategie- und Halbjahresformat enthalten den Quartals-Planungsteil (+Q).' : 'Ersetzen-Regel aus: grosse Formate finden zusätzlich zum Quartals-Workshop statt.'}
+          {cadence.replaceQuarterly ? 'Ersetzen-Regel aktiv: Strategie- und Halbjahresformat enthalten den Quartals-Planungsteil (+Q).' : 'Ersetzen-Regel aus: grosse Formate finden zusätzlich zum Quartal statt.'}
         </span>
       </div>
       <div style={{overflowX:'auto'}}>
@@ -219,7 +219,7 @@ export function CadenceCalendar({ cadence, todayISO, onOpen, initialYear }) {
           <div style={{...grid,marginTop:3}}>
             <div style={{fontSize:11,fontWeight:600,color:C.green,display:'flex',alignItems:'center'}}>🧩 Teilstrategie-Phase</div>
             {months.map(m=>(
-              <div key={m}>{tsPhaseMonths(cadence).includes(m)&&<button onClick={()=>onOpen?.('unit')} title="4 bis 6 Wochen nach dem Strategiereview: Entwurf, Abstimmung zwischen den Einheiten, Verabschiedung durch die GL" style={{width:'100%',minHeight:30,border:`1px dashed ${C.green}`,background:C.greenP,color:C.green,borderRadius:6,cursor:'pointer',fontSize:10,fontWeight:700,fontFamily:'inherit'}}>🧩 Teilstrategien</button>}</div>
+              <div key={m}>{tsPhaseMonths(cadence).includes(m)&&<button onClick={()=>onOpen?.('unit')} title="4 bis 6 Wochen nach dem Strategie-Quartal: Entwurf, Abstimmung zwischen den Bereichen, Verabschiedung durch die Leitung" style={{width:'100%',minHeight:30,border:`1px dashed ${C.green}`,background:C.greenP,color:C.green,borderRadius:6,cursor:'pointer',fontSize:10,fontWeight:700,fontFamily:'inherit'}}>🧩 Teilstrategien</button>}</div>
             ))}
           </div>
           <div style={{...grid,marginTop:3}}>
@@ -232,12 +232,12 @@ export function CadenceCalendar({ cadence, todayISO, onOpen, initialYear }) {
           <div style={{...grid,marginTop:6}}>
             <div style={{fontSize:11,fontWeight:600,color:FORMAT_META.weekly.color}}>{FORMAT_META.weekly.icon} {formatTitle('weekly')}</div>
             <div style={{gridColumn:'2 / span 12',fontSize:10,color:C.textSoft,background:`${FORMAT_META.weekly.color}10`,border:`1px dashed ${FORMAT_META.weekly.color}66`,borderRadius:6,padding:'5px 8px',cursor:'pointer'}} onClick={()=>onOpen?.('weekly')}>
-              Jede Woche, {WEEKDAYS[CONFIG.weeklyDay % 7]} {CONFIG.weeklyTime} · Aktivitäten (Ebene 4) · nur als Hinweis
+              Jede Woche, {WEEKDAYS[CONFIG.weeklyDay % 7]} {CONFIG.weeklyTime} · Checklistenpunkte (Ebene 4) · nur als Hinweis
             </div>
           </div>
         </div>
       </div>
-      <div style={{fontSize:10,color:C.textSoft,marginTop:8}}>Gestrichelt: Monatstreffen ist im grossen Format desselben Monats integriert. Klick auf ein Format öffnet die zugehörige Ansicht. Lage im Jahr unter ⚙ Admin › Rhythmus.</div>
+      <div style={{fontSize:10,color:C.textSoft,marginTop:8}}>Gestrichelt: Monthly ist im grossen Format desselben Monats integriert. Klick auf ein Format öffnet die zugehörige Ansicht. Lage im Jahr unter ⚙ Admin › Rhythmus.</div>
     </div>
   );
 }

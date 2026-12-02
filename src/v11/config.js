@@ -8,7 +8,7 @@ export const CONFIG = {
   orgName: 'Live-Consulting AG',
   orgShort: 'LC',
   boardTitle: 'Management-OS',
-  weeklyDay: 3,                 // Wochenrunde: 1 = Montag … 5 = Freitag
+  weeklyDay: 3,                 // Weekly: 1 = Montag … 5 = Freitag
   weeklyTime: '08:30–09:00',
   eventDay: 15,                 // Tag im Monat für Demo-Termine der grossen Formate
 };

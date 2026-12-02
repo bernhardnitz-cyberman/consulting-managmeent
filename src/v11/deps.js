@@ -55,7 +55,7 @@ export function sideOf(S, idx, id, kind) {
   return idx.get(id) || { id, kind:'unbekannt', tier:3, unitId:null, title:`(entfernt: ${id})`, goalIds:[] };
 }
 
-// ── Kapazität je Einheit und Periode (8.1) ──
+// ── Kapazität je Bereich und Periode (8.1) ──
 export function periodKey(iso, gran = 'quarter') { if (!iso) return null; return gran === 'month' ? monthKey(iso) : quarterLabel(iso); }
 
 export function unitLoad(S, unitId, period, gran = 'quarter') {
@@ -91,19 +91,19 @@ export function analyze(S) {
     const open = OPEN_STATUS.includes(d.status);
     const active = d.status !== 'erledigt';
 
-    // Basis-Ebene: E3 nur zwischen Massnahmen derselben Einheit; E1 sobald HF, Jahresziel oder GL beteiligt
+    // Basis-Ebene: E3 nur zwischen Aufgaben derselben Bereich; E1 sobald HF, Ziel oder GL beteiligt
     let base = Math.min(from.tier, to.tier, crossUnit ? 2 : 3);
     if (from.tier === 3 && to.tier === 3 && !crossUnit) base = 3;
 
-    // Eskalation nach E1 (5.4 Punkt 3) – gilt für Einheiten-Abhängigkeiten (base ≤ 2)
+    // Eskalation nach E1 (5.4 Punkt 3) – gilt für Bereiche-Abhängigkeiten (base ≤ 2)
     const reasons = [];
     if (base <= 2 && active) {
-      if (d.status === 'gefaehrdet' && from.goalIds.length) reasons.push('gefährdet ein Jahresziel');
-      if (d.type === 'benoetigt_entscheid' && to.kind === 'unit' && to.tier === 1) reasons.push('Entscheid der GL nötig');
+      if (d.status === 'gefaehrdet' && from.goalIds.length) reasons.push('gefährdet ein Ziel');
+      if (d.type === 'benoetigt_entscheid' && to.kind === 'unit' && to.tier === 1) reasons.push('Entscheid der Leitung nötig');
       if (d.type === 'benoetigt_ressource' && toUnit) {
         const p = periodKey(d.neededBy, settings.capPeriod);
         const l = p ? loadOf(toUnit, p) : null;
-        if (l?.over) reasons.push(`Kapazität ${toUnit} ${p} überschritten (${l.total.toFixed(1)} / ${l.capacity} FTE)`);
+        if (l?.over) reasons.push(`Kapazität ${toUnit} ${p} überschritten (${l.total.toFixed(1)} / ${l.capacity} Stellen)`);
       }
     }
     if (d.escalatedTo === 1) reasons.push('manuell eskaliert');
@@ -144,7 +144,7 @@ export function agendaBlocks(A, format, unitFilter) {
   return { tiers, neu, herein };
 }
 
-// Aggregierte Einheiten-Abhängigkeiten E2 (5.4 Punkt 2) und Matrix (5.5)
+// Aggregierte Bereiche-Abhängigkeiten E2 (5.4 Punkt 2) und Matrix (5.5)
 export function unitPairs(A, mode = 'E2') {
   const map = new Map();
   A.list.filter(d => d.active && d.crossUnit && (mode === 'E2' ? d.effectiveTier <= 2 : (d.effectiveTier === 1 || d.staleTier === 1))).forEach(d => {
@@ -167,7 +167,7 @@ export function pairSummary(e) {
   return parts.join(', ');
 }
 
-// Prüfaufträge (5.4 Punkt 5): E1-Abhängigkeiten zwischen HF, Jahreszielen oder Einheiten
+// Prüfaufträge (5.4 Punkt 5): E1-Abhängigkeiten zwischen HF, Jahreszielen oder Bereiche
 export function pruefauftraege(S, A) {
   const out = [];
   const contributors = (goalIds) => [...new Set((S.teilstrategien || []).filter(t => (t.contributions || []).some(c => goalIds.includes(c.goalId))).map(t => t.unitId))];
@@ -206,7 +206,7 @@ export function dependentsTree(A, itemId, seen = new Set()) {
   return A.list.filter(d => d.toId === itemId && (d.toKind || 'item') === 'item' && d.active).map(d => ({ dep:d, item:d.from, children: dependentsTree(A, d.fromId, new Set(seen)) }));
 }
 
-// Risiko-Vorschläge je Einheit aus der Wirkungskette
+// Risiko-Vorschläge je Bereich aus der Wirkungskette
 export function riskSuggestions(S, A) {
   const byUnit = {};
   A.delay.affected.forEach((root, itemId) => {
@@ -218,7 +218,7 @@ export function riskSuggestions(S, A) {
   return byUnit;
 }
 
-// Entscheidungsbedarf-Vorschläge je Einheit (7): offene benoetigt_entscheid aus der Einheit
+// Entscheidungsbedarf-Vorschläge je Bereich (7): offene benoetigt_entscheid aus des Bereichs
 export function decisionSuggestions(A) {
   const byUnit = {};
   A.list.filter(d => d.active && d.type === 'benoetigt_entscheid').forEach(d => {
@@ -227,7 +227,7 @@ export function decisionSuggestions(A) {
   return byUnit;
 }
 
-// Je Einheit: offene Abhängigkeiten nach aussen und von aussen (Cockpit)
+// Je Bereich: offene Abhängigkeiten nach aussen und von aussen (Cockpit)
 export function unitDepCounts(A, unitId) {
   const act = A.list.filter(d => d.open && d.crossUnit);
   return { out: act.filter(d => d.fromUnit === unitId).length, in: act.filter(d => d.toUnit === unitId).length };
@@ -238,7 +238,7 @@ export function goalsWithoutContribution(goals, teilstrategien) {
   const covered = new Set(teilstrategien.flatMap(t => (t.contributions || []).map(c => c.goalId)));
   return goals.filter(g => !covered.has(g.id)).map(g => g.id);
 }
-// Ein Beitrag gilt auch als operationalisiert, wenn ein aktives Pipeline-Vorhaben der Einheit ihn verfolgt
+// Ein Beitrag gilt auch als operationalisiert, wenn ein aktives Pipeline-Vorhaben des Bereichs ihn verfolgt
 export function contributionGaps(ts, initiatives, ventures = []) {
   return (ts.contributions || []).filter(c => !initiatives.some(i => i.tsId === ts.id && i.goalId === c.goalId && i.status !== 'gestoppt')
     && !ventures.some(v => v.ownerUnit === ts.unitId && v.goalId === c.goalId && ['aktiv', 'gehalten'].includes(v.status)));

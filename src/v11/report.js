@@ -4,12 +4,12 @@ import { kpiStatus, fmtNum } from './kpis.js';
 import { hfProgress } from './rollup.js';
 
 // ══ BERICHTSENTWURF an Verwaltungsrat / Eigentümer ═══════════════
-// Reiner Textbaustein aus den aktuellen Daten, ohne KI. Wird im Halbjahres-Review überarbeitet.
+// Reiner Textbaustein aus den aktuellen Daten, ohne KI. Wird im Portfolio-Quartal überarbeitet.
 
 export function buildBoardReport({ period, todayISO, annualStrategy, initiatives, cards, kpis, review, ressorts, scores }) {
   const L = [];
   const as = annualStrategy || {};
-  L.push(`Bericht der Geschäftsleitung an den Verwaltungsrat · ${period}`);
+  L.push(`Bericht der Leitung an den Verwaltungsrat · ${period}`);
   L.push(`${CONFIG.orgName} · Stand ${formatDate(todayISO)} · ENTWURF`);
   L.push('');
   if (as.leitgedanke) L.push(`Leitgedanke ${as.year}: «${as.leitgedanke}»`);
@@ -22,7 +22,7 @@ export function buildBoardReport({ period, todayISO, annualStrategy, initiatives
     const p = hfProgress(h.id, initiatives, cards);
     const goals = (as.goals || []).filter(g => g.hf === h.id);
     const risk = goals.filter(g => g.status === 'gefaehrdet').length;
-    L.push(`- ${h.label}: ${p.pct} % der Massnahmen abgeschlossen (${p.done}/${p.total}), ${goals.length} Jahresziel(e)${risk ? `, davon ${risk} gefährdet` : ''}.`);
+    L.push(`- ${h.label}: ${p.pct} % der Aufgaben abgeschlossen (${p.done}/${p.total}), ${goals.length} Ziel(e)${risk ? `, davon ${risk} gefährdet` : ''}.`);
   });
   L.push('');
 
@@ -33,7 +33,7 @@ export function buildBoardReport({ period, todayISO, annualStrategy, initiatives
     const list = dec.filter(d => d.decision === kind);
     if (!list.length) return;
     const def = decisionDef(kind);
-    if (kind === 'weiter') { L.push(`- ${def.label}: ${list.length} Initiative(n).`); return; }
+    if (kind === 'weiter') { L.push(`- ${def.label}: ${list.length} Vorhaben(n).`); return; }
     list.forEach(d => {
       const ini = initiatives.find(i => i.id === d.initiativeId);
       L.push(`- ${def.label}: ${ini?.title || d.initiativeId}${d.rationale ? ` – ${d.rationale}` : ''}`);

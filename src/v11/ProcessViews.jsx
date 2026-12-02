@@ -23,7 +23,8 @@ const ftitle = (t) => t === 'tsreview' ? TSREVIEW_META.label : t === 'gate' ? GA
 
 // ══ KLEINE BAUSTEINE ═════════════════════════════════════════════
 export function UCChip({ uc, long }) {
-  if (!uc) return null;
+  const B = useBoard();
+  if (!uc || !B?.expert) return null;
   return <span title={`${uc} ${USE_CASES[uc].label}`} style={{...s.tag(C.slate,C.slateP),fontSize:9,whiteSpace:'nowrap'}}>{uc}{long?` · ${USE_CASES[uc].short}`:''}</span>;
 }
 export function PhaseChip({ phase, format }) {
@@ -68,7 +69,7 @@ export function CycleBand({ compact }) {
           const top = lane * (compact?30:38) + 4;
           if (e.type === 'tsphase') {
             const x2 = pos(e.end) ?? 100;
-            return <div key={e.key} title="Teilstrategie-Phase: Einheiten überarbeiten ihre Teilstrategien" style={{position:'absolute',left:`${x}%`,width:`${Math.max(2,x2-x)}%`,top,height:24,background:C.greenP,border:`1px dashed ${C.green}`,borderRadius:6,fontSize:9,color:C.green,fontWeight:700,padding:'4px 6px',overflow:'hidden',whiteSpace:'nowrap'}}>🧩 Teilstrategie-Phase</div>;
+            return <div key={e.key} title="Teilstrategie-Phase: Bereiche überarbeiten ihre Teilstrategien" style={{position:'absolute',left:`${x}%`,width:`${Math.max(2,x2-x)}%`,top,height:24,background:C.greenP,border:`1px dashed ${C.green}`,borderRadius:6,fontSize:9,color:C.green,fontWeight:700,padding:'4px 6px',overflow:'hidden',whiteSpace:'nowrap'}}>🧩 Teilstrategie-Phase</div>;
           }
           const m = fmeta(e.type); const isNext = next && next.date === e.date && next.type === e.type; const sess = sessOf(e); const past = e.date < B.todayISO;
           if (e.type === 'tsreview' && e.unitId !== units[0]) return null;
@@ -80,7 +81,7 @@ export function CycleBand({ compact }) {
           );
         })}
       </div>
-      <div style={{fontSize:10,color:C.textSoft}}>Wochenrunde jede Woche · roter Strich = heute · Klick auf eine Station bereitet das Format vor</div>
+      <div style={{fontSize:10,color:C.textSoft}}>Weekly jede Woche · roter Strich = heute · Klick auf eine Station bereitet das Format vor</div>
     </div>
   );
 }
@@ -169,8 +170,8 @@ export function VorlageForm({ need, session, onDone }) {
           </div>
         </div>
         <div>
-          {sect('Auswirkung auf Jahresziele', goalIds.length?goalIds.map(g=>{const goal=B.goals.find(x=>x.id===g); if(!goal) return null; const gp=goalProgress(goal,B.initiatives,B.cards); return <div key={g} style={{fontSize:11}}>🏁 {hf(goal.hf).short} · {goal.text} <span style={{color:C.textSoft}}>({gp.pct} % Massnahmen)</span></div>;}):<div style={{fontSize:11,color:C.textSoft}}>Kein direkter Zielbezug.</div>)}
-          {sect('Auswirkung auf Kapazität', load?<div style={{fontSize:11,color:load.over?C.coral:C.text}}>{unitId} {per}: {fmtNum(load.total,1)} FTE Bedarf bei {load.capacity} FTE{load.over?' · Überlast':''}</div>:<div style={{fontSize:11,color:C.textSoft}}>–</div>)}
+          {sect('Auswirkung auf Ziele', goalIds.length?goalIds.map(g=>{const goal=B.goals.find(x=>x.id===g); if(!goal) return null; const gp=goalProgress(goal,B.initiatives,B.cards); return <div key={g} style={{fontSize:11}}>🏁 {hf(goal.hf).short} · {goal.text} <span style={{color:C.textSoft}}>({gp.pct} % Aufgaben)</span></div>;}):<div style={{fontSize:11,color:C.textSoft}}>Kein direkter Zielbezug.</div>)}
+          {sect('Auswirkung auf Kapazität', load?<div style={{fontSize:11,color:load.over?C.coral:C.text}}>{unitId} {per}: {fmtNum(load.total,1)} Stellen Bedarf bei {load.capacity} FTE{load.over?' · Überlast':''}</div>:<div style={{fontSize:11,color:C.textSoft}}>–</div>)}
           {sect('Betroffene Zusagen', zusagen.length?zusagen.map(d=><div key={d.id} style={{fontSize:11}}>{DEP_TYPES[d.type]?.icon} {d.fromUnit} braucht von {d.toUnit}: {d.description||d.from.title} {d.neededBy?`· bis ${formatShort(d.neededBy)}`:''}</div>):<div style={{fontSize:11,color:C.textSoft}}>Keine.</div>)}
           {sect('Capability-Bezug', ini&&(ini.capabilities||[]).length?<div style={{fontSize:11}}>{ini.capabilities.map(c=>`${c.mode==='builds'?'baut':'nutzt'} ${CAPABILITIES.find(x=>x.id===c.capId)?.name||c.capId}`).join(' · ')}</div>:<div style={{fontSize:11,color:C.textSoft}}>–</div>)}
         </div>
@@ -210,11 +211,11 @@ export function SteuerungView() {
   const m = next ? fmeta(next.type) : {};
   return (
     <div style={{padding:'16px 24px',maxWidth:1280,margin:'0 auto'}}>
-      <Head title="🧭 Steuerung" sub={`Wo stehen wir im Steuerungszyklus, was ist vorzubereiten, was braucht einen Beschluss? ${B.persp.mode==='gl'?'Perspektive Geschäftsleitung':B.persp.mode==='op'?'Perspektive Operativ':`Perspektive ${unit(B.persp.unitId).name}`}.`}/>
-      <Panel title="Zyklus: die nächsten 12 Monate" sub="Formate als Stationen, Teilstrategie-Reviews vor und Teilstrategie-Phase nach dem Strategiereview"><CycleBand/></Panel>
+      <Head title="🧭 Steuerung" sub={`Wo stehen wir im Steuerungszyklus, was ist vorzubereiten, was braucht einen Beschluss? ${B.persp.mode==='gl'?'Perspektive Leitung':B.persp.mode==='op'?'Perspektive Operativ':`Perspektive ${unit(B.persp.unitId).name}`}.`}/>
+      <Panel title="Zyklus: die nächsten 12 Monate" sub="Formate als Stationen, Teilstrategie-Reviews vor und Teilstrategie-Phase nach dem Strategie-Quartal"><CycleBand/></Panel>
       <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:14,alignItems:'start'}}>
         <Panel title={next?`Vorbereiten: ${ftitle(next.type)}${next.unitId?` ${unit(next.unitId).name}`:''}`:'Vorbereiten'} color={PHASE_COLOR.vorbereiten}
-          sub={next?`${formatDate(next.date)} · ${dueLabel(daysUntil(B.todayISO,next.date))} · ${next.type==='tsreview'?'Einheitsleitung':formatGremium(next.type)}`:''}
+          sub={next?`${formatDate(next.date)} · ${dueLabel(daysUntil(B.todayISO,next.date))} · ${next.type==='tsreview'?'Bereichsleitung':formatGremium(next.type)}`:''}
           right={next&&<button onClick={()=>B.openRun(next)} style={{...s.btn(sum.ready?m.color||C.teal:PHASE_COLOR.vorbereiten),fontWeight:700}}>{sess&&sess.phase!=='vorbereiten'?'Format fortsetzen':sum.ready?'Format starten':'Vorbereitung fortsetzen'} →</button>}>
           {next?(<>
             <div style={{fontSize:13,fontWeight:700,marginBottom:8}}>Vorbereitung {ftitle(next.type)}: {sum.done} von {sum.total} erledigt{sum.critical?<span style={{color:C.coral}}>, {sum.critical} kritisch</span>:''}</div>
@@ -248,7 +249,7 @@ export function AlignmentNumbers({ small }) {
       <div style={{fontSize:10,color:C.textMid}}>{label}</div>
     </div>
   );
-  return <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{box('Jahresziele mit Beitrag einer Teilstrategie',a.goals)}{box('Teilstrategien verabschiedet',a.ts)}{box('Initiativen mit Massnahmen',a.inis)}</div>;
+  return <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{box('Ziele mit Beitrag einer Teilstrategie',a.goals)}{box('Teilstrategien verabschiedet',a.ts)}{box('Vorhaben mit Aufgaben',a.inis)}</div>;
 }
 
 export function AlignmentCascade() {
@@ -263,7 +264,7 @@ export function AlignmentCascade() {
   return (
     <div>
       <div style={{display:'grid',gridTemplateColumns:'1.3fr 1fr 1.2fr 90px',gap:8,fontSize:11}}>
-        {['Handlungsfelder & Jahresziele','Teilstrategien','Initiativen','Massnahmen'].map(h=><div key={h} style={{...s.caps,fontSize:9}}>{h}</div>)}
+        {['Handlungsfelder & Ziele','Teilstrategien','Vorhaben','Aufgaben'].map(h=><div key={h} style={{...s.caps,fontSize:9}}>{h}</div>)}
         {HFS.map(h=>{
           const hg = goals.filter(g=>g.hf===h.id);
           return hg.map(g=>{
@@ -282,7 +283,7 @@ export function AlignmentCascade() {
       <div style={{...s.caps,margin:'14px 0 6px'}}>Lücken ({a.gaps.length})</div>
       {a.gaps.map(g=>(
         <div key={g.kind+g.id} style={{display:'flex',gap:8,alignItems:'center',padding:'5px 8px',background:C.coralP,borderRadius:6,marginBottom:4,fontSize:12}}>
-          <span style={{...s.tag(C.coral,'white')}}>{{ziel:'Jahresziel ohne Beitrag',ts:'Teilstrategie offen',initiative:'Initiative ohne Massnahmen',beitrag:'Beitrag ohne Initiative'}[g.kind]}</span>
+          <span style={{...s.tag(C.coral,'white')}}>{{ziel:'Ziel ohne Beitrag',ts:'Teilstrategie offen',initiative:'Vorhaben ohne Aufgaben',beitrag:'Beitrag ohne Vorhaben'}[g.kind]}</span>
           <span style={{flex:1}}>{g.text}</span><UnitChip id={g.unitId} small/>
           <button onClick={()=>act(g)} style={{...s.btn(C.coral),padding:'3px 10px',fontSize:11}}>{g.action} →</button>
         </div>
@@ -330,7 +331,7 @@ function HfBilanzConfirm() {
       return (
         <div key={h.id} style={{display:'flex',gap:10,alignItems:'center',padding:'6px 8px',borderLeft:`3px solid ${h.color}`,background:h.pale,borderRadius:6,marginBottom:5}}>
           <strong style={{color:h.color,width:260}}>{h.label}</strong>
-          <div style={{width:140}}><ProgressBar pct={p.pct} color={h.color} label={`${p.pct} % · ${p.done}/${p.total} Massnahmen`}/></div>
+          <div style={{width:140}}><ProgressBar pct={p.pct} color={h.color} label={`${p.pct} % · ${p.done}/${p.total} Aufgaben`}/></div>
           <span style={{fontSize:11,flex:1,color:C.textMid}}>{goals.map(g=>`${g.text.slice(0,30)} (${g.status})`).join(' · ')}</span>
           <label style={{fontSize:11,whiteSpace:'nowrap'}}><input type="checkbox" checked={!!conf[h.id]} onChange={e=>B.setStrategy(x=>({...x,hfConfirmed:{...(x.hfConfirmed||{}),[h.id]:e.target.checked}}))}/> von HF-Verantwortlichen bestätigt</label>
         </div>); })}
@@ -344,9 +345,9 @@ export function AusrichtungView() {
   return (
     <div style={{padding:'16px 24px',maxWidth:1280,margin:'0 auto'}}>
       <Head title="🎯 Ausrichtung" uc={['UC1','UC3']} sub="Ist die Strategie über alle Ebenen heruntergebrochen? Teilen wir Annahmen und Umfeld?"
-        right={<SegTabs value={sub} onChange={setSub} size={11} tabs={[['kaskade','Kaskade & Lücken'],['kontext','Annahmen & Umfeld'],['bilanz','Jahresbilanz'],['teilstrategien','Teilstrategien']]}/>}/>
+        right={<SegTabs value={sub} onChange={setSub} size={11} tabs={[['kaskade','Zielkette und Lücken'],['kontext','Annahmen & Umfeld'],['bilanz','Jahresbilanz'],['teilstrategien','Teilstrategien']]}/>}/>
       {sub!=='teilstrategien'&&<div style={{marginBottom:12}}><AlignmentNumbers/></div>}
-      {sub==='kaskade'&&<><Panel title="Alignment-Kaskade" sub="Handlungsfelder und Jahresziele → Teilstrategien → Initiativen → Massnahmen. Jede Lücke hat eine schliessende Aktion." right={<UCChip uc="UC1" long/>}><AlignmentCascade/></Panel>
+      {sub==='kaskade'&&<><Panel title="Zielkette" sub="Handlungsfelder und Ziele → Teilstrategien → Vorhaben → Aufgaben. Jede Lücke hat eine schliessende Aktion." right={<UCChip uc="UC1" long/>}><AlignmentCascade/></Panel>
         <Panel title="Explorations-Strang je Handlungsfeld" sub="Vorhaben der Innovationspipeline, parallel zur Umsetzungskaskade" right={<UCChip uc="UC2" long/>}><ExplorationStrand/></Panel></>}
       {sub==='kontext'&&<div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:14}}>
         <Panel title="Strategische Annahmen" sub="Status und Bearbeiter je Annahme" right={<UCChip uc="UC3" long/>}><AssumptionsEditor/></Panel>
@@ -368,11 +369,11 @@ export function VorhabenView() {
   const addGuidance = (i) => { const text = (g[i.id] || '').trim(); if (!text) return; B.setInitiatives(p => p.map(x => x.id === i.id ? { ...x, guidance:[...(x.guidance || []), { date:B.todayISO, text, by:B.persp.mode === 'unit' ? B.persp.unitId : 'GL' }] } : x)); setG({ ...g, [i.id]:'' }); };
   return (
     <div style={{padding:'16px 24px',maxWidth:1380,margin:'0 auto'}}>
-      <Head title="🚀 Vorhaben" uc="UC2" sub="Portfolio der Initiativen. Freigabe und Stopp nur über Beschluss; Guidance sieht die Einheit auf der Karte."
+      <Head title="🚀 Vorhaben" uc="UC2" sub="Portfolio der Vorhaben. Freigabe und Stopp nur über Beschluss; Guidance sieht der Bereich auf der Karte."
         right={<button onClick={()=>B.setModal({type:'newInitiative'})} style={s.btn(C.blue)}>Vorhaben vorschlagen</button>}/>
       <div style={{...s.section}}>
         <table style={{width:'100%',borderCollapse:'collapse',fontSize:12}}>
-          <thead><tr style={{background:C.bg}}>{['Vorhaben','Einheit','HF','Gate / Art','Priorität','Fortschritt','Letzte Guidance (Datum, von)','Offene Beschlüsse',''].map(h=><th key={h} style={{textAlign:'left',padding:'7px 8px',fontSize:10,color:C.textSoft}}>{h}</th>)}</tr></thead>
+          <thead><tr style={{background:C.bg}}>{['Vorhaben','Bereich','Handlungsfeld','Art','Priorität','Fortschritt','Letzte Guidance (Datum, von)','Offene Beschlüsse',''].map(h=><th key={h} style={{textAlign:'left',padding:'7px 8px',fontSize:10,color:C.textSoft}}>{h}</th>)}</tr></thead>
           <tbody>{list.map(i=>{
             const p = initiativeProgress(i, B.cards); const gl = (i.guidance||[]).at(-1);
             const openDec = B.decisions.filter(d=>d.itemId===i.id&&d.status==='offen').length + B.needs.filter(n=>n.context?.itemId===i.id).length;
@@ -385,7 +386,7 @@ export function VorhabenView() {
                 <td style={{padding:'7px 8px',fontSize:11}}>{quad(i)}</td>
                 <td style={{padding:'7px 8px',width:110}}><ProgressBar pct={p.pct} color={C.blue} label={`${p.done}/${p.total}`}/></td>
                 <td style={{padding:'7px 8px',minWidth:260}}>
-                  {gl?<div style={{fontSize:11}}>🧭 {gl.text} <span style={{color:C.textSoft}}>({formatShort(gl.date)}, {gl.by})</span></div>:<div style={{fontSize:11,color:C.textSoft}}>Noch keine Guidance. Im nächsten Quartals-Workshop festhalten.</div>}
+                  {gl?<div style={{fontSize:11}}>🧭 {gl.text} <span style={{color:C.textSoft}}>({formatShort(gl.date)}, {gl.by})</span></div>:<div style={{fontSize:11,color:C.textSoft}}>Noch keine Guidance. Im nächsten Quartal festhalten.</div>}
                   <div style={{display:'flex',gap:4,marginTop:4}}><input placeholder="Guidance geben …" value={g[i.id]||''} onChange={e=>setG({...g,[i.id]:e.target.value})} style={{...inp,fontSize:11,padding:'3px 6px'}}/><button onClick={()=>addGuidance(i)} style={{...s.btn(C.teal),padding:'3px 8px',fontSize:10}}>Festhalten</button></div>
                 </td>
                 <td style={{padding:'7px 8px',textAlign:'center'}}>{openDec||'–'}</td>
@@ -408,13 +409,13 @@ export function ZusagenView() {
   const act = B.A.list.filter(d => d.active && d.crossUnit && (!B.persp.unitId || d.fromUnit === B.persp.unitId || d.toUnit === B.persp.unitId));
   return (
     <div style={{padding:'16px 24px',maxWidth:1280,margin:'0 auto'}}>
-      <Head title="🤝 Zusagen" uc="UC4" sub="Abhängigkeiten und Vereinbarungen zwischen Einheiten, Kapazität, Capabilities"
+      <Head title="🤝 Zusagen" uc="UC4" sub="Abhängigkeiten und Vereinbarungen zwischen Bereichen, Kapazität, Capabilities"
         right={<SegTabs value={sub} onChange={setSub} size={11} tabs={[['matrix','Matrix & Zusagen'],['kapazitaet','Kapazität'],['capabilities','Capabilities']]}/>}/>
       {sub==='matrix'&&<>
         <Panel title="Abhängigkeitsmatrix" right={<UCChip uc="UC4" long/>}><DependencyMatrix initialMode={B.persp.mode==='gl'?'E1':'E2'}/></Panel>
-        <Panel title={`Zusagen zwischen Einheiten (${act.length})`} sub="«Zusage einfordern» legt bei der liefernden Einheit einen Beschlussbedarf an"><DepList list={act} agree claim/></Panel>
+        <Panel title={`Zusagen zwischen Bereichen (${act.length})`} sub="«Zusage einfordern» legt bei der liefernden Bereich einen Beschlussbedarf an"><DepList list={act} agree claim/></Panel>
       </>}
-      {sub==='kapazitaet'&&<Panel title="Auslastung Einheiten"><UnitLoadPanel/><div style={{marginTop:8}}><CapacityConflicts/></div></Panel>}
+      {sub==='kapazitaet'&&<Panel title="Auslastung Bereiche"><UnitLoadPanel/><div style={{marginTop:8}}><CapacityConflicts/></div></Panel>}
       {sub==='capabilities'&&<Panel title="Capability-Heatmap" right={<UCChip uc="UC4" long/>}>
         <CapabilityHeatmap/>
         {flagged.length>0&&<div style={{marginTop:10}}>{flagged.map(c=><div key={c.id} style={{display:'flex',gap:8,alignItems:'center',fontSize:12,marginBottom:4}}>
@@ -460,7 +461,7 @@ export function BeschluesseView() {
           </div>); })}
       </Panel>
       <Panel title="Kompetenzmatrix" sub="Wer beschliesst was. Bearbeiten unter ⚙ Admin › Kompetenzen.">
-        <div style={{display:'flex',gap:6,flexWrap:'wrap',fontSize:11}}>{Object.entries(DECISION_TYPES).map(([k,v])=>{ const r={...(B.competence?.[k]||{})}; return <span key={k} style={{...s.tag(C.slate,C.slateP),fontSize:10}}>{v}: {INSTANCE_LABEL[r.instance]||'GL'}{r.thresholdVR!=null?` · über ${r.thresholdVR} kCHF VR`:''}</span>; })}</div>
+        <div style={{display:'flex',gap:6,flexWrap:'wrap',fontSize:11}}>{Object.entries(DECISION_TYPES).map(([k,v])=>{ const r={...(B.competence?.[k]||{})}; return <span key={k} style={{...s.tag(C.slate,C.slateP),fontSize:10}}>{v}: {INSTANCE_LABEL[r.instance]||'Leitung'}{r.thresholdVR!=null?` · über ${r.thresholdVR} kCHF VR`:''}</span>; })}</div>
       </Panel>
     </div>
   );
@@ -490,8 +491,8 @@ export function FormateView({ renderWorkView }) {
             return (
               <div key={e.type} onClick={()=>setSelT(e.type)} style={{...s.section,padding:'10px 12px',cursor:'pointer',borderTop:`3px solid ${m.color}`,outline:selT===e.type?`2px solid ${m.color}`:'none'}}>
                 <div style={{fontSize:12,fontWeight:700,color:m.color}}>{m.icon} {ftitle(e.type)}{u?` ${u}`:''}</div>
-                <div style={{fontSize:10,color:C.textSoft}}>{formatShort(e.date)} · in {daysUntil(B.todayISO,e.date)} T. · trägt {(m.tiers||[]).map(t=>`E${t}`).join('+')}</div>
-                <div style={{fontSize:10,color:C.textMid,margin:'4px 0'}}>{e.type==='tsreview'?'Einheitsleitung':formatGremium(e.type)}</div>
+                <div style={{fontSize:10,color:C.textSoft}}>{formatShort(e.date)} · in {daysUntil(B.todayISO,e.date)} T. · für {(m.tiers||[]).map(t=>({1:'Leitung',2:'Bereiche',3:'Teams'})[t]).join(' und ')}</div>
+                <div style={{fontSize:10,color:C.textMid,margin:'4px 0'}}>{e.type==='tsreview'?'Bereichsleitung':formatGremium(e.type)}</div>
                 <div style={{display:'flex',gap:4,alignItems:'center',marginBottom:6}}><PhaseChip phase={phase} format={e.type}/><span style={{fontSize:10,color:sum.critical?C.coral:C.textSoft}}>{sum.done}/{sum.total}{sum.critical?` · ${sum.critical} kritisch`:''}</span></div>
                 <button onClick={(ev2)=>{ev2.stopPropagation();B.openRun({...e,unitId:u||e.unitId});}} style={{...s.btn(m.color),width:'100%',padding:'5px 8px',fontSize:11}}>{action} →</button>
               </div>
@@ -528,7 +529,7 @@ export function GuidedRun() {
         <span style={{fontSize:18}}>{m.icon}</span>
         <div style={{flex:1}}>
           <div style={{fontWeight:700,fontSize:14}}>Durchführung: {ftitle(session.type)}{session.unitId?` · ${unit(session.unitId).name}`:''} · {formatDate(session.date)}</div>
-          <div style={{fontSize:11,opacity:.85}}>{session.type==='tsreview'?'Einheitsleitung':session.type==='gate'?(session.instance||'GL'):formatGremium(session.type)} · Phase {phaseLabel(session.phase, session.type)} · {done} von {flow.length} Schritten</div>
+          <div style={{fontSize:11,opacity:.85}}>{session.type==='tsreview'?'Bereichsleitung':session.type==='gate'?(session.instance||'GL'):formatGremium(session.type)} · Phase {phaseLabel(session.phase, session.type)} · {done} von {flow.length} Schritten</div>
         </div>
         <button onClick={()=>B.setRun(null)} style={{...s.btn('rgba(255,255,255,.2)','white','1px solid rgba(255,255,255,.4)')}}>Unterbrechen</button>
       </div>
@@ -592,7 +593,7 @@ function StepView({ step, session, checks, upS, outputs }) {
           <input placeholder="Kommentar" style={{...inp,padding:'4px 8px',fontSize:11}} value={r.kommentar} onChange={e=>set({kommentar:e.target.value})}/>
         </div>); })}
   </Panel>;
-  if (v === 'tsAppraisal') return <Panel title="Teilstrategie-Reviews der Einheiten würdigen" sub="Einschätzungen der Einheiten und ihre Vorschläge an die GL" right={<UCChip uc="UC1" long/>}>
+  if (v === 'tsAppraisal') return <Panel title="Teilstrategie-Reviews der Bereiche würdigen" sub="Einschätzungen der Bereiche und ihre Vorschläge an die Leitung" right={<UCChip uc="UC1" long/>}>
     {unitsL2().map(u=>{ const r = B.tsReviews.filter(x=>x.unitId===u.id&&x.completedAt).sort((a,b)=>b.completedAt.localeCompare(a.completedAt))[0];
       const note = (ar?.tsAppraisals||[]).find(x=>x.unitId===u.id)?.note || '';
       return (
@@ -608,18 +609,18 @@ function StepView({ step, session, checks, upS, outputs }) {
                 <select value={p.status} onChange={e=>B.setTsReviews(q=>q.map(x=>x.id===r.id?{...x,proposals:x.proposals.map(y=>y.id===p.id?{...y,status:e.target.value}:y)}:x))} style={{...sel,padding:'3px 6px',fontSize:11,fontWeight:700,color:{offen:C.textSoft,angenommen:C.green,abgelehnt:C.coral,veraendert:C.amber}[p.status]}}>
                   <option value="offen">offen</option><option value="angenommen">angenommen</option><option value="veraendert">verändert</option><option value="abgelehnt">abgelehnt</option>
                 </select>
-                <input placeholder="Notiz der GL" defaultValue={p.glNote} onBlur={e=>B.setTsReviews(q=>q.map(x=>x.id===r.id?{...x,proposals:x.proposals.map(y=>y.id===p.id?{...y,glNote:e.target.value}:y)}:x))} style={{...inp,padding:'3px 6px',fontSize:11}}/>
+                <input placeholder="Notiz der Leitung" defaultValue={p.glNote} onBlur={e=>B.setTsReviews(q=>q.map(x=>x.id===r.id?{...x,proposals:x.proposals.map(y=>y.id===p.id?{...y,glNote:e.target.value}:y)}:x))} style={{...inp,padding:'3px 6px',fontSize:11}}/>
               </div>
             ))}
           </>}
-          <input placeholder={`Würdigung der GL für ${u.id}`} defaultValue={note} onBlur={e=>upAR(x=>({tsAppraisals:[...(x.tsAppraisals||[]).filter(y=>y.unitId!==u.id),{unitId:u.id,note:e.target.value}]}))} style={{...inp,padding:'4px 8px',fontSize:11,marginTop:4}}/>
+          <input placeholder={`Würdigung der Leitung für ${u.id}`} defaultValue={note} onBlur={e=>upAR(x=>({tsAppraisals:[...(x.tsAppraisals||[]).filter(y=>y.unitId!==u.id),{unitId:u.id,note:e.target.value}]}))} style={{...inp,padding:'4px 8px',fontSize:11,marginTop:4}}/>
         </div>); })}
   </Panel>;
   if (v === 'deps') return <DepsStep session={session}/>;
   if (v === 'portfolioPriority') return <PortfolioPriority/>;
   if (v === 'portfolioReview') return <PortfolioReview session={session} upS={upS}/>;
-  if (v === 'alignment') return <><div style={{marginBottom:10}}><AlignmentNumbers small/></div><Panel title="Lücken in der Kaskade" right={<UCChip uc="UC1" long/>}><AlignmentCascade/></Panel></>;
-  if (v === 'capacity') return <><Panel title="Kapazität der Einheiten" right={<UCChip uc="UC4" long/>}><UnitLoadPanel/><div style={{marginTop:8}}><CapacityConflicts/></div></Panel><Panel title="Zusagen und Abhängigkeiten"><DepAgendaPanel format="halfyear"/></Panel></>;
+  if (v === 'alignment') return <><div style={{marginBottom:10}}><AlignmentNumbers small/></div><Panel title="Lücken in der Zielkette" right={<UCChip uc="UC1" long/>}><AlignmentCascade/></Panel></>;
+  if (v === 'capacity') return <><Panel title="Kapazität der Bereiche" right={<UCChip uc="UC4" long/>}><UnitLoadPanel/><div style={{marginTop:8}}><CapacityConflicts/></div></Panel><Panel title="Zusagen und Abhängigkeiten"><DepAgendaPanel format="halfyear"/></Panel></>;
   if (v === 'decisions') return <DecisionsStep session={session}/>;
   if (v === 'gates') return <GatesStep session={session}/>;
   if (v === 'balance') return <PortfolioPanel/>;
@@ -627,7 +628,7 @@ function StepView({ step, session, checks, upS, outputs }) {
   if (v === 'expectations') return <ExpectationsStep session={session} ar={ar} upAR={upAR} upS={upS}/>;
   if (v === 'auftraege') return <AuftraegeStep session={session} upS={upS}/>;
   if (v === 'unitStatus') return <UnitStatusStep session={session}/>;
-  if (v === 'agreements') return <Panel title="Zusagen vereinbaren" sub="Abhängigkeiten zwischen Einheiten auf «vereinbart» setzen oder eskalieren" right={<UCChip uc="UC6" long/>}><DepAgendaPanel format={session.type==='monthly'?'monthly':'quarterly'} unitFilter={uid} agreeAll/></Panel>;
+  if (v === 'agreements') return <Panel title="Zusagen vereinbaren" sub="Abhängigkeiten zwischen Bereichen auf «vereinbart» setzen oder eskalieren" right={<UCChip uc="UC6" long/>}><DepAgendaPanel format={session.type==='monthly'?'monthly':'quarterly'} unitFilter={uid} agreeAll/></Panel>;
   if (v === 'tsContrib') { const ts = B.teilstrategien.find(t=>t.unitId===uid);
     return <Panel title="Beiträge zu Jahreszielen bewerten" sub="Wirkung und Relevanz je 1 bis 4" right={<UCChip uc="UC1" long/>}>
       {(ts?.contributions||[]).map(c=>{ const r = (tr?.contributionRatings||[]).find(x=>x.goalId===c.goalId) || { goalId:c.goalId, wirkung:0, relevanz:0, kommentar:'' };
@@ -642,7 +643,7 @@ function StepView({ step, session, checks, upS, outputs }) {
           </div>); })}
     </Panel>; }
   if (v === 'tsInitiatives') { const ts = B.teilstrategien.find(t=>t.unitId===uid); const inis = B.initiatives.filter(i=>ts&&i.tsId===ts.id);
-    return <Panel title="Initiativen einschätzen" right={<UCChip uc="UC1" long/>}>
+    return <Panel title="Vorhaben einschätzen" right={<UCChip uc="UC1" long/>}>
       {inis.map(i=>{ const r = (tr?.initiativeRatings||[]).find(x=>x.initiativeId===i.id) || { initiativeId:i.id, einschaetzung:'', kommentar:'' }; const p = initiativeProgress(i, B.cards);
         const set = (patch) => upTR(x=>({ initiativeRatings:[...(x.initiativeRatings||[]).filter(y=>y.initiativeId!==i.id), { ...r, ...patch }] }));
         return (
@@ -714,7 +715,7 @@ function PortfolioReview({ session, upS }) {
       return <div key={i.id} style={{display:'grid',gridTemplateColumns:'1fr 60px 110px 120px 260px',gap:8,alignItems:'center',padding:'5px 0',borderBottom:`1px solid ${C.border}`}}>
         <span style={{fontSize:12}}>{i.title} <IniStatusBadge status={i.status} small/></span><UnitChip id={i.unitId}/>
         <ProgressBar pct={p.pct} color={C.blue} label={`${p.done}/${p.total}`}/>
-        <span style={{fontSize:10,color:C.textMid}}>{i.kind==='produkt'?`Gate ${i.gate}`:i.kind}{rating?` · Einheit: ${rating.einschaetzung}`:''}</span>
+        <span style={{fontSize:10,color:C.textMid}}>{i.kind==='produkt'?`Gate ${i.gate}`:i.kind}{rating?` · Bereich: ${rating.einschaetzung}`:''}</span>
         <div style={{display:'flex',gap:2}}>{PORTFOLIO_DECISIONS.map(d=><button key={d.id} onClick={()=>upS(x=>({portfolioProposals:{...(x.portfolioProposals||{}),[i.id]:d.id}}))} style={{...s.btn(pp[i.id]===d.id?d.color:C.surface,pp[i.id]===d.id?'white':d.color,`1px solid ${d.color}55`),padding:'2px 6px',fontSize:9}}>{d.label}</button>)}</div>
       </div>; })}
   </Panel>;
@@ -730,8 +731,8 @@ function DecisionsStep({ session }) {
   const extra = [];
   if (session.type === 'annual') {
     extra.push({ id:`hf:${session.id}`, title:'Handlungsfelder bestätigen bzw. anpassen', source:'Jahresbilanz', type:'teilstrategie', instance:'GL', useCase:'UC5', options:['bestätigen wie beurteilt','mit Anpassungen bestätigen'] });
-    extra.push({ id:`ziele:${session.id}`, title:'Jahresziele für das Planungsjahr verabschieden', source:'Strategiereview', type:'ziel', instance:'GL', useCase:'UC5', options:['verabschieden','mit Änderungen verabschieden'] });
-    extra.push({ id:`leit:${session.id}`, title:`Leitgedanke «${B.strategy.leitgedanke}»`, source:'Strategiereview', type:'sonstiges', instance:'GL', useCase:'UC5', options:['beibehalten','neu formulieren'] });
+    extra.push({ id:`ziele:${session.id}`, title:'Ziele für das Planungsjahr verabschieden', source:'Strategie-Quartal', type:'ziel', instance:'GL', useCase:'UC5', options:['verabschieden','mit Änderungen verabschieden'] });
+    extra.push({ id:`leit:${session.id}`, title:`Leitgedanke «${B.strategy.leitgedanke}»`, source:'Strategie-Quartal', type:'sonstiges', instance:'GL', useCase:'UC5', options:['beibehalten','neu formulieren'] });
     (B.strategy.budgetRequests || []).forEach(b => extra.push({ id:`budget:${b.id}:${session.id}`, title:`Budgetantrag ${b.title} (${fmtNum(b.amount)} kCHF)`, source:`Budgetanträge ${hf(b.hf).short}`, type:'budget', amount:b.amount, context:{ amount:b.amount, hf:b.hf }, instance:'GL', useCase:'UC5', options:['in den Budgetprozess übergeben','kürzen','zurückstellen'] }));
     B.tsReviews.flatMap(r => (r.proposals || []).filter(p => ['angenommen','veraendert'].includes(p.status)).map(p => ({ r, p }))).forEach(({ r, p }) => extra.push({ id:`propumsetzen:${p.id}`, title:`Vorschlag ${r.unitId} umsetzen: ${p.text}`, source:`Teilstrategie-Review ${r.unitId}`, type: p.kind === 'ressource' ? 'ressource' : p.kind === 'initiative' ? 'freigabe' : 'teilstrategie', instance:'GL', unitId:r.unitId, useCase:'UC1', context:{ proposalId:p.id, unitId:r.unitId }, options:['umsetzen','umsetzen mit Änderungen'] }));
   }
@@ -766,18 +767,18 @@ function ExpectationsStep({ session, ar, upAR, upS }) {
     upS(x => ({ followUps:[...(x.followUps || []), ...unitsL2().map(u => ({ id:`fu-ts-${u.id}-${Date.now()}`, kind:'auftrag', text:`Teilstrategie gemäss Beschlüssen und Prüfaufträgen überarbeiten und vorlegen`, ownerUnit:u.id, owner:u.lead, dueDate:addDays(session.date, TS_PHASE_DAYS), status:'offen' }))] }));
   };
   return <>
-    <Panel title="Erwartungen je Einheit" sub="«Was wir von Einheit X im nächsten Jahr erwarten» – erscheint als Kopfzeile ihrer Teilstrategie" right={<UCChip uc="UC6" long/>}>
+    <Panel title="Erwartungen je Bereich" sub="«Was wir von Bereich X im nächsten Jahr erwarten» – erscheint als Kopfzeile ihrer Teilstrategie" right={<UCChip uc="UC6" long/>}>
       {unitsL2().map(u=>{ const e = (ar?.expectations||[]).find(x=>x.unitId===u.id)?.text || '';
         return <div key={u.id} style={{display:'grid',gridTemplateColumns:'60px 1fr',gap:8,alignItems:'center',marginBottom:6}}><UnitChip id={u.id}/>
           <input placeholder={`Was wir von ${u.name} im nächsten Jahr erwarten`} defaultValue={e} onBlur={ev=>upAR(x=>({expectations:[...(x.expectations||[]).filter(y=>y.unitId!==u.id),{unitId:u.id,text:ev.target.value}]}))} style={{...inp,fontSize:12}}/></div>; })}
     </Panel>
-    <Panel title={`Prüfaufträge an Einheiten (${pa.length})`} sub="Entstehen aus strategischen Abhängigkeiten. Die Einheiten verknüpfen betroffene Vorhaben in ihrer Teilstrategie.">
+    <Panel title={`Prüfaufträge an Bereiche (${pa.length})`} sub="Entstehen aus strategischen Abhängigkeiten. Die Bereiche verknüpfen betroffene Vorhaben in ihrer Teilstrategie.">
       {pa.length===0&&<div style={{fontSize:11,color:C.textSoft}}>Keine. Strategische Abhängigkeiten im Schritt «Abhängigkeiten» erfassen.</div>}
       {pa.map(p=><div key={p.dep.id+p.unitId} style={{fontSize:12,marginBottom:3}}><UnitChip id={p.unitId}/> Strategische Abhängigkeit zu «{p.other.title}» ({DEP_TYPES[p.dep.type]?.label}) · {p.open?<span style={{color:C.coral}}>offen</span>:<span style={{color:C.green}}>bearbeitet</span>}</div>)}
     </Panel>
-    <Panel title="Teilstrategie-Phase" sub={`4 bis 6 Wochen nach dem Strategiereview: Einheiten überarbeiten ihre Teilstrategien (bis ${formatShort(addDays(session.date, TS_PHASE_DAYS))})`}>
-      {started?<div style={{fontSize:12,color:C.green}}>✓ Gestartet am {formatShort(started)}. Aufträge an alle Einheiten erzeugt.</div>
-        :<button onClick={start} style={{...s.btn(C.green),fontWeight:700}}>Teilstrategie-Phase starten und Einheiten beauftragen</button>}
+    <Panel title="Teilstrategie-Phase" sub={`4 bis 6 Wochen nach dem Strategie-Quartal: Bereiche überarbeiten ihre Teilstrategien (bis ${formatShort(addDays(session.date, TS_PHASE_DAYS))})`}>
+      {started?<div style={{fontSize:12,color:C.green}}>✓ Gestartet am {formatShort(started)}. Aufträge an alle Bereiche erzeugt.</div>
+        :<button onClick={start} style={{...s.btn(C.green),fontWeight:700}}>Teilstrategie-Phase starten und Bereiche beauftragen</button>}
     </Panel>
   </>;
 }
@@ -789,7 +790,7 @@ function AuftraegeStep({ session, upS }) {
   const add = () => { if (!f.text.trim()) return; upS(x => ({ followUps:[...(x.followUps || []), { id:`fu${Date.now()}`, kind:'auftrag', text:f.text.trim(), ownerUnit:f.ownerUnit, owner:unit(f.ownerUnit).lead, dueDate:f.dueDate, status:'offen' }] })); setF({ ...f, text:'' }); };
   const report = () => {
     const txt = buildBoardReport({ period:`${ftitle(session.type)} ${formatShort(session.date)}`, todayISO:B.todayISO, annualStrategy:B.strategy, initiatives:B.initiatives, cards:B.cards, kpis:B.kpis, review:null, ressorts:B.ressorts, scores:[] });
-    B.createDecision({ id:`bericht:${session.id}`, title:'Halbjahresbericht an den Verwaltungsrat', source:'Halbjahres-Review', type:'sonstiges' }, { type:'sonstiges', proposalText:txt.slice(0, 400), decisionText:'Halbjahresbericht an den VR freigegeben', option:'freigeben', owner:'CEO', dueDate:addDays(B.todayISO, 14), kind:'beschluss', deviation:'' }, session, 'GL', { ok:true });
+    B.createDecision({ id:`bericht:${session.id}`, title:'Halbjahresbericht an den Verwaltungsrat', source:'Portfolio-Quartal', type:'sonstiges' }, { type:'sonstiges', proposalText:txt.slice(0, 400), decisionText:'Halbjahresbericht an den VR freigegeben', option:'freigeben', owner:'CEO', dueDate:addDays(B.todayISO, 14), kind:'beschluss', deviation:'' }, session, 'GL', { ok:true });
   };
   return <Panel title="Aufträge festhalten" sub="Jeder Auftrag mit Verantwortung und Datum" right={<UCChip uc="UC6" long/>}>
     <div style={{display:'grid',gridTemplateColumns:'1fr 90px 140px 110px',gap:6,marginBottom:10}}>
@@ -812,7 +813,7 @@ function UnitStatusStep({ session }) {
   const add = (i) => { const text = (g[i.id] || '').trim(); if (!text) return; B.setInitiatives(p => p.map(x => x.id === i.id ? { ...x, guidance:[...(x.guidance || []), { date:B.todayISO, text, by:SESSION_INSTANCE[session.type] === 'GL' ? 'GL' : session.unitId }] } : x)); setG({ ...g, [i.id]:'' }); };
   if (['monthly', 'weekly'].includes(session.type)) {
     const cards = B.cards.filter(c => c.col !== 'done' && (!session.unitId || c.unitId === session.unitId));
-    return <Panel title="Stand der Massnahmen" right={<UCChip uc="UC2" long/>}>
+    return <Panel title="Stand der Aufgaben" right={<UCChip uc="UC2" long/>}>
       {cards.map(c=><div key={c.id} onClick={()=>openItem({kind:'massnahme',id:c.id})} style={{display:'flex',gap:8,alignItems:'center',padding:'4px 0',borderBottom:`1px solid ${C.border}`,cursor:'pointer',fontSize:12}}>
         <PersonAvatar id={c.owner} size={18}/><span style={{flex:1}}>{c.title}</span><span style={{fontSize:10,color:C.textSoft}}>{c.col}</span>
         {B.A.delay.delayed.has(c.id)&&<span style={s.tag(C.coral,C.coralP)}>⏰ verzögert</span>}{B.A.delay.affected.has(c.id)&&<span style={s.tag(C.amber,C.amberP)}>⚠ betroffen</span>}
@@ -820,7 +821,7 @@ function UnitStatusStep({ session }) {
     </Panel>;
   }
   return <>{units.map(u=>{ const r = B.ressorts[u.id] || {}; const inis = B.initiatives.filter(i=>i.unitId===u.id&&!['abgeschlossen','gestoppt'].includes(i.status));
-    return <Panel key={u.id} title={`${u.name}`} sub={`Ressort-Update: ${r.highlights||'–'}`} color={u.color} right={<UCChip uc="UC2" long/>}>
+    return <Panel key={u.id} title={`${u.name}`} sub={`Bereichsbericht: ${r.highlights||'–'}`} color={u.color} right={<UCChip uc="UC2" long/>}>
       {inis.map(i=>{ const p = initiativeProgress(i, B.cards); const gl = (i.guidance||[]).at(-1);
         return <div key={i.id} style={{display:'grid',gridTemplateColumns:'1fr 100px 1fr 1fr 80px',gap:6,alignItems:'center',padding:'4px 0',borderBottom:`1px solid ${C.border}`}}>
           <span style={{fontSize:12}}>{i.title}</span><ProgressBar pct={p.pct} color={C.blue} label={`${p.done}/${p.total}`}/>
@@ -836,8 +837,8 @@ function TsProposals({ session, tr, upTR }) {
   const [f, setF] = useState({ kind:'beitrag', text:'' });
   const out = B.A.list.filter(d => d.active && d.fromUnit === session.unitId && d.crossUnit);
   const add = (p) => upTR(x => ({ proposals:[...(x.proposals || []), { id:`pr-${session.unitId}-${Date.now()}`, status:'offen', glNote:'', ...p }] }));
-  const KINDS = { beitrag:'Beitrag anpassen', initiative:'Initiative stoppen oder neu', ressource:'Ressourcenbedarf', abhaengigkeit:'Abhängigkeit eskalieren' };
-  return <Panel title="Vorschläge an die GL" sub="Werden im Strategiereview im Schritt «Teilstrategie-Reviews würdigen» angezeigt und erhalten dort einen Status" right={<UCChip uc="UC1" long/>}>
+  const KINDS = { beitrag:'Beitrag anpassen', initiative:'Vorhaben stoppen oder neu', ressource:'Ressourcenbedarf', abhaengigkeit:'Abhängigkeit eskalieren' };
+  return <Panel title="Vorschläge an die Leitung" sub="Werden im Strategie-Quartal im Schritt «Teilstrategie-Reviews würdigen» angezeigt und erhalten dort einen Status" right={<UCChip uc="UC1" long/>}>
     <div style={{display:'grid',gridTemplateColumns:'200px 1fr 110px',gap:6,marginBottom:10}}>
       <select value={f.kind} onChange={e=>setF({...f,kind:e.target.value})} style={sel}>{Object.entries(KINDS).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
       <input placeholder="Vorschlag" value={f.text} onChange={e=>setF({...f,text:e.target.value})} style={inp}/>

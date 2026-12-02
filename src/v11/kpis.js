@@ -4,7 +4,7 @@
 // Ampel:
 //   higher   → grün ab target, gelb ab warn, sonst rot
 //   lower    → grün bis target, gelb bis warn, sonst rot
-//   corridor → grün zwischen target und targetMax, gelb bis «warn» Einheiten ausserhalb, sonst rot
+//   corridor → grün zwischen target und targetMax, gelb bis «warn» Bereiche ausserhalb, sonst rot
 // trend: 6 Monatswerte, ältester zuerst, letzter = aktueller Monat
 
 // owner ist ein Bereich (oder «alle»). laterOwner: Bereich, der die Kennzahl später übernimmt.

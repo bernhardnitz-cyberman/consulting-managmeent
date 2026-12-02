@@ -30,7 +30,7 @@ export const INIT_ADMIN = {
   // Verteilung der Optionen nach Ambition, Referenzwert 70-20-10
   pipeline: { ...DEFAULT_PIPELINE_SETTINGS, target:{ kern:75, angrenzend:20, transformativ:5 }, criteria:DEFAULT_GATE_CRITERIA, reviewers:DEFAULT_REVIEWERS },
 };
-const SWIM_MODE_LABELS = { entscheid:'Entscheidungsmodus', einheit:'Einheit', hf:'Handlungsfeld' };
+const SWIM_MODE_LABELS = { entscheid:'Entscheidungsmodus', einheit:'Bereich', hf:'Handlungsfeld' };
 
 // Hält gespeicherte Einstellungen (auch aus v9) mit neuen Feldern in Einklang
 export function normalizeAdmin(a) {
@@ -82,15 +82,15 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
       <span style={{fontSize:11,color:C.textSoft}}>{dAdmin.expertMode?'ein: alle Funktionen aus v10 sichtbar (Teilstrategien, Swimlanes, Gates, Qualitätscheck, Kapazitätskategorien)':'aus: die einfache Demo mit fünf Ansichten'}</span>
     </label>
     <div style={{marginBottom:16}}>
-      <SegTabs value={tab} onChange={setTab} tabs={[['rhythmus','🔄 Rhythmus & Gremien'],['org','🏢 Organisation'],['caps','🧱 Capabilities'],['kpi','📊 KPIs'],['wip','🚦 WIP-Limits'],['regeln','🔗 Regeln'],['kompetenzen','⚖️ Kompetenzen'],['pipeline','🧪 Pipeline'],['score','⭐ Score'],['demo','🧪 Demo']]}/>
+      <SegTabs value={tab} onChange={setTab} tabs={[['rhythmus','🔄 Rhythmus & Gremien'],['org','🏢 Organisation'],['caps','🧱 Capabilities'],['kpi','📊 Kennzahlen'],['wip','🚦 WIP-Limits'],['regeln','🔗 Regeln'],['kompetenzen','⚖️ Kompetenzen'],['pipeline','🧪 Pipeline'],['score','⭐ Score'],['demo','🧪 Demo']]}/>
     </div>
 
     {tab==='rhythmus'&&(<>
       <Hint>Lage der grossen Formate im Jahr. Jedes Quartal hat genau ein grosses Format. Die Monate sind auf das jeweilige Quartal beschränkt.</Hint>
       <label style={{...row,cursor:'pointer',marginBottom:12}}>
         <input type="checkbox" checked={dCad.replaceQuarterly} onChange={e=>setCad(p=>({...p,replaceQuarterly:e.target.checked}))}/>
-        <span style={{flex:1,fontSize:12,fontWeight:600}}>Formate ersetzen Quartals-Workshop</span>
-        <span style={{fontSize:11,color:C.textSoft}}>{dCad.replaceQuarterly?'ja: 1 Strategie + 1 Halbjahr + 2 Quartale pro Jahr':'nein: grosse Formate zusätzlich zum Quartals-Workshop'}</span>
+        <span style={{flex:1,fontSize:12,fontWeight:600}}>Formate ersetzen Quartal</span>
+        <span style={{fontSize:11,color:C.textSoft}}>{dCad.replaceQuarterly?'ja: 1 Strategie + 1 Halbjahr + 2 Quartale pro Jahr':'nein: grosse Formate zusätzlich zum Quartal'}</span>
       </label>
       <div style={{display:'flex',flexDirection:'column',gap:6}}>
         {dCad.slots.map((sl,i)=>(
@@ -105,16 +105,16 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
           </div>
         ))}
       </div>
-      {annualCount!==1&&<div style={{fontSize:11,color:C.coral,marginTop:6}}>Hinweis: {annualCount===0?'Kein':'Mehr als ein'} Jahres-Strategiereview geplant. Empfohlen ist genau einer.</div>}
+      {annualCount!==1&&<div style={{fontSize:11,color:C.coral,marginTop:6}}>Hinweis: {annualCount===0?'Kein':'Mehr als ein'} Strategie-Quartal geplant. Empfohlen ist genau einer.</div>}
       <H>Formate und Gremien</H>
       <Hint>Je Format ein frei benennbares Gremium. Reine Beschriftung: So lässt sich zeigen, dass ein bestehendes Gremium (z. B. «Strategiekreis» oder «Projektboard») einem Format entspricht.</Hint>
       <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:10}}>
         {FORMAT_ORDER.map(t=>(
-          <div key={t}><label style={s.label}>{FORMAT_META[t].icon} {dCad.titles?.[t]||FORMAT_META[t].label} · trägt {FORMAT_META[t].tiers.map(x=>`E${x}`).join('+')}</label>
+          <div key={t}><label style={s.label}>{FORMAT_META[t].icon} {dCad.titles?.[t]||FORMAT_META[t].label} </label>
             <input style={inp} value={dCad.gremien?.[t]??DEFAULT_GREMIEN[t]} onChange={e=>setCad(p=>({...p,gremien:{...(p.gremien||{}),[t]:e.target.value}}))}/></div>
         ))}
       </div>
-      <label style={{...row,cursor:'pointer',marginBottom:6}}><input type="checkbox" checked={!!dAdmin.rules?.glMonthly} onChange={e=>upd('rules','glMonthly',e.target.checked)}/><span style={{flex:1,fontSize:12,fontWeight:600}}>Zusätzliches kurzes GL-Monatstreffen</span><span style={{fontSize:11,color:C.textSoft}}>nur aggregierte Ressort-Updates und eskalierte Abhängigkeiten</span></label>
+      <label style={{...row,cursor:'pointer',marginBottom:6}}><input type="checkbox" checked={!!dAdmin.rules?.glMonthly} onChange={e=>upd('rules','glMonthly',e.target.checked)}/><span style={{flex:1,fontSize:12,fontWeight:600}}>Zusätzliches kurzes GL-Monthly</span><span style={{fontSize:11,color:C.textSoft}}>nur aggregierte Bereichsberichte und eskalierte Abhängigkeiten</span></label>
       <label style={{...row,cursor:'pointer'}}><input type="checkbox" checked={!!dAdmin.rules?.perspectiveEnabled} onChange={e=>upd('rules','perspectiveEnabled',e.target.checked)}/><span style={{flex:1,fontSize:12,fontWeight:600}}>Perspektiven-Schalter in der Kopfzeile</span><span style={{fontSize:11,color:C.textSoft}}>Filter, keine Berechtigung</span></label>
       <H>Titel der Formate (Agenda, Protokolle, Verlauf, Kalender)</H>
       <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8}}>
@@ -126,8 +126,8 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
     </>)}
 
     {tab==='org'&&(<>
-      <H>Einheiten</H>
-      <Hint>Einheiten sind Stammdaten. Ebene 1 = Gremium der Gesamtstrategie (genau eines empfohlen), Ebene 2 = Einheit mit Teilstrategie. Kapazität in FTE je Periode, Grundlage für Auslastung und Eskalation.</Hint>
+      <H>Bereiche</H>
+      <Hint>Bereiche sind Stammdaten. Ebene 1 = Gremium der Gesamtstrategie (genau eines empfohlen), Ebene 2 = Bereich mit Teilstrategie. Kapazität in Stellen je Periode, Grundlage für Auslastung und Eskalation.</Hint>
       {dOrg.units.map((u,i)=>{ const used = usage.units?.[u.id] || 0; return (
         <div key={i} style={{...row,marginBottom:6}}>
           <div style={{width:70}}><input style={{...inp,padding:'5px 6px',fontWeight:700,borderColor:unitErrors[i]?C.coral:C.border}} disabled={used>0} value={u.id} onChange={e=>setUnit(i,{id:e.target.value.toUpperCase()})}/>{unitErrors[i]&&<div style={{fontSize:9,color:C.coral}}>{unitErrors[i]}</div>}</div>
@@ -138,9 +138,9 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
           <input type="number" step="0.5" min="0" title="Kapazität FTE" style={{...inp,width:70,padding:'5px 6px',textAlign:'right'}} value={u.capacityFte??0} onChange={e=>setUnit(i,{capacityFte:Number(e.target.value)||0})}/><span style={{fontSize:10,color:C.textSoft}}>FTE</span>
           <button disabled={used>0} title={used>0?`${used} Verweise`:'entfernen'} onClick={()=>setOrg(o=>({...o,units:o.units.filter((_,j)=>j!==i)}))} style={{background:'none',border:`1px solid ${C.border}`,borderRadius:5,cursor:used>0?'not-allowed':'pointer',color:used>0?C.border:C.textSoft,padding:'2px 8px'}}>×</button>
         </div>); })}
-      <button onClick={()=>setOrg(o=>({...o,units:[...o.units,{id:'',name:'',kind:'ressort',level:2,lead:o.persons[0]?.id,capacityFte:5}]}))} style={{...s.btn(C.bg,C.textMid,`1px dashed ${C.border}`),padding:'4px 10px',fontSize:11}}>+ Einheit</button>
+      <button onClick={()=>setOrg(o=>({...o,units:[...o.units,{id:'',name:'',kind:'ressort',level:2,lead:o.persons[0]?.id,capacityFte:5}]}))} style={{...s.btn(C.bg,C.textMid,`1px dashed ${C.border}`),padding:'4px 10px',fontSize:11}}>+ Bereich</button>
       <H>Personen</H>
-      <Hint>Personen gehören zu Einheiten. GL-Mitglieder (GL) bilden das Gremium für Qualitätscheck und Ziel-Abfrage. Kürzel (2–4 Grossbuchstaben) mit Verweisen sind gesperrt. ⭐ = moderiert die Formate.</Hint>
+      <Hint>Personen gehören zu Bereiche. Leitungsmitglieder (GL) bilden das Gremium für Qualitätscheck und Ziel-Abfrage. Kürzel (2–4 Grossbuchstaben) mit Verweisen sind gesperrt. ⭐ = moderiert die Formate.</Hint>
       {dOrg.persons.map((p,i)=>{
         const used = usage.persons[p.id] || 0;
         return (
@@ -178,7 +178,7 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
     </>)}
 
     {tab==='caps'&&(<>
-      <Hint>Capabilities als Stammdaten. Initiativen referenzieren 1–3 davon als «baut auf» oder «nutzt». Die Heatmap im Halbjahr markiert Capabilities, die viele nutzen, aber keine aufbaut.</Hint>
+      <Hint>Capabilities als Stammdaten. Vorhaben referenzieren 1–3 davon als «baut auf» oder «nutzt». Die Heatmap im Halbjahr markiert Capabilities, die viele nutzen, aber keine aufbaut.</Hint>
       {dOrg.capabilities.map((c,i)=>(
         <div key={c.id} style={{...row,marginBottom:6}}>
           <span style={{width:50,fontSize:11,color:C.textSoft}}>{c.id}</span>
@@ -195,8 +195,8 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
         <div style={row}><span style={{flex:1,fontSize:12}}>«gefährdet», wenn Fälligkeit näher als … Tage (und nicht vereinbart)</span><input type="number" min="1" style={num} value={dAdmin.rules.riskDays} onChange={e=>upd('rules','riskDays',parseInt(e.target.value)||21)}/></div>
         <div style={row}><span style={{flex:1,fontSize:12}}>Zeitregel: offen seit mehr als … Wochen → eine Ebene höher sichtbar</span><input type="number" min="1" style={num} value={dAdmin.rules.staleWeeks} onChange={e=>upd('rules','staleWeeks',parseInt(e.target.value)||4)}/></div>
         <div style={row}><span style={{flex:1,fontSize:12}}>Periode für Kapazität und Eskalation</span><select style={{...inp,width:140}} value={dAdmin.rules.capPeriod} onChange={e=>upd('rules','capPeriod',e.target.value)}><option value="quarter">Quartal</option><option value="month">Monat</option></select></div>
-        <label style={{...row,cursor:'pointer'}}><input type="checkbox" checked={!!dAdmin.rules.nachhaltigkeitRule} onChange={e=>upd('rules','nachhaltigkeitRule',e.target.checked)}/><span style={{flex:1,fontSize:12}}>Nachhaltigkeits-Check: jede Teilstrategie braucht mindestens eine Initiative oder Massnahme mit 🌱</span></label>
-        <div style={row}><span style={{flex:1,fontSize:12}}>Capability-Heatmap: markieren ab … nutzenden Initiativen ohne Aufbau</span><input type="number" min="1" style={num} value={dAdmin.rules.capThreshold} onChange={e=>upd('rules','capThreshold',parseInt(e.target.value)||2)}/></div>
+        <label style={{...row,cursor:'pointer'}}><input type="checkbox" checked={!!dAdmin.rules.nachhaltigkeitRule} onChange={e=>upd('rules','nachhaltigkeitRule',e.target.checked)}/><span style={{flex:1,fontSize:12}}>Nachhaltigkeits-Check: jede Teilstrategie braucht mindestens ein Vorhaben oder Aufgabe mit 🌱</span></label>
+        <div style={row}><span style={{flex:1,fontSize:12}}>Capability-Heatmap: markieren ab … nutzenden Vorhaben ohne Aufbau</span><input type="number" min="1" style={num} value={dAdmin.rules.capThreshold} onChange={e=>upd('rules','capThreshold',parseInt(e.target.value)||2)}/></div>
       </div>
     </>)}
 
@@ -219,7 +219,7 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
       <Hint>Alle Werte sind fiktiv. Ampel: «höher» grün ab Ziel, gelb ab Schwelle; «tiefer» grün bis Ziel, gelb bis Schwelle; «Korridor» grün zwischen Ziel und Ziel max., gelb bis Schwelle (Abstand) ausserhalb. Trend: 6 Monatswerte, kommagetrennt.</Hint>
       <div style={{overflowX:'auto'}}>
         <table style={{borderCollapse:'collapse',fontSize:11,minWidth:980}}>
-          <thead><tr style={{background:C.bg}}>{['','Bezeichnung','Einheit','Ressort','Richtung','Ist','Ziel','Ziel max.','Schwelle','Trend (6 Mte.)','Haupt'].map(h=><th key={h} style={{textAlign:'left',padding:'6px',fontSize:10,color:C.textSoft}}>{h}</th>)}</tr></thead>
+          <thead><tr style={{background:C.bg}}>{['','Bezeichnung','Bereich','Ressort','Richtung','Ist','Ziel','Ziel max.','Schwelle','Trend (6 Mte.)','Haupt'].map(h=><th key={h} style={{textAlign:'left',padding:'6px',fontSize:10,color:C.textSoft}}>{h}</th>)}</tr></thead>
           <tbody>{dKpis.map((k,i)=>{
             const st = kpiStatus({...k,actual:Number(k.actual),target:Number(k.target),warn:Number(k.warn),targetMax:Number(k.targetMax)});
             const dot = { green:C.green, amber:C.amber, red:C.coral }[st];

@@ -6,19 +6,19 @@ import {
 
 // ══ STEUERUNGSRHYTHMUS: fünf Formate ═════════════════════════════
 export const FORMAT_META = {
-  annual:    { label:'Jahres-Strategiereview', short:'Strategie',  icon:'🧭', color:C.navy,   pale:C.navyP,   freq:'1× jährlich',  duration:'2 Tage (Klausur)', question:'Stimmt unsere Richtung noch?',                              level:'Handlungsfelder, Jahresziele, Leitgedanke', view:'year', tiers:[1], participants:'GL, optional Einheitsleitungen an Tag 2', question2:'Welche Handlungsfelder bedingen einander?' },
-  halfyear:  { label:'Halbjahres-Review',      short:'Halbjahr',   icon:'⚖️', color:C.violet, pale:C.violetP, freq:'2× jährlich',  duration:'1 Tag',            question:'Ist unser Portfolio richtig priorisiert und finanziert?', level:'Initiativen-Portfolio, Ressourcen',         view:'halfyear', tiers:[1], participants:'GL, Einheitsleitungen', question2:'Ist das Portfolio über alle Einheiten richtig priorisiert und finanziert?' },
-  quarterly: { label:'Quartals-Workshop',      short:'Quartal',    icon:'🗓', color:C.teal,   pale:C.tealP,   freq:'4× jährlich',  duration:'1 bis 2 Tage',     question:'Was steuern wir im nächsten Quartal?',                    level:'Initiativen → Massnahmen',                  view:'quarterly', tiers:[1,2], participants:'GL, Einheitsleitungen', question2:'Wer liefert wem?' },
-  monthly:   { label:'Monatstreffen',          short:'Monat',      icon:'📋', color:C.blue,   pale:C.blueP,   freq:'monatlich',    duration:'½ bis 1 Tag',      question:'Was planen wir diesen Monat?',                            level:'Massnahmen, Kapazität',                     view:'monthly', tiers:[2], participants:'Einheitsleitung, Massnahmenverantwortliche', question2:'Was brauchen wir von anderen?' },
-  weekly:    { label:'Wochenrunde',            short:'Woche',      icon:'⚡', color:C.amber,  pale:C.amberP,  freq:'wöchentlich',  duration:'2 Stunden',        question:'Was läuft, was blockiert?',                               level:'Aktivitäten',                               view:'weekly', tiers:[3], participants:'Teams', question2:'Blocker erfassen, Typ und Ziel zuordnen' },
+  annual:    { label:'Strategie-Quartal', short:'Strategie',  icon:'🧭', color:C.navy,   pale:C.navyP,   freq:'1× jährlich',  duration:'2 Tage (Klausur)', question:'Stimmt unsere Richtung noch?',                              level:'Handlungsfelder, Ziele, Leitgedanke', view:'year', tiers:[1], participants:'GL, optional Bereichsleitungen an Tag 2', question2:'Welche Handlungsfelder bedingen einander?' },
+  halfyear:  { label:'Portfolio-Quartal',      short:'Halbjahr',   icon:'⚖️', color:C.violet, pale:C.violetP, freq:'2× jährlich',  duration:'1 Tag',            question:'Ist unser Portfolio richtig priorisiert und finanziert?', level:'Vorhaben-Portfolio, Ressourcen',         view:'halfyear', tiers:[1], participants:'GL, Bereichsleitungen', question2:'Ist das Portfolio über alle Bereiche richtig priorisiert und finanziert?' },
+  quarterly: { label:'Quartal',      short:'Quartal',    icon:'🗓', color:C.teal,   pale:C.tealP,   freq:'4× jährlich',  duration:'1 bis 2 Tage',     question:'Was steuern wir im nächsten Quartal?',                    level:'Vorhaben → Aufgaben',                  view:'quarterly', tiers:[1,2], participants:'GL, Bereichsleitungen', question2:'Wer liefert wem?' },
+  monthly:   { label:'Monthly',          short:'Monat',      icon:'📋', color:C.blue,   pale:C.blueP,   freq:'monatlich',    duration:'½ bis 1 Tag',      question:'Was planen wir diesen Monat?',                            level:'Aufgaben, Kapazität',                     view:'monthly', tiers:[2], participants:'Bereichsleitung, Massnahmenverantwortliche', question2:'Was brauchen wir von anderen?' },
+  weekly:    { label:'Weekly',            short:'Woche',      icon:'⚡', color:C.amber,  pale:C.amberP,  freq:'wöchentlich',  duration:'2 Stunden',        question:'Was läuft, was blockiert?',                               level:'Checklistenpunkte',                               view:'weekly', tiers:[3], participants:'Teams', question2:'Blocker erfassen, Typ und Ziel zuordnen' },
 };
-// Teilstrategie-Review je Einheit (Paket F), kein Slot im Jahreskalender
-FORMAT_META.tsreview = { label:'Teilstrategie-Review', short:'TS-Review', icon:'🧩', color:C.green, pale:C.greenP, freq:'1× jährlich je Einheit', duration:'½ Tag', question:'Wirkt unsere Übersetzung der Strategie?', level:'Teilstrategie, Initiativen', view:'formate', tiers:[2], participants:'Einheitsleitung', question2:'Was schlagen wir der GL vor?' };
+// Teilstrategie-Review je Bereich (Paket F), kein Slot im Jahreskalender
+FORMAT_META.tsreview = { label:'Teilstrategie-Review', short:'TS-Review', icon:'🧩', color:C.green, pale:C.greenP, freq:'1× jährlich je Bereich', duration:'½ Tag', question:'Wirkt unsere Übersetzung der Strategie?', level:'Teilstrategie, Vorhaben', view:'formate', tiers:[2], participants:'Bereichsleitung', question2:'Was schlagen wir der Leitung vor?' };
 export const FORMAT_ORDER = ['annual', 'halfyear', 'quarterly', 'monthly', 'weekly'];
 export const BIG_FORMATS = ['annual', 'halfyear', 'quarterly'];
 
 export const DEFAULT_TITLES = Object.fromEntries(FORMAT_ORDER.map(t => [t, FORMAT_META[t].label]));
-export const DEFAULT_GREMIEN = { annual:'Geschäftsleitung', halfyear:'Geschäftsleitung', quarterly:'GL und Einheitsleitungen', monthly:'Einheitsleitung', weekly:'Team' };
+export const DEFAULT_GREMIEN = { annual:'Leitung', halfyear:'Leitung', quarterly:'Leitung und Bereichsleitungen', monthly:'Bereichsleitung', weekly:'Team' };
 
 export const DEFAULT_CADENCE = {
   replaceQuarterly: true,
@@ -56,7 +56,7 @@ export function formatsInQuarter(cadence, q) {
   return cadence.replaceQuarterly ? [slot.type] : [slot.type, 'quarterly'];
 }
 
-// Wird der Quartals-Workshop in diesem Quartal ersetzt? → liefert den Slot, sonst null
+// Wird der Quartal in diesem Quartal ersetzt? → liefert den Slot, sonst null
 export function replacedBy(cadence, q) {
   const slot = slotForQuarter(cadence, q);
   if (!cadence.replaceQuarterly || !slot || slot.type === 'quarterly') return null;
@@ -91,14 +91,14 @@ export function lastEvents(cadence, iso, types, n = 2) {
   return eventsAround(cadence, iso).filter(e => list.includes(e.type) && e.date < iso).slice(-n);
 }
 
-// Halbjahres-Entscheide finden im Halbjahres-Review statt – und, wenn ersetzt wird,
-// auch im Jahres-Strategiereview (zweites Halbjahr fällt mit der Strategie zusammen).
+// Halbjahres-Entscheide finden im Portfolio-Quartal statt – und, wenn ersetzt wird,
+// auch im Strategie-Quartal (zweites Halbjahr fällt mit der Strategie zusammen).
 export function portfolioReviewTypes(cadence) { return cadence.replaceQuarterly ? ['halfyear', 'annual'] : ['halfyear']; }
 
 export function periodOfEvent(e) { return `H${e.quarter <= 2 ? 1 : 2} ${fiscalYearOfEvent(e)}`; }
 function fiscalYearOfEvent(e) { return fiscalYearOf(e.date); }
 
-// Planungsjahr: Jahr, für das der letzte Strategiereview die Ziele gesetzt hat
+// Planungsjahr: Jahr, für das der letzte Strategie-Quartal die Ziele gesetzt hat
 export function planningYear(cadence, iso) {
   const annual = cadence.slots.find(sl => sl.type === 'annual');
   const fy = fiscalYearOf(iso);
@@ -106,14 +106,14 @@ export function planningYear(cadence, iso) {
   return fiscalIndex(monthOf(iso)) >= fiscalIndex(annual.month) ? fy + 1 : fy;
 }
 
-// Monat im Kalender: welche Formate? Monatstreffen wird in Monaten mit grossem Format integriert.
+// Monat im Kalender: welche Formate? Monthly wird in Monaten mit grossem Format integriert.
 export function monthFormats(cadence, fiscalYear, month) {
   const big = yearEvents(cadence, fiscalYear).filter(e => e.month === month).map(e => e.type);
   return { big, monthlyIntegrated: big.length > 0 };
 }
 
 
-// Teilstrategie-Phase (6.2): 4 bis 6 Wochen nach dem Jahres-Strategiereview
+// Teilstrategie-Phase (6.2): 4 bis 6 Wochen nach dem Strategie-Quartal
 export function tsPhaseMonths(cadence) {
   const a = cadence.slots.find(sl => sl.type === 'annual');
   if (!a) return [];

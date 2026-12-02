@@ -163,7 +163,7 @@ function heute(T, cadence, d, m, nq, Q, Qprev, Qprev2) {
       description:'Weekly-Termin für die Tandem-Abstimmung' }),
   ];
 
-  // Beschlussbedarfe der Bereiche (Ressort-Updates). Instanz ergibt sich aus Typ und Stufe.
+  // Beschlussbedarfe der Bereiche (Bereichsberichte). Instanz ergibt sich aus Typ und Stufe.
   const ressorts = {
     GL:{ period:monthKey(T), status:'amber', highlights:'Management-OS in beiden Bereichen eingeführt. Aufbauplan Forschung und Entwicklung in Arbeit.', risiken:'Akquise hängt weiterhin stark am CEO.', dismissed:[], entscheide:[] },
     CO:{ period:monthKey(T), status:'amber', highlights:'Tandem bei Kunde A läuft. Weekly jeden Mittwoch.', risiken:'Auslastung über dem Korridor, Kunde C blockiert das Tandem.', dismissed:[], entscheide:[
@@ -179,7 +179,7 @@ function heute(T, cadence, d, m, nq, Q, Qprev, Qprev2) {
   const annualEv = lastEvents(cadence, T, ['annual', 'halfyear', 'quarterly'], 1)[0];
   const decisions = [
     annualEv && { id:'dec1', date:annualEv.date, format:annualEv.type, tier:1, unitId:'GL', itemId:null, text:`Drei Ziele und Nein-Liste für ${Q} beschlossen`, kind:'entscheid', owner:'CEO', type:'ziel', status:'umgesetzt' },
-    annualEv && { id:'dec2', date:annualEv.date, format:annualEv.type, tier:1, unitId:'GL', itemId:'ini1', text:'Jeder Schlüsselkunde erhält ein Tandem', kind:'entscheid', owner:'CEO', type:'priorisierung', status:'offen', dueDate:d(40) },
+    annualEv && { id:'dec2', date:annualEv.date, format:annualEv.type, tier:1, unitId:'GL', itemId:'ini1', text:'Jeder Schlüsselkunde erhält ein Tandem', kind:'entscheid', owner:'CEO', type:'priorisierung', status:'umgesetzt' },
     { id:'dec3', date:d(-45), format:'monthly', tier:1, unitId:'GL', itemId:'ini2', text:'Weekly je Bereich am Mittwoch, Monthly am ersten Dienstag', kind:'entscheid', owner:'COO', type:'sonstiges', status:'umgesetzt' },
     { id:'dec4', date:d(-21), format:'monthly', tier:2, unitId:'CO', itemId:'c4', text:'Blocker werden im Weekly zuerst genannt', kind:'entscheid', owner:'LCO', type:'sonstiges', status:'umgesetzt' },
     { id:'dec5', date:d(-12), format:'weekly', tier:2, unitId:'UM', itemId:'c17', text:'Stellenprofil Umsetzung freigegeben', kind:'entscheid', owner:'CEO', type:'einstellung', status:'umgesetzt' },

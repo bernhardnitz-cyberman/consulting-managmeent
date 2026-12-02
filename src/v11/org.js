@@ -99,7 +99,7 @@ export const TIER_META = {
   3: { short:'Team', label:'Umsetzung',    who:'Teams',                   color:C.amber },
 };
 
-// Initiativen-Arten (8.3)
+// Vorhaben-Arten (8.3)
 export const INI_KINDS = { intern:'Intern', produkt:'Produkt', pruefung:'Prüffeld' };
 export const GATES = [
   { id:'exploration', label:'Exploration' }, { id:'entwicklung', label:'Entwicklung' }, { id:'freigabe', label:'Freigabe' },

@@ -10,12 +10,12 @@ export const PHASE_META = {
   P2: { label:'Prüfen',                 question:'Ist das Problem real, und könnten wir es lösen?',   days:84,  funding:'kleines Prüfbudget' },
   P3: { label:'Validieren',             question:'Wollen Kunden das, können wir es, trägt es sich?',  days:182, funding:'Validierungsbudget, dosiert' },
   P4: { label:'Entwickeln',             question:'Ist es bereit für den Markt?',                      days:365, funding:'Entwicklungsbudget' },
-  P5: { label:'Einführen und Beobachten', question:'Verdienen wir damit, und skalieren wir?',         days:183, funding:'Betriebsbudget der Einheit' },
+  P5: { label:'Einführen und Beobachten', question:'Verdienen wir damit, und skalieren wir?',         days:183, funding:'Betriebsbudget des Bereichs' },
 };
 export const GATE_META = {
   G1: { label:'Aufnahme',    from:'P1', to:'P2', instance:'EINHEIT', format:'quarterly', releases:'Prüfbudget' },
   G2: { label:'Validierung', from:'P2', to:'P3', instance:'GL',      format:'quarterly', releases:'Validierungsbudget' },
-  G3: { label:'Entwicklung', from:'P3', to:'P4', instance:'GL',      format:'halfyear',  releases:'Entwicklungsbudget, Kapazität der Einheiten' },
+  G3: { label:'Entwicklung', from:'P3', to:'P4', instance:'GL',      format:'halfyear',  releases:'Entwicklungsbudget, Kapazität der Bereiche' },
   G4: { label:'Markt',       from:'P4', to:'P5', instance:'GL',      format:'quarterly', releases:'Launch' },
   G5: { label:'Skalierung',  from:'P5', to:null, instance:'GL',      format:'halfyear',  releases:'Übergang in die Kaskade oder Rückbau' },
 };
@@ -42,10 +42,10 @@ export const RULES = {
   hypothese:   { text:'Lösungshypothese formuliert',                             check:(v) => (v.solutionHypothesis || '').trim().length > 10 },
   evidenz3:    { text:'Je Dimension mind. eine Annahme mit Evidenz Stufe 3+',    check:(v) => Object.keys(DIMENSIONS).every(d => (v.assumptions || []).some(a => a.dimension === d && a.evidenceLevel >= 3 && a.status !== 'widerlegt')) },
   pruefer:     { text:'Stellungnahmen aller Pflichtprüfer vorhanden',            check:(v, ctx) => missingReviewers(v, ctx.gateId, ctx.reviewers).length === 0 },
-  kapazitaet:  { text:'Kapazitätsbedarf je Einheit beziffert',                   check:(v) => (v.capacityNeeds || []).length > 0 && v.capacityNeeds.every(c => Number(c.fte) > 0) },
+  kapazitaet:  { text:'Kapazitätsbedarf je Bereich beziffert',                   check:(v) => (v.capacityNeeds || []).length > 0 && v.capacityNeeds.every(c => Number(c.fte) > 0) },
   abhaengig:   { text:'Abhängigkeiten erfasst',                                  check:(v, ctx) => (ctx.deps || []).some(d => d.fromId === v.id) || !!v.noDependencies },
   wirtschaft:  { text:'Wirtschaftlichkeit grob beziffert (DB, Investition, Amortisation)', check:(v) => !!(v.economics && v.economics.db && v.economics.investment) },
-  postlaunch:  { text:'Post-Launch-KPIs über zwei Perioden erfasst',             check:(v) => (v.postLaunch?.kpis || []).filter(k => k.actual != null).map(k => k.period).filter((p, i, a) => a.indexOf(p) === i).length >= 2 },
+  postlaunch:  { text:'Kennzahlen nach Start über zwei Perioden erfasst',             check:(v) => (v.postLaunch?.kpis || []).filter(k => k.actual != null).map(k => k.period).filter((p, i, a) => a.indexOf(p) === i).length >= 2 },
   manuell:     { text:'(manuell bestätigt)',                                     check:(v, ctx) => !!(v.manualChecks || {})[ctx.criterionId] },
 };
 
@@ -65,7 +65,7 @@ export const DEFAULT_PIPELINE_SETTINGS = { target:{ kern:70, angrenzend:20, tran
 
 // ── Pfad und nächstes Gate ──
 // Leichter Pfad (Kern unter Schwelle): Start in P2, G2 enthält die Aufnahme, G4 entfällt,
-// die Einheitsleitung entscheidet G2 und G3.
+// die Bereichsleitung entscheidet G2 und G3.
 export function isLight(v, settings) { return v.ambition === 'kern' && Number(v.plannedDevBudget || 0) < Number((settings || DEFAULT_PIPELINE_SETTINGS).lightThreshold); }
 export function gateFor(v) {
   const light = v.pathType === 'leicht';
@@ -175,7 +175,7 @@ export function ventureNeeds(ventures, today, competence) {
   return out;
 }
 
-// Gate-Entscheid anwenden. Liefert das neue Vorhaben, neue Abhängigkeiten (ab G3) und ggf. eine neue Initiative.
+// Gate-Entscheid anwenden. Liefert das neue Vorhaben, neue Abhängigkeiten (ab G3) und ggf. eine neues Vorhaben.
 export function applyGateDecision(v, gateId, decision, p, ctx) {
   const today = ctx.today;
   const entry = { gateId, date:today, decision, decisionId:p.decisionId || null, score:p.score || {}, reviewerStatements:(v.statements || []).filter(s => s.gateId === gateId), note:p.note || '', overrides:p.overrides || [] };

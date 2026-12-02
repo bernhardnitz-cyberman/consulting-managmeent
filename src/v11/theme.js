@@ -12,7 +12,7 @@ export const C = {
   text:'#1C2B3A', textMid:'#4A5A6A', textSoft:'#8A9AAA',
 };
 
-// Ampelfarben für KPIs und Status
+// Ampelfarben für Kennzahlen und Status
 export const AMPEL = {
   green: { bg:'#EAF3DE', color:'#3B6D11', label:'auf Kurs' },
   amber: { bg:'#FAEEDA', color:'#854F0B', label:'im Blick' },
