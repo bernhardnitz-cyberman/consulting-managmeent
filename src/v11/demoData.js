@@ -115,9 +115,9 @@ function heute(T, cadence, d, m, nq, Q, Qprev) {
     ini({ id:'ini1', hf:'HF1', goalId:'g1', unitId:'CO', owner:'LCO', status:'aktiv', from:m(-4), to:m(5), budget:20, enablerId:'en4', title:'Tandems an Schlüsselkunden', desc:'Jeder Schlüsselkunde erhält eine zweite Bezugsperson aus dem Bereich.', ergebnis:'Sechs Schlüsselkunden mit Tandem' }),
     ini({ id:'ini2', hf:'HF3', goalId:'g3', unitId:'GL', owner:'COO', status:'aktiv', from:m(-3), to:m(3), budget:25, enablerId:'en2', title:'Management-OS einführen', desc:'Weekly, Monthly und Quartal mit einem gemeinsamen Board.', ergebnis:'Alle Bereiche arbeiten im gleichen Takt' }),
     ini({ id:'ini3', hf:'HF3', goalId:'g3', unitId:'GL', owner:'COO', status:'aktiv', from:m(-5), to:m(2), budget:15, enablerId:'en3', title:'Zahlen je Bereich', desc:'Umsatz, Auslastung und Marge je Bereich monatlich.', ergebnis:'Monatlicher Zahlenspiegel je Bereich' }),
-    ini({ id:'ini4', hf:'HF2', goalId:'g2', unitId:'GL', owner:'CEO', status:'aktiv', from:m(-1), to:m(2), budget:10, enablerId:'en6', title:'Aufbauplan Forschung und Entwicklung', desc:'Auftrag, Personen und Finanzierung des ersten neuen Bereichs.', ergebnis:'Beschlossener Aufbauplan' }),
+    ini({ id:'ini4', mode:'morgen', hf:'HF2', goalId:'g2', unitId:'GL', owner:'CEO', status:'aktiv', from:m(-1), to:m(2), budget:10, enablerId:'en6', title:'Aufbauplan Forschung und Entwicklung', desc:'Auftrag, Personen und Finanzierung des ersten neuen Bereichs.', ergebnis:'Beschlossener Aufbauplan' }),
     ini({ id:'ini5', hf:'HF2', goalId:'g2', unitId:'UM', owner:'LUM', status:'aktiv', from:m(-2), to:m(4), budget:8, title:'Angebot Umsetzungsbegleitung schärfen', desc:'Klare Pakete für die Begleitung nach dem Beratungsmandat.', ergebnis:'Drei Pakete mit Preisen' }),
-    ini({ id:'ini6', hf:'HF3', goalId:'g3', unitId:'CO', owner:'B2', status:'aktiv', from:m(-1), to:m(5), budget:30, enablerId:'en5', title:'KI im Beratungsalltag', desc:'Vorbereitung, Auswertung und Berichte mit KI-Werkzeugen.', ergebnis:'Gemeinsame Arbeitsweise mit KI im Bereich Change' }),
+    ini({ id:'ini6', mode:'morgen', hf:'HF3', goalId:'g3', unitId:'CO', owner:'B2', status:'aktiv', from:m(-1), to:m(5), budget:30, enablerId:'en5', title:'KI im Beratungsalltag', desc:'Vorbereitung, Auswertung und Berichte mit KI-Werkzeugen.', ergebnis:'Gemeinsame Arbeitsweise mit KI im Bereich Change' }),
     ini({ id:'ini7', hf:'HF5', goalId:'g5', unitId:'GL', owner:'CEO', status:'aktiv', from:m(-2), to:m(6), budget:12, title:'Akquise breiter verteilen', desc:'Erstgespräche und Angebote auf mehr Personen verteilen.', ergebnis:'Stärkste Person unter 45 % der Akquise' }),
     ini({ id:'ini8', hf:'HF4', goalId:'g4', unitId:'UM', owner:'LUM', status:'aktiv', from:m(-1), to:m(4), budget:18, title:'Zwei Personen für die Umsetzung gewinnen', desc:'Stellenprofil, Ansprache und Einarbeitung.', ergebnis:'Zwei Zusagen unterschrieben' }),
     ini({ id:'ini9', hf:'HF2', goalId:'g2', unitId:'GL', owner:'CEO', status:'geplant', from:m(1), to:m(4), budget:5, enablerId:'en7', title:'Finanzierung des Aufbaus klären', desc:'Eigenmittel, Bankrahmen und Takt der Einstellungen.', ergebnis:'Finanzierungsplan für drei Jahre' }),
@@ -254,6 +254,11 @@ function heute(T, cadence, d, m, nq, Q, Qprev) {
   const monthFocus = { [m(0)]: 'Tandem bei Kunde C einführen und Zahlen je Bereich liefern' };
   const strategy = {
     leitgedanke:'Breiter tragen, gemeinsam takten',
+    balanceTarget:20,
+    bottlenecks:{
+      [Q]:{ text:'Schlüsselkunden, Akquise und Entscheide laufen über den CEO', type:'strukturell', evidence:'55 % der Akquise beim CEO, Kunde C will nur mit dem CEO sprechen, drei offene Entscheide bei der Leitung', iniIds:['ini1', 'ini7', 'ini2'], setAt:d(-60) },
+      [Qprev]:{ text:'Zahlen je Bereich fehlen', type:'operativ', evidence:'Umsatz und Auslastung je Bereich nur quartalsweise und von Hand', iniIds:['ini3'], setAt:d(-150) },
+    },
     assumptions:[
       { id:'as1', text:'Schlüsselkunden akzeptieren eine zweite Bezugsperson', status:'wackelt', note:'Kunde C zögert', owner:'LCO' },
       { id:'as2', text:'Die Nachfrage nach Umsetzungsbegleitung wächst weiter', status:'gueltig', note:'', owner:'LUM' },
@@ -299,13 +304,13 @@ function in3jahren(T, cadence, d, m, nq, Q, Qprev) {
   const initiatives = [
     ini({ id:'ini1', hf:'HF1', goalId:'g1', unitId:'XC', owner:'LEC', status:'aktiv', from:m(-3), to:m(4), budget:40, enablerId:'en11', title:'Exclusive Circle ausbauen', desc:'Vier weitere Mitglieder gewinnen.', ergebnis:'Zwölf Mitglieder' }),
     ini({ id:'ini2', hf:'HF4', goalId:'g4', unitId:'GL', owner:'CEO', status:'aktiv', from:m(-4), to:m(5), budget:60, enablerId:'en8', title:'Zweite Führungsgeneration', desc:'Drei Personen übernehmen Aufgaben der Bereichsleitungen.', ergebnis:'Drei Stellvertretungen im Einsatz' }),
-    ini({ id:'ini3', hf:'HF3', goalId:'g3', unitId:'RD', owner:'LRD', status:'aktiv', from:m(-5), to:m(3), budget:90, enablerId:'en10', title:'Formate mit Wirkungsdaten', desc:'Wirkung von Workshops und Begleitungen messbar machen.', ergebnis:'Zwei Formate mit Wirkungsbericht' }),
+    ini({ id:'ini3', mode:'morgen', hf:'HF3', goalId:'g3', unitId:'RD', owner:'LRD', status:'aktiv', from:m(-5), to:m(3), budget:90, enablerId:'en10', title:'Formate mit Wirkungsdaten', desc:'Wirkung von Workshops und Begleitungen messbar machen.', ergebnis:'Zwei Formate mit Wirkungsbericht' }),
     ini({ id:'ini4', hf:'HF2', goalId:'g2', unitId:'CK', owner:'LCK', status:'aktiv', from:m(-2), to:m(4), budget:20, title:'Kommunikation in jedem Change-Mandat', desc:'Kommunikation als fester Baustein in Change-Angeboten.', ergebnis:'Jedes zweite Change-Mandat mit Kommunikation' }),
     ini({ id:'ini5', hf:'HF4', goalId:'g4', unitId:'UM', owner:'LUM', status:'aktiv', from:m(-2), to:m(3), budget:15, title:'Einarbeitung in drei Teams vereinheitlichen', desc:'Gleiche Einarbeitung für alle Teams.', ergebnis:'Einarbeitung in vier Wochen' }),
     ini({ id:'ini6', hf:'HF2', goalId:'g2', unitId:'CO', owner:'LCO', status:'aktiv', from:m(-1), to:m(5), budget:25, title:'Mandate über mehrere Bereiche', desc:'Change, Umsetzung und Kommunikation gemeinsam anbieten.', ergebnis:'Zehn Mandate über mehrere Bereiche' }),
     ini({ id:'ini7', hf:'HF4', goalId:'g4', unitId:'GL', owner:'COO', status:'geplant', from:m(1), to:m(6), budget:30, enablerId:'en13', title:'Beteiligungsmodell für Bereichsverantwortliche', desc:'Beteiligung am Ergebnis des eigenen Bereichs.', ergebnis:'Modell beschlossen' }),
     ini({ id:'ini8', hf:'HF4', goalId:'g4', unitId:'AD', owner:'LAD', status:'aktiv', from:m(-3), to:m(3), budget:20, enablerId:'en12', title:'Rekrutierung als fester Ablauf', desc:'Von der Ansprache bis zur Einarbeitung.', ergebnis:'Ablauf in allen Bereichen genutzt' }),
-    ini({ id:'ini9', hf:'HF3', goalId:'g3', unitId:'EC', owner:'LEC', status:'aktiv', from:m(-2), to:m(4), budget:12, title:'Coaching-Angebot für zweite Führungsebene', desc:'Paket für neue Führungskräfte der Kunden.', ergebnis:'Paket mit drei Pilotkunden' }),
+    ini({ id:'ini9', mode:'morgen', hf:'HF3', goalId:'g3', unitId:'EC', owner:'LEC', status:'aktiv', from:m(-2), to:m(4), budget:12, title:'Coaching-Angebot für zweite Führungsebene', desc:'Paket für neue Führungskräfte der Kunden.', ergebnis:'Paket mit drei Pilotkunden' }),
   ];
   const cards = [
     card({ id:'c1', title:'Vier Kandidaten für den Circle ansprechen', hf:'HF1', initiativeId:'ini1', unitId:'XC', owner:'LEC', col:'bearbeitung', created:d(-20), dueDate:d(20), aktivitaeten:[akt('a1','Liste abstimmen','LEC','done'), akt('a2','Gespräche führen','C1','in-arbeit')] }),
@@ -381,6 +386,10 @@ function in3jahren(T, cadence, d, m, nq, Q, Qprev) {
   const monthFocus = { [m(0)]: 'Zweite Führungsgeneration einarbeiten' };
   const strategy = {
     leitgedanke:'Autonome Bereiche, gemeinsame Firma',
+    balanceTarget:20,
+    bottlenecks:{
+      [Q]:{ text:'Neue Personen brauchen zu lange bis zur Selbständigkeit', type:'operativ', evidence:'Einarbeitung dauert in der Umsetzung zwölf Wochen, Ziel sind vier', iniIds:['ini5', 'ini8'], setAt:d(-60) },
+    },
     assumptions:[
       { id:'as1', text:'Bereiche auf Stufe 3 brauchen kaum Leitung', status:'gueltig', note:'', owner:'COO' },
       { id:'as2', text:'Wiederkehrende Beiträge wachsen ohne zusätzliche Personen', status:'wackelt', note:'Circle wächst langsamer', owner:'LEC' },
@@ -435,6 +444,7 @@ export function buildDemo(T, cadence = DEFAULT_CADENCE, scenario = 'heute') {
     goals:S.goals, budgetRequests:S.strategy.budgetRequests, portfolioMatrix:{},
     hfConfirmed:Object.fromEntries(org.hfs.map(h => [h.id, true])), capabilityTopics:[],
     horizons:horizons(scenario), enablers:enablers(scenario, d),
+    bottlenecks:S.strategy.bottlenecks || {}, balanceTarget:S.strategy.balanceTarget ?? 20,
   };
 
   return {

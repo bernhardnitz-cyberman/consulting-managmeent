@@ -14,6 +14,8 @@ import { ENABLER_STATUS, HORIZON_QUESTIONS, HORIZON_MAX_DECISIONS, enablerProgre
 import { PERSONS, glUnitId } from './org.js';
 import { createBlocker, convertBlocker, zusageDraft } from './blockers.js';
 import { OPTION_PHASES, optionPhase, nextOptionPhase, decideOption, optionDecisionType } from './options.js';
+import { BOTTLENECK_TYPES, bottleneckOf, withBottleneck, addressing, bottleneckNotes } from './engpass.js';
+import { balanceOf } from './balance.js';
 import { MILESTONE_STATUS, MILESTONE_ASSESS, calYear, calQuarter, quarterKey, milestonesOf, goalsOfYear, nextQuarterOf, setMilestone, canAddGoal, newGoal, milestonesOfQuarter, parseQuarterKey } from './goals.js';
 
 // ══ SEITENRAHMEN: Titel, Leitfrage, Unterseiten ══════════════════
@@ -141,6 +143,7 @@ export function ZieleListe({ quarterNo }) {
       {resting.length>0&&goals.length>0&&<div style={{fontSize:11,color:C.textSoft,marginTop:4}}>Ruht in {Y}: {resting.map(h => h.name).join(', ')}</div>}
     </Panel>
     {nextYear.length>0&&<Panel title={`Jahresziele ${Y + 1}`} sub="Im Strategie-Quartal beschlossen, gelten ab Januar.">{nextYear.map(row)}</Panel>}
+    <div style={{marginBottom:12}}><BottleneckCard qkey={Q}/></div>
     <Panel title="Nein-Liste" sub={`Was wir in ${Q} bewusst nicht tun`} color={C.slate}>
       {no.length ? <ul style={{margin:0,paddingLeft:18,fontSize:13}}>{no.map(x => <li key={x.id} style={{marginBottom:3}}>{x.text}</li>)}</ul> : <div style={{fontSize:12,color:C.textSoft}}>Noch keine Nein-Liste für dieses Quartal.</div>}
     </Panel>
@@ -578,6 +581,88 @@ export function AnnualGoalsStep({ session }) {
           )}
         </div>); })}
     </Panel>
+  );
+}
+
+// ══ ENGPASS DES QUARTALS ═════════════════════════════════════════
+export const BN_COLOR = { operativ:C.blue, strukturell:C.amber, kulturell:C.violet };
+export function BottleneckCard({ qkey, compact }) {
+  const B = useBoard();
+  const b = bottleneckOf(B.strategy, qkey);
+  const inis = addressing(b, B.initiatives);
+  const notes = bottleneckNotes(b, B.initiatives);
+  if (!b) return <div data-bottleneck="leer" style={{...s.section,padding:'10px 14px',fontSize:12,color:C.textSoft}}>Engpass {qkey}: noch nicht benannt. Er wird im Quartal festgelegt.</div>;
+  const t = BOTTLENECK_TYPES[b.type] || BOTTLENECK_TYPES.operativ; const col = BN_COLOR[b.type] || C.blue;
+  return (
+    <div data-bottleneck={b.type} style={{...s.section,padding:'10px 14px',borderLeft:`4px solid ${col}`}}>
+      <div style={{display:'flex',gap:8,alignItems:'baseline',flexWrap:'wrap'}}>
+        <span style={{fontSize:10,fontWeight:700,color:C.textSoft,textTransform:'uppercase',letterSpacing:'.05em'}}>Engpass {qkey}</span>
+        <span style={{...s.tag(col,`${col}18`)}}>{t.label}</span>
+      </div>
+      <div style={{fontSize:14,fontWeight:700,margin:'3px 0'}}>{b.text}</div>
+      {b.evidence&&<div style={{fontSize:11,color:C.textMid}}>Woran wir ihn sehen: {b.evidence}</div>}
+      {!compact&&<div style={{fontSize:11,color:C.textMid,marginTop:3}}>{t.hint}</div>}
+      <div style={{fontSize:11,marginTop:4}}><span style={{color:C.textSoft}}>Wirkt darauf: </span>{inis.length ? inis.map(i => i.title).join(', ') : <span style={{color:C.coral}}>kein laufendes Vorhaben</span>}</div>
+      {!compact&&notes.filter(n => n.id === 'vorrang').map(n => <div key={n.id} style={{fontSize:11,color:col,marginTop:3}}>{n.text}</div>)}
+    </div>
+  );
+}
+
+// Durchführung: im Quartal den Engpass für das nächste Quartal benennen
+export function BottleneckStep({ session }) {
+  const B = useBoard();
+  const CQ = quarterLabel(session.date), TQ = targetQuarter(session.date);
+  const b = B.strategy?.bottlenecks?.[TQ] || { text:'', type:'operativ', evidence:'', iniIds:[] };
+  const set = (patch) => B.setStrategy(p => withBottleneck(p, TQ, { setAt:session.date, ...patch }));
+  const act = B.initiatives.filter(i => ['aktiv', 'geplant'].includes(i.status));
+  const fs = { ...s.input, marginBottom:0, padding:'6px 8px', fontSize:12 };
+  return (<>
+    <Panel title={`Engpass ${CQ}`} sub="Besteht er noch? Wenn ja, unten übernehmen.">
+      <BottleneckCard qkey={CQ}/>
+    </Panel>
+    <Panel title={`Engpass ${TQ}`} sub="Genau ein Engpass: die Stelle, an der die Wertschöpfung am langsamsten ist. Sie bestimmt das Tempo des Ganzen.">
+      <div style={{display:'flex',gap:6,marginBottom:8,flexWrap:'wrap'}}>
+        <input aria-label="Engpass" placeholder="Was bremst uns am stärksten?" value={b.text} onChange={e=>set({ text:e.target.value })} style={{...fs,flex:1,minWidth:260}}/>
+        {!b.text && bottleneckOf(B.strategy, CQ) && <button onClick={()=>{ const c = bottleneckOf(B.strategy, CQ); set({ text:c.text, type:c.type, evidence:c.evidence, iniIds:c.iniIds }); }} style={s.btn(C.bg,C.textMid,`1px solid ${C.border}`)}>Aus {CQ} übernehmen</button>}
+      </div>
+      <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:6,marginBottom:8}}>
+        {Object.entries(BOTTLENECK_TYPES).map(([k, t]) => <button key={k} data-bn-type={k} onClick={()=>set({ type:k })} style={{textAlign:'left',border:`2px solid ${b.type === k ? BN_COLOR[k] : C.border}`,background:b.type === k ? `${BN_COLOR[k]}12` : C.surface,borderRadius:8,padding:'6px 9px',cursor:'pointer',fontFamily:'inherit'}}>
+          <div style={{fontSize:12,fontWeight:700,color:BN_COLOR[k]}}>{t.label}</div><div style={{fontSize:10,color:C.textMid}}>{t.what}</div></button>)}
+      </div>
+      <div style={{fontSize:11,color:C.textMid,marginBottom:8}}>{(BOTTLENECK_TYPES[b.type] || BOTTLENECK_TYPES.operativ).hint}</div>
+      <input aria-label="Woran wir ihn sehen" placeholder="Woran wir ihn sehen (Beleg)" value={b.evidence || ''} onChange={e=>set({ evidence:e.target.value })} style={{...fs,width:'100%',marginBottom:8}}/>
+      <div style={{fontSize:11,fontWeight:700,color:C.textMid,marginBottom:4}}>Welche Vorhaben wirken auf den Engpass?</div>
+      <div style={{display:'flex',gap:10,flexWrap:'wrap',fontSize:12}}>{act.map(i => <label key={i.id} data-bn-ini={i.id}><input type="checkbox" checked={(b.iniIds || []).includes(i.id)} onChange={e=>set({ iniIds: e.target.checked ? [...(b.iniIds || []), i.id] : (b.iniIds || []).filter(x => x !== i.id) })}/> {i.title}</label>)}</div>
+      {b.text && bottleneckNotes(bottleneckOf(withBottleneck(B.strategy, TQ, {}), TQ), B.initiatives).map(n => <div key={n.id} style={{fontSize:11,color:n.id === 'ohne' ? C.coral : C.amber,marginTop:6}}>{n.text}</div>)}
+    </Panel>
+  </>);
+}
+
+// ══ BALANCE HEUTE UND MORGEN ═════════════════════════════════════
+export function BalanceCard() {
+  const B = useBoard();
+  const bal = balanceOf({ initiatives:B.initiatives, cards:B.cards, strategy:B.strategy });
+  const canSet = B.persp.mode === 'gl' || (B.persp.mode === 'person' && B.persp.isGl);
+  const Bar = ({ label, v }) => { const ok = v.pct >= bal.target; return (
+    <div style={{marginBottom:6}}>
+      <div style={{display:'flex',fontSize:11,marginBottom:2}}><span style={{flex:1,color:C.textMid}}>{label}</span><strong style={{color:ok?C.green:C.coral}}>{v.pct} % morgen</strong></div>
+      <div style={{position:'relative',height:8,background:C.border,borderRadius:4,overflow:'hidden'}}>
+        <div style={{height:'100%',width:`${Math.min(100, v.pct)}%`,background:ok?C.violet:C.coral}}/>
+        <div title={`Zielquote ${bal.target} %`} style={{position:'absolute',top:0,bottom:0,left:`${Math.min(100, bal.target)}%`,width:2,background:C.text}}/>
+      </div>
+    </div>); };
+  return (
+    <div data-balance={bal.below ? 'unter' : 'ok'} style={{...s.section,padding:'10px 14px',borderLeft:`4px solid ${bal.below ? C.coral : C.violet}`}}>
+      <div style={{display:'flex',gap:8,alignItems:'baseline',marginBottom:6,flexWrap:'wrap'}}>
+        <span style={{fontSize:10,fontWeight:700,color:C.textSoft,textTransform:'uppercase',letterSpacing:'.05em',flex:1}}>Balance Geschäft heute und morgen</span>
+        <span style={{fontSize:11,color:C.textMid}}>Zielquote morgen {canSet ? <input aria-label="Zielquote morgen" type="number" min="0" max="100" value={bal.target} onChange={e=>B.setStrategy(p => ({ ...p, balanceTarget:Math.max(0, Math.min(100, Number(e.target.value) || 0)) }))} style={{...s.input,width:56,marginBottom:0,padding:'2px 6px',display:'inline-block'}}/> : bal.target} %</span>
+      </div>
+      <Bar label={`Budget der laufenden Vorhaben (${bal.budget.morgen} von ${bal.budget.total} kCHF)`} v={bal.budget}/>
+      <Bar label={`Offene Aufgaben (${bal.work.morgen} von ${bal.work.total} Tagen)`} v={bal.work}/>
+      <div style={{fontSize:11,color:C.textMid}}>Geschäft morgen: {bal.morgen.length ? bal.morgen.map(i => i.title).join(', ') : '–'}</div>
+      {bal.below&&<div style={{fontSize:11,color:C.coral,marginTop:4}}>Unter der Zielquote: Die Leitung entscheidet, ob sie die Zukunft schützt oder die Quote bewusst senkt.</div>}
+      <div style={{fontSize:10,color:C.textSoft,marginTop:4}}>Budget und Modus eines Vorhabens «Geschäft morgen» sinken nur über einen Beschluss der Leitung.</div>
+    </div>
   );
 }
 

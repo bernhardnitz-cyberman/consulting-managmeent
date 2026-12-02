@@ -3,7 +3,8 @@
 // Kompetenzmatrix, Beschlussbedarfe, Ausrichtungs-Kennzahlen. Reine Funktionen ohne Seiteneffekte.
 
 import { addDays, addMonths, makeISO, monthOf, yearOf, monthKey, parseISO, fiscalYearOf, CONFIG, mondayOf } from './config.js';
-import { lastClosedQuarters, milestonesReached, quarterKey as goalQuarterKey } from './goals.js';
+import { lastClosedQuarters, milestonesReached, quarterKey as goalQuarterKey, calYear, calQuarter } from './goals.js';
+import { balanceOf, balanceNeed } from './balance.js';
 import { yearEvents } from './cadence.js';
 import { contributionGaps, sustainabilityOk, pruefauftraege, unitLoad, periodKey } from './deps.js';
 import { kpiStatus } from './kpis.js';
@@ -219,6 +220,7 @@ export const FORMAT_FLOWS = {
     S('annahmen', 'beurteilen', 'UC3', 'Annahmen und Umfeld gemeinsam bewerten', 'assumptions'),
     S('horizonte', 'beurteilen', null, 'Horizont-Abgleich: drei Fragen je Horizont', 'horizonReview'),
     S('wegmarken', 'beurteilen', null, 'Wegmarken des Quartals beurteilen', 'milestoneReview'),
+    S('engpass', 'beurteilen', null, 'Engpass für das nächste Quartal benennen', 'bottleneck'),
     { ...S('bilanz', 'beurteilen', 'UC1', 'Jahresbilanz je Handlungsfeld beurteilen', 'hfBilanz'), expert:true },
     { ...S('tsreviews', 'beurteilen', 'UC1', 'Teilstrategie-Reviews der Bereiche würdigen', 'tsAppraisal'), expert:true },
     S('abh', 'beurteilen', 'UC4', 'Abhängigkeiten zwischen Handlungsfeldern und Bereiche erkennen', 'deps'),
@@ -233,6 +235,7 @@ export const FORMAT_FLOWS = {
     S('prep', 'vorbereiten', null, 'Checkliste Portfolio, Kapazität, Zusagen, Umsetzungsstand', 'prep'),
     S('checkin', 'beurteilen', null, 'Check-in', 'checkin'),
     S('wegmarken', 'beurteilen', null, 'Wegmarken des Quartals beurteilen', 'milestoneReview'),
+    S('engpass', 'beurteilen', null, 'Engpass für das nächste Quartal benennen', 'bottleneck'),
     { ...S('ausrichtung', 'beurteilen', 'UC1', 'Ausrichtung prüfen: Lücken in der Zielkette', 'alignment'), expert:true },
     S('portfolio', 'beurteilen', 'UC2', 'Portfolio beurteilen: Fortschritt, Gate, Wirkung', 'portfolioReview'),
     S('zusagen', 'beurteilen', 'UC4', 'Zusagen und Kapazitätskonflikte beurteilen', 'capacity'),
@@ -246,6 +249,7 @@ export const FORMAT_FLOWS = {
   quarterly: [
     S('prep', 'vorbereiten', null, 'Checkliste Aufgaben, Bereichsberichte, Abhängigkeiten', 'prep'),
     S('wegmarken', 'beurteilen', null, 'Wegmarken des Quartals beurteilen', 'milestoneReview'),
+    S('engpass', 'beurteilen', null, 'Engpass für das nächste Quartal benennen', 'bottleneck'),
     S('stand', 'beurteilen', 'UC2', 'Stand je Bereich, Guidance-Bedarf', 'unitStatus'),
     S('abh', 'beurteilen', 'UC4', 'Abhängigkeiten des Quartals erkennen', 'deps'),
     S('zusagen', 'ableiten', 'UC6', 'Zusagen vereinbaren, Guidance festhalten', 'agreements'),
@@ -389,6 +393,8 @@ export function decisionNeeds(N) {
   const out = [];
   const push = (n) => { if (!decidedNeedIds.has(n.id)) out.push({ age: age(n.since), options:[], ...n }); };
 
+  // Balance heute und morgen: unter der Zielquote entscheidet die Leitung (Schutz der Exploration)
+  if (N.strategy && !N.expert) { const bn = balanceNeed(balanceOf({ initiatives:N.initiatives || [], cards:N.cards || [], strategy:N.strategy }), goalQuarterKey(calYear(today), calQuarter(today)), today); if (bn) push(bn); }
   // Entscheidungsbedarf aus Bereichsberichte
   N.units.forEach(u => (N.ressorts[u.id]?.entscheide || []).forEach(e => push({
     id:`ressort:${u.id}:${e.id}`, title:e.text, source:`Bericht ${u.level === 1 ? "Leitung" : (u.short || u.name)}`, since:e.since || `${N.ressorts[u.id]?.period || monthKey(today)}-01`, instance:requiredInstance(N.competence, e.type || 'sonstiges', e.amount, u), unitId:u.id, type:e.type || 'sonstiges', amount:e.amount ?? null,
