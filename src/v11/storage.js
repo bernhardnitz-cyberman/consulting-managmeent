@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 
 // ══ PERSISTENZ ═══════════════════════════════════════════════════
 // localStorage mit eigenem Präfix (lc1:), getrennt von v10 (cm1:). Keine Migration.
-// Jedes Demo-Szenario hat einen eigenen Bereich: lc1:v1:<szenario>:<schlüssel>.
+// Jedes Demo-Szenario hat einen eigenen Bereich: lc1:v<Version>:<szenario>:<schlüssel>.
 // Das gewählte Szenario selbst liegt ausserhalb davon unter lc1:scenario.
 // usePersisted lädt UND speichert – «geladen, aber nie gespeichert» ist damit ausgeschlossen.
 
 export const PREFIX = 'lc1:';
-export const SCHEMA_VERSION = 1;
+// v2: Jahresziele mit Wegmarken statt Ziele je Quartal (ältere Demo-Stände werden verworfen)
+export const SCHEMA_VERSION = 2;
 export const SCENARIOS = { heute:'Heute', in3jahren:'In 3 Jahren' };
 const SCENARIO_KEY = `${PREFIX}scenario`;
 

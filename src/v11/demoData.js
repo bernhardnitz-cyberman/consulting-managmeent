@@ -3,6 +3,7 @@ import { DEFAULT_CADENCE, lastEvents, nextEvent, periodOfEvent, planningYear, po
 import { normalizeDecision } from './process.js';
 import { companyOrg } from './company.js';
 import { kpisFor } from './kpis.js';
+import { calYear, calQuarter } from './goals.js';
 
 // ══ BEISPIELDATEN «Live-Consulting AG» ═══════════════════════════
 // Fiktiv. Zwei Szenarien: «heute» und «in3jahren». Alle Daten liegen relativ zum
@@ -67,29 +68,60 @@ function enablers(scenario, d) {
   ];
 }
 
+// ══ JAHRESZIELE MIT WEGMARKEN ════════════════════════════════════
+// Je Jahresziel vier Wegmarken (Q1..Q4 des Kalenderjahrs). Wegmarken vor dem
+// laufenden Quartal sind beurteilt (Standard «erreicht», Abweichungen in «miss»).
+// prev:true = Jahresziel des Vorjahrs, alle Wegmarken beurteilt.
+// next:true = Jahresziel des Folgejahrs; nur vorhanden, wenn das Strategie-Quartal des
+// laufenden Jahrs schon stattgefunden hat (Planungsjahr > Kalenderjahr).
+function yearGoals(T, cadence, specs) {
+  const Y = calYear(T), cq = calQuarter(T);
+  const withNext = planningYear(cadence, T) > Y;
+  return specs.filter(x => !x.next || withNext).map(({ ms, miss = {}, prev = false, next = false, ...g }) => ({
+    kpiId:'', target:'', enablerId:null, status: prev ? 'erreicht' : 'offen', ...g,
+    year: prev ? Y - 1 : next ? Y + 1 : Y,
+    milestones: ms.map((text, i) => ({ text, status: (prev || (!next && i < cq - 1)) ? (miss[i] || 'erreicht') : 'offen', note:'' })),
+  }));
+}
+
 // ══ SZENARIO «HEUTE» ═════════════════════════════════════════════
-function heute(T, cadence, d, m, nq, Q, Qprev, Qprev2) {
-  const goals = [
-    { id:'g1', hf:'HF1', quarter:Q, text:'Vier von sechs Schlüsselkunden haben eine zweite Bezugsperson', kpiId:'zweitebezug', target:'4 von 6', status:'gefaehrdet', ownerUnit:'CO', owner:'LCO', enablerId:'en4' },
-    { id:'g2', hf:'HF4', quarter:Q, text:'Weekly und Monthly laufen in beiden Bereichen', kpiId:'zusagen', target:'jede Woche, jeden Monat', status:'auf-kurs', ownerUnit:'GL', owner:'COO', enablerId:'en2' },
-    { id:'g3', hf:'HF2', quarter:Q, text:'Aufbauplan für Forschung und Entwicklung liegt vor', kpiId:'entwicklung', target:'Plan in der Leitung beschlossen', status:'offen', ownerUnit:'GL', owner:'CEO', enablerId:'en6' },
-    { id:'gp1', hf:'HF1', quarter:Qprev, text:'Tandems an zwei Schlüsselkunden eingeführt', kpiId:'zweitebezug', target:'2 von 6', status:'erreicht', ownerUnit:'CO', owner:'LCO' },
-    { id:'gp2', hf:'HF3', quarter:Qprev, text:'Zahlen je Bereich monatlich verfügbar', kpiId:'', target:'monatlich', status:'verfehlt', ownerUnit:'GL', owner:'COO' },
-    { id:'gp3', hf:'HF4', quarter:Qprev2, text:'Rollen und Entscheidungsrechte schriftlich festgehalten', kpiId:'', target:'Dokument beschlossen', status:'erreicht', ownerUnit:'GL', owner:'CEO' },
-    { id:'gp4', hf:'HF2', quarter:Qprev2, text:'Angebotsvorlage im Bereich Change vereinheitlicht', kpiId:'', target:'eine Vorlage', status:'erreicht', ownerUnit:'CO', owner:'LCO' },
-  ];
+function heute(T, cadence, d, m, nq, Q, Qprev) {
+  const goals = yearGoals(T, cadence, [
+    { id:'g1', hf:'HF1', text:'Jeder der sechs Schlüsselkunden hat eine zweite Bezugsperson', kpiId:'zweitebezug', target:'6 von 6', status:'gefaehrdet', ownerUnit:'CO', owner:'LCO', enablerId:'en4',
+      ms:['Ein Tandem läuft (1 von 6)', 'Zwei von sechs Schlüsselkunden mit Tandem', 'Drei von sechs Schlüsselkunden mit Tandem', 'Sechs von sechs Schlüsselkunden mit Tandem'], miss:{ 2:'knapp' } },
+    { id:'g2', hf:'HF2', text:'Reihenfolge und Finanzierung der vier neuen Bereiche beschlossen', kpiId:'entwicklung', target:'Beschluss der Leitung', status:'offen', ownerUnit:'GL', owner:'CEO', enablerId:'en6',
+      ms:['Angebotsvorlage im Bereich Change vereinheitlicht', 'Die vier Optionen für neue Bereiche beschrieben', 'Aufbauplan Forschung und Entwicklung liegt vor', 'Reihenfolge und Finanzierung beschlossen'] },
+    { id:'g3', hf:'HF3', text:'Alle Bereiche arbeiten im gemeinsamen Takt und sehen ihre Zahlen monatlich', kpiId:'zusagen', target:'90 % Zusagen gehalten', status:'auf-kurs', ownerUnit:'GL', owner:'COO', enablerId:'en2',
+      ms:['Rhythmus mit Weekly, Monthly und Quartal beschlossen', 'Zahlen je Bereich monatlich verfügbar', 'Weekly und Monthly laufen in beiden Bereichen', 'Neun von zehn Zusagen gehalten'], miss:{ 1:'verfehlt' } },
+    { id:'g4', hf:'HF4', text:'Rollen sind schriftlich, die Umsetzung wächst auf fünf Personen', kpiId:'aufbau', target:'5 Personen in der Umsetzung', status:'auf-kurs', ownerUnit:'GL', owner:'CEO', enablerId:'en1',
+      ms:['Rollen und Entscheidungsrechte schriftlich festgehalten', 'Stellenprofil Umsetzung freigegeben', 'Erste neue Person hat unterschrieben', 'Umsetzung mit fünf Personen'] },
+    { id:'g5', hf:'HF5', text:'Akquise-Anteil der stärksten Person höchstens 45 Prozent', kpiId:'akquise', target:'≤ 45 %', status:'gefaehrdet', ownerUnit:'GL', owner:'CEO',
+      ms:['höchstens 60 Prozent', 'höchstens 57 Prozent', 'höchstens 50 Prozent', 'höchstens 45 Prozent'], miss:{ 2:'knapp' } },
+    { id:'gn1', next:true, hf:'HF1', text:'Wiederbeauftragung 70 Prozent bei allen Schlüsselkunden', kpiId:'wiederauftrag', target:'70 %', ownerUnit:'CO', owner:'LCO',
+      ms:['63 Prozent', '65 Prozent', '68 Prozent', '70 Prozent'] },
+    { id:'gn2', next:true, hf:'HF2', text:'Forschung und Entwicklung arbeitet mit zwei Personen', kpiId:'entwicklung', target:'2 Personen', ownerUnit:'GL', owner:'CEO', enablerId:'en6',
+      ms:['Leitung Forschung und Entwicklung eingestellt', 'Erstes Format im Labor', 'Zweite Person eingestellt', 'Zwei Personen, Entwicklungszeit 6 Prozent'] },
+    { id:'gn3', next:true, hf:'HF3', text:'Alle Bereiche arbeiten mit KI im Beratungsalltag', ownerUnit:'GL', owner:'COO', enablerId:'en5',
+      ms:['Werkzeuge ausgewählt', 'Change arbeitet mit KI', 'Umsetzung arbeitet mit KI', 'Alle Bereiche arbeiten mit KI'] },
+    { id:'gn4', next:true, hf:'HF4', text:'Umsetzung mit acht Personen auf Stufe 2', kpiId:'aufbau', target:'8 Personen', ownerUnit:'UM', owner:'LUM',
+      ms:['Sechs Personen', 'Sieben Personen', 'Acht Personen', 'Umsetzung auf Stufe 2'] },
+    { id:'gv1', prev:true, hf:'HF4', text:'Strategie für die nächsten sechs Jahre erarbeitet', ownerUnit:'GL', owner:'CEO',
+      ms:['Ausgangslage erhoben', 'Drei Horizonte formuliert', 'Strategie mit allen besprochen', 'Strategie beschlossen'] },
+    { id:'gv2', prev:true, hf:'HF1', text:'Schlüsselkunden und ihre Bezugspersonen erfasst', ownerUnit:'CO', owner:'LCO',
+      ms:['Liste der Schlüsselkunden', 'Bezugspersonen je Kunde erfasst', 'Risiko je Kunde eingeschätzt', 'Tandem-Plan je Kunde'] },
+  ]);
 
   const initiatives = [
     ini({ id:'ini1', hf:'HF1', goalId:'g1', unitId:'CO', owner:'LCO', status:'aktiv', from:m(-4), to:m(5), budget:20, enablerId:'en4', title:'Tandems an Schlüsselkunden', desc:'Jeder Schlüsselkunde erhält eine zweite Bezugsperson aus dem Bereich.', ergebnis:'Sechs Schlüsselkunden mit Tandem' }),
-    ini({ id:'ini2', hf:'HF3', goalId:'g2', unitId:'GL', owner:'COO', status:'aktiv', from:m(-3), to:m(3), budget:25, enablerId:'en2', title:'Management-OS einführen', desc:'Weekly, Monthly und Quartal mit einem gemeinsamen Board.', ergebnis:'Alle Bereiche arbeiten im gleichen Takt' }),
-    ini({ id:'ini3', hf:'HF3', goalId:'', unitId:'GL', owner:'COO', status:'aktiv', from:m(-5), to:m(2), budget:15, enablerId:'en3', title:'Zahlen je Bereich', desc:'Umsatz, Auslastung und Marge je Bereich monatlich.', ergebnis:'Monatlicher Zahlenspiegel je Bereich' }),
-    ini({ id:'ini4', hf:'HF2', goalId:'g3', unitId:'GL', owner:'CEO', status:'aktiv', from:m(-1), to:m(2), budget:10, enablerId:'en6', title:'Aufbauplan Forschung und Entwicklung', desc:'Auftrag, Personen und Finanzierung des ersten neuen Bereichs.', ergebnis:'Beschlossener Aufbauplan' }),
-    ini({ id:'ini5', hf:'HF2', goalId:'', unitId:'UM', owner:'LUM', status:'aktiv', from:m(-2), to:m(4), budget:8, title:'Angebot Umsetzungsbegleitung schärfen', desc:'Klare Pakete für die Begleitung nach dem Beratungsmandat.', ergebnis:'Drei Pakete mit Preisen' }),
-    ini({ id:'ini6', hf:'HF3', goalId:'', unitId:'CO', owner:'B2', status:'aktiv', from:m(-1), to:m(5), budget:30, enablerId:'en5', title:'KI im Beratungsalltag', desc:'Vorbereitung, Auswertung und Berichte mit KI-Werkzeugen.', ergebnis:'Gemeinsame Arbeitsweise mit KI im Bereich Change' }),
-    ini({ id:'ini7', hf:'HF5', goalId:'', unitId:'GL', owner:'CEO', status:'aktiv', from:m(-2), to:m(6), budget:12, title:'Akquise breiter verteilen', desc:'Erstgespräche und Angebote auf mehr Personen verteilen.', ergebnis:'Stärkste Person unter 45 % der Akquise' }),
-    ini({ id:'ini8', hf:'HF4', goalId:'', unitId:'UM', owner:'LUM', status:'aktiv', from:m(-1), to:m(4), budget:18, title:'Zwei Personen für die Umsetzung gewinnen', desc:'Stellenprofil, Ansprache und Einarbeitung.', ergebnis:'Zwei Zusagen unterschrieben' }),
-    ini({ id:'ini9', hf:'HF2', goalId:'', unitId:'GL', owner:'CEO', status:'geplant', from:m(1), to:m(4), budget:5, enablerId:'en7', title:'Finanzierung des Aufbaus klären', desc:'Eigenmittel, Bankrahmen und Takt der Einstellungen.', ergebnis:'Finanzierungsplan für drei Jahre' }),
-    ini({ id:'ini10', hf:'HF3', goalId:'', unitId:'AD', owner:'LAD', status:'aktiv', from:m(-2), to:m(2), budget:6, title:'Leistungsnachweis und Rechnung vereinfachen', desc:'Eine Vorlage für Leistungsnachweise, Rechnung innert fünf Tagen.', ergebnis:'Rechnung fünf Tage nach Monatsende' }),
+    ini({ id:'ini2', hf:'HF3', goalId:'g3', unitId:'GL', owner:'COO', status:'aktiv', from:m(-3), to:m(3), budget:25, enablerId:'en2', title:'Management-OS einführen', desc:'Weekly, Monthly und Quartal mit einem gemeinsamen Board.', ergebnis:'Alle Bereiche arbeiten im gleichen Takt' }),
+    ini({ id:'ini3', hf:'HF3', goalId:'g3', unitId:'GL', owner:'COO', status:'aktiv', from:m(-5), to:m(2), budget:15, enablerId:'en3', title:'Zahlen je Bereich', desc:'Umsatz, Auslastung und Marge je Bereich monatlich.', ergebnis:'Monatlicher Zahlenspiegel je Bereich' }),
+    ini({ id:'ini4', hf:'HF2', goalId:'g2', unitId:'GL', owner:'CEO', status:'aktiv', from:m(-1), to:m(2), budget:10, enablerId:'en6', title:'Aufbauplan Forschung und Entwicklung', desc:'Auftrag, Personen und Finanzierung des ersten neuen Bereichs.', ergebnis:'Beschlossener Aufbauplan' }),
+    ini({ id:'ini5', hf:'HF2', goalId:'g2', unitId:'UM', owner:'LUM', status:'aktiv', from:m(-2), to:m(4), budget:8, title:'Angebot Umsetzungsbegleitung schärfen', desc:'Klare Pakete für die Begleitung nach dem Beratungsmandat.', ergebnis:'Drei Pakete mit Preisen' }),
+    ini({ id:'ini6', hf:'HF3', goalId:'g3', unitId:'CO', owner:'B2', status:'aktiv', from:m(-1), to:m(5), budget:30, enablerId:'en5', title:'KI im Beratungsalltag', desc:'Vorbereitung, Auswertung und Berichte mit KI-Werkzeugen.', ergebnis:'Gemeinsame Arbeitsweise mit KI im Bereich Change' }),
+    ini({ id:'ini7', hf:'HF5', goalId:'g5', unitId:'GL', owner:'CEO', status:'aktiv', from:m(-2), to:m(6), budget:12, title:'Akquise breiter verteilen', desc:'Erstgespräche und Angebote auf mehr Personen verteilen.', ergebnis:'Stärkste Person unter 45 % der Akquise' }),
+    ini({ id:'ini8', hf:'HF4', goalId:'g4', unitId:'UM', owner:'LUM', status:'aktiv', from:m(-1), to:m(4), budget:18, title:'Zwei Personen für die Umsetzung gewinnen', desc:'Stellenprofil, Ansprache und Einarbeitung.', ergebnis:'Zwei Zusagen unterschrieben' }),
+    ini({ id:'ini9', hf:'HF2', goalId:'g2', unitId:'GL', owner:'CEO', status:'geplant', from:m(1), to:m(4), budget:5, enablerId:'en7', title:'Finanzierung des Aufbaus klären', desc:'Eigenmittel, Bankrahmen und Takt der Einstellungen.', ergebnis:'Finanzierungsplan für drei Jahre' }),
+    ini({ id:'ini10', hf:'HF3', goalId:'g3', unitId:'AD', owner:'LAD', status:'aktiv', from:m(-2), to:m(2), budget:6, title:'Leistungsnachweis und Rechnung vereinfachen', desc:'Eine Vorlage für Leistungsnachweise, Rechnung innert fünf Tagen.', ergebnis:'Rechnung fünf Tage nach Monatsende' }),
   ];
 
   const cards = [
@@ -178,7 +210,7 @@ function heute(T, cadence, d, m, nq, Q, Qprev, Qprev2) {
 
   const annualEv = lastEvents(cadence, T, ['annual', 'halfyear', 'quarterly'], 1)[0];
   const decisions = [
-    annualEv && { id:'dec1', date:annualEv.date, format:annualEv.type, tier:1, unitId:'GL', itemId:null, text:`Drei Ziele und Nein-Liste für ${Q} beschlossen`, kind:'entscheid', owner:'CEO', type:'ziel', status:'umgesetzt' },
+    annualEv && { id:'dec1', date:annualEv.date, format:annualEv.type, tier:1, unitId:'GL', itemId:null, text:`Wegmarken beurteilt und Nein-Liste für ${Q} beschlossen`, kind:'entscheid', owner:'CEO', type:'ziel', status:'umgesetzt' },
     annualEv && { id:'dec2', date:annualEv.date, format:annualEv.type, tier:1, unitId:'GL', itemId:'ini1', text:'Jeder Schlüsselkunde erhält ein Tandem', kind:'entscheid', owner:'CEO', type:'priorisierung', status:'umgesetzt' },
     { id:'dec3', date:d(-45), format:'monthly', tier:1, unitId:'GL', itemId:'ini2', text:'Weekly je Bereich am Mittwoch, Monthly am ersten Dienstag', kind:'entscheid', owner:'COO', type:'sonstiges', status:'umgesetzt' },
     { id:'dec4', date:d(-21), format:'monthly', tier:2, unitId:'CO', itemId:'c4', text:'Blocker werden im Weekly zuerst genannt', kind:'entscheid', owner:'LCO', type:'sonstiges', status:'umgesetzt' },
@@ -239,29 +271,41 @@ function heute(T, cadence, d, m, nq, Q, Qprev, Qprev2) {
     ],
   };
   return { goals, initiatives, cards, deps, ressorts, decisions, ventures, quarterNo, capacity, termine, monthFocus, strategy,
-    sessionsText:{ weekly:'Blocker Kunde C aufgenommen. Übergabe Kunde B gefährdet.', monthly:'Zahlen je Bereich noch nicht vollständig. Auslastung Change zu hoch.', quarter:'Drei Ziele und Nein-Liste beschlossen.' } };
+    sessionsText:{ weekly:'Blocker Kunde C aufgenommen. Übergabe Kunde B gefährdet.', monthly:'Zahlen je Bereich noch nicht vollständig. Auslastung Change zu hoch.', quarter:'Wegmarken beurteilt und Nein-Liste beschlossen.' } };
 }
 
 // ══ SZENARIO «IN 3 JAHREN» ═══════════════════════════════════════
-function in3jahren(T, cadence, d, m, nq, Q, Qprev, Qprev2) {
-  const goals = [
-    { id:'g1', hf:'HF1', quarter:Q, text:'Exclusive Circle mit zwölf zahlenden Mitgliedern', kpiId:'wiederkehrend', target:'12 Mitglieder', status:'auf-kurs', ownerUnit:'XC', owner:'LEC', enablerId:'en11' },
-    { id:'g2', hf:'HF4', quarter:Q, text:'Zweite Führungsgeneration: drei Personen übernehmen Bereichsaufgaben', kpiId:'', target:'3 Personen', status:'auf-kurs', ownerUnit:'GL', owner:'CEO', enablerId:'en8' },
-    { id:'g3', hf:'HF3', quarter:Q, text:'Zwei Formate mit Wirkungsdaten im Markt', kpiId:'entwicklung', target:'2 Formate', status:'gefaehrdet', ownerUnit:'RD', owner:'LRD', enablerId:'en10' },
-    { id:'gp1', hf:'HF2', quarter:Qprev, text:'Bereich Kommunikation trägt sich selbst', kpiId:'umsatzkopf', target:'Deckung erreicht', status:'erreicht', ownerUnit:'CK', owner:'LCK' },
-    { id:'gp2', hf:'HF1', quarter:Qprev, text:'Wiederbeauftragung über 70 Prozent', kpiId:'wiederauftrag', target:'≥ 70 %', status:'erreicht', ownerUnit:'CO', owner:'LCO' },
-    { id:'gp3', hf:'HF4', quarter:Qprev2, text:'Umsetzung in drei Teams organisiert', kpiId:'', target:'3 Teams', status:'erreicht', ownerUnit:'UM', owner:'LUM' },
-  ];
+function in3jahren(T, cadence, d, m, nq, Q, Qprev) {
+  const goals = yearGoals(T, cadence, [
+    { id:'g1', hf:'HF1', text:'Wiederkehrender Umsatz 15 Prozent, Exclusive Circle mit zwölf Mitgliedern', kpiId:'wiederkehrend', target:'15 %', status:'auf-kurs', ownerUnit:'XC', owner:'LEC', enablerId:'en11',
+      ms:['Neun zahlende Mitglieder', 'Zehn zahlende Mitglieder', 'Zwölf zahlende Mitglieder', '15 Prozent wiederkehrender Umsatz'] },
+    { id:'g2', hf:'HF2', text:'Acht Mandate über mehrere Bereiche', kpiId:'mehrbereich', target:'8 Mandate', status:'auf-kurs', ownerUnit:'CK', owner:'LCK',
+      ms:['Bereich Kommunikation trägt sich selbst', 'Vier Mandate über mehrere Bereiche', 'Sechs Mandate über mehrere Bereiche', 'Acht Mandate über mehrere Bereiche'] },
+    { id:'g3', hf:'HF3', text:'Zwei Formate mit Wirkungsdaten im Markt', kpiId:'entwicklung', target:'2 Formate', status:'gefaehrdet', ownerUnit:'RD', owner:'LRD', enablerId:'en10',
+      ms:['Messkonzept für Wirkungsdaten steht', 'Erstes Format im Pilot', 'Erstes Format mit Wirkungsdaten im Markt', 'Zwei Formate mit Wirkungsdaten im Markt'], miss:{ 1:'knapp' } },
+    { id:'g4', hf:'HF4', text:'Die zweite Führungsgeneration leitet die Bereiche mit', target:'3 Personen', status:'auf-kurs', ownerUnit:'GL', owner:'CEO', enablerId:'en8',
+      ms:['Umsetzung in drei Teams organisiert', 'Drei Stellvertretungen benannt', 'Drei Personen übernehmen Bereichsaufgaben', 'Beteiligungsmodell beschlossen'] },
+    { id:'gn1', next:true, hf:'HF1', text:'Wiederkehrender Umsatz 18 Prozent', kpiId:'wiederkehrend', target:'18 %', ownerUnit:'XC', owner:'LEC',
+      ms:['15 Prozent', '16 Prozent', '17 Prozent', '18 Prozent'] },
+    { id:'gn3', next:true, hf:'HF3', text:'Drei Formate mit Wirkungsdaten im Markt', kpiId:'entwicklung', target:'3 Formate', ownerUnit:'RD', owner:'LRD',
+      ms:['Zweites Format ausgewertet', 'Drittes Format im Pilot', 'Drittes Format mit Wirkungsdaten', 'Drei Formate im Markt'] },
+    { id:'gn4', next:true, hf:'HF4', text:'Die zweite Führungsgeneration leitet zwei Bereiche', ownerUnit:'GL', owner:'CEO', enablerId:'en8',
+      ms:['Nachfolge Kommunikation geklärt', 'Erster Bereich übergeben', 'Beteiligungsmodell in Kraft', 'Zwei Bereiche übergeben'] },
+    { id:'gv1', prev:true, hf:'HF1', text:'Wiederbeauftragung über 70 Prozent', kpiId:'wiederauftrag', ownerUnit:'CO', owner:'LCO',
+      ms:['64 Prozent', '66 Prozent', '68 Prozent', 'über 70 Prozent'] },
+    { id:'gv2', prev:true, hf:'HF4', text:'Umsetzung in drei Teams organisiert', ownerUnit:'UM', owner:'LUM',
+      ms:['Teamschnitt beschlossen', 'Teamleitungen benannt', 'Zwei Teams arbeiten', 'Drei Teams arbeiten'] },
+  ]);
   const initiatives = [
     ini({ id:'ini1', hf:'HF1', goalId:'g1', unitId:'XC', owner:'LEC', status:'aktiv', from:m(-3), to:m(4), budget:40, enablerId:'en11', title:'Exclusive Circle ausbauen', desc:'Vier weitere Mitglieder gewinnen.', ergebnis:'Zwölf Mitglieder' }),
-    ini({ id:'ini2', hf:'HF4', goalId:'g2', unitId:'GL', owner:'CEO', status:'aktiv', from:m(-4), to:m(5), budget:60, enablerId:'en8', title:'Zweite Führungsgeneration', desc:'Drei Personen übernehmen Aufgaben der Bereichsleitungen.', ergebnis:'Drei Stellvertretungen im Einsatz' }),
+    ini({ id:'ini2', hf:'HF4', goalId:'g4', unitId:'GL', owner:'CEO', status:'aktiv', from:m(-4), to:m(5), budget:60, enablerId:'en8', title:'Zweite Führungsgeneration', desc:'Drei Personen übernehmen Aufgaben der Bereichsleitungen.', ergebnis:'Drei Stellvertretungen im Einsatz' }),
     ini({ id:'ini3', hf:'HF3', goalId:'g3', unitId:'RD', owner:'LRD', status:'aktiv', from:m(-5), to:m(3), budget:90, enablerId:'en10', title:'Formate mit Wirkungsdaten', desc:'Wirkung von Workshops und Begleitungen messbar machen.', ergebnis:'Zwei Formate mit Wirkungsbericht' }),
-    ini({ id:'ini4', hf:'HF2', goalId:'', unitId:'CK', owner:'LCK', status:'aktiv', from:m(-2), to:m(4), budget:20, title:'Kommunikation in jedem Change-Mandat', desc:'Kommunikation als fester Baustein in Change-Angeboten.', ergebnis:'Jedes zweite Change-Mandat mit Kommunikation' }),
-    ini({ id:'ini5', hf:'HF4', goalId:'', unitId:'UM', owner:'LUM', status:'aktiv', from:m(-2), to:m(3), budget:15, title:'Einarbeitung in drei Teams vereinheitlichen', desc:'Gleiche Einarbeitung für alle Teams.', ergebnis:'Einarbeitung in vier Wochen' }),
-    ini({ id:'ini6', hf:'HF1', goalId:'', unitId:'CO', owner:'LCO', status:'aktiv', from:m(-1), to:m(5), budget:25, title:'Mandate über mehrere Bereiche', desc:'Change, Umsetzung und Kommunikation gemeinsam anbieten.', ergebnis:'Zehn Mandate über mehrere Bereiche' }),
-    ini({ id:'ini7', hf:'HF4', goalId:'', unitId:'GL', owner:'COO', status:'geplant', from:m(1), to:m(6), budget:30, enablerId:'en13', title:'Beteiligungsmodell für Bereichsverantwortliche', desc:'Beteiligung am Ergebnis des eigenen Bereichs.', ergebnis:'Modell beschlossen' }),
-    ini({ id:'ini8', hf:'HF4', goalId:'', unitId:'AD', owner:'LAD', status:'aktiv', from:m(-3), to:m(3), budget:20, enablerId:'en12', title:'Rekrutierung als fester Ablauf', desc:'Von der Ansprache bis zur Einarbeitung.', ergebnis:'Ablauf in allen Bereichen genutzt' }),
-    ini({ id:'ini9', hf:'HF3', goalId:'', unitId:'EC', owner:'LEC', status:'aktiv', from:m(-2), to:m(4), budget:12, title:'Coaching-Angebot für zweite Führungsebene', desc:'Paket für neue Führungskräfte der Kunden.', ergebnis:'Paket mit drei Pilotkunden' }),
+    ini({ id:'ini4', hf:'HF2', goalId:'g2', unitId:'CK', owner:'LCK', status:'aktiv', from:m(-2), to:m(4), budget:20, title:'Kommunikation in jedem Change-Mandat', desc:'Kommunikation als fester Baustein in Change-Angeboten.', ergebnis:'Jedes zweite Change-Mandat mit Kommunikation' }),
+    ini({ id:'ini5', hf:'HF4', goalId:'g4', unitId:'UM', owner:'LUM', status:'aktiv', from:m(-2), to:m(3), budget:15, title:'Einarbeitung in drei Teams vereinheitlichen', desc:'Gleiche Einarbeitung für alle Teams.', ergebnis:'Einarbeitung in vier Wochen' }),
+    ini({ id:'ini6', hf:'HF2', goalId:'g2', unitId:'CO', owner:'LCO', status:'aktiv', from:m(-1), to:m(5), budget:25, title:'Mandate über mehrere Bereiche', desc:'Change, Umsetzung und Kommunikation gemeinsam anbieten.', ergebnis:'Zehn Mandate über mehrere Bereiche' }),
+    ini({ id:'ini7', hf:'HF4', goalId:'g4', unitId:'GL', owner:'COO', status:'geplant', from:m(1), to:m(6), budget:30, enablerId:'en13', title:'Beteiligungsmodell für Bereichsverantwortliche', desc:'Beteiligung am Ergebnis des eigenen Bereichs.', ergebnis:'Modell beschlossen' }),
+    ini({ id:'ini8', hf:'HF4', goalId:'g4', unitId:'AD', owner:'LAD', status:'aktiv', from:m(-3), to:m(3), budget:20, enablerId:'en12', title:'Rekrutierung als fester Ablauf', desc:'Von der Ansprache bis zur Einarbeitung.', ergebnis:'Ablauf in allen Bereichen genutzt' }),
+    ini({ id:'ini9', hf:'HF3', goalId:'g3', unitId:'EC', owner:'LEC', status:'aktiv', from:m(-2), to:m(4), budget:12, title:'Coaching-Angebot für zweite Führungsebene', desc:'Paket für neue Führungskräfte der Kunden.', ergebnis:'Paket mit drei Pilotkunden' }),
   ];
   const cards = [
     card({ id:'c1', title:'Vier Kandidaten für den Circle ansprechen', hf:'HF1', initiativeId:'ini1', unitId:'XC', owner:'LEC', col:'bearbeitung', created:d(-20), dueDate:d(20), aktivitaeten:[akt('a1','Liste abstimmen','LEC','done'), akt('a2','Gespräche führen','C1','in-arbeit')] }),
@@ -306,7 +350,7 @@ function in3jahren(T, cadence, d, m, nq, Q, Qprev, Qprev2) {
   };
   const ev = lastEvents(cadence, T, ['annual', 'halfyear', 'quarterly'], 1)[0];
   const decisions = [
-    ev && { id:'dec1', date:ev.date, format:ev.type, tier:1, unitId:'GL', itemId:null, text:`Drei Ziele und Nein-Liste für ${Q} beschlossen`, kind:'entscheid', owner:'CEO', type:'ziel', status:'umgesetzt' },
+    ev && { id:'dec1', date:ev.date, format:ev.type, tier:1, unitId:'GL', itemId:null, text:`Wegmarken beurteilt und Nein-Liste für ${Q} beschlossen`, kind:'entscheid', owner:'CEO', type:'ziel', status:'umgesetzt' },
     { id:'dec2', date:d(-60), format:'quarterly', tier:1, unitId:'GL', itemId:null, text:'Aufstieg Umsetzung auf Stufe 2', kind:'entscheid', owner:'CEO', type:'autonomie', status:'umgesetzt' },
     { id:'dec3', date:d(-40), format:'monthly', tier:2, unitId:'CO', itemId:null, text:'Kunde A erhält ein Mandat über drei Bereiche', kind:'entscheid', owner:'LCO', type:'priorisierung', status:'umgesetzt' },
     { id:'dec4', date:d(-20), format:'monthly', tier:2, unitId:'CK', itemId:'c7', text:'Kommunikationsbaustein fest im Change-Angebot', kind:'entscheid', owner:'LCK', type:'freigabe', status:'umgesetzt' },
@@ -395,7 +439,7 @@ export function buildDemo(T, cadence = DEFAULT_CADENCE, scenario = 'heute') {
 
   return {
     scenario, org, kpis,
-    initiatives:S.initiatives, cards:S.cards, sessions, scores, capacity:S.capacity, ressorts:S.ressorts,
+    initiatives:S.initiatives, cards:S.cards.map(c => ({ ...c, hf: S.initiatives.find(i => i.id === c.initiativeId)?.hf || c.hf })), sessions, scores, capacity:S.capacity, ressorts:S.ressorts,
     annualStrategy, halfYearReviews, termine, monthFocus:S.monthFocus,
     teilstrategien:[], deps:S.deps, decisions:S.decisions.map(normalizeDecision),
     tsReviews:[], annualReviews:[], agendaItems:[], ventures:S.ventures, quarterNo:S.quarterNo,

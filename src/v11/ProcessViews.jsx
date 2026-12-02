@@ -8,7 +8,7 @@ import { initiativeProgress, hfProgress, goalProgress } from './rollup.js';
 import { unitLoad, periodKey, pruefauftraege, DEP_TYPES } from './deps.js';
 import { USE_CASES, PHASE_LABEL, phaseLabel, FORMAT_FLOWS, prepSummary, cycleEvents, nextFormat, daysUntil, sessionKey, sessionOutputs,
   INSTANCES, INSTANCE_LABEL, DECISION_TYPES, checkCompetence, competenceText, competenceLimits, requiredInstance, autonomyOf, ascentHint, EXPERT_DECISION_TYPES, SESSION_INSTANCE, TSREVIEW_META, TS_PHASE_DAYS } from './process.js';
-import { QuarterGoalsStep, NoListStep, HorizonReviewStep, ServesLine, BlockerStep } from './MainViews.jsx';
+import { MilestoneReviewStep, AnnualGoalsStep, NoListStep, HorizonReviewStep, ServesLine, BlockerStep } from './MainViews.jsx';
 import { useBoard } from './ctx.js';
 import { Panel, SegTabs, ProgressBar, PersonAvatar, IniStatusBadge } from './ui.jsx';
 import { UnitChip, DependencyMatrix, DepAgendaPanel, UnitLoadPanel, CapacityConflicts, CapabilityHeatmap, DepList, TeilstrategienOverview, UnitView, useOpenItem } from './LevelViews.jsx';
@@ -574,7 +574,8 @@ function StepView({ step, session, checks, upS, outputs }) {
   const upAR = (fn) => B.setAnnualReviews(p => p.map(r => r.sessionId === session.id ? { ...r, ...fn(r) } : r));
   const upTR = (fn) => B.setTsReviews(p => p.map(r => r.sessionId === session.id ? { ...r, ...fn(r) } : r));
   const uid = session.unitId;
-  if (v === 'quarterGoals') return <QuarterGoalsStep session={session}/>;
+  if (v === 'milestoneReview') return <MilestoneReviewStep session={session}/>;
+  if (v === 'annualGoals') return <AnnualGoalsStep session={session}/>;
   if (v === 'noList') return <NoListStep session={session}/>;
   if (v === 'horizonReview') return <HorizonReviewStep session={session}/>;
   if (v === 'prep') return <Panel title="Vorbereiten" sub="Beurteilt wird nur, was vorbereitet ist. Kritische Punkte sperren die Phase Beurteilen."><PrepChecklist checks={checks} overrides={session.overrides||[]} onOverride={(id)=>upS(x=>({overrides:[...(x.overrides||[]),{checkId:id,text:checks.find(c=>c.id===id)?.text,at:B.todayISO,by:B.persp.mode==='unit'?uid:'GL'}]}))}/></Panel>;

@@ -3,7 +3,7 @@ import { C, s } from './theme.js';
 import { useBoard } from './ctx.js';
 import { unit, person, hf, UNITS, HFS, genId } from './org.js';
 import { formatShort, quarterLabel, addMonths } from './config.js';
-import { FORMAT_META, yearEvents, formatTitle, formatGremium, isSpecialQuarter } from './cadence.js';
+import { FORMAT_META, yearEvents, formatTitle, formatGremium, isSpecialQuarter, planningYear } from './cadence.js';
 import { nextWeeklyFor, nextMonthlyFor, rhythmText, targetQuarter, DURATION } from './rhythm.js';
 import { kpiStatus, fmtNum } from './kpis.js';
 import { SegTabs, Panel } from './ui.jsx';
@@ -14,6 +14,7 @@ import { ENABLER_STATUS, HORIZON_QUESTIONS, HORIZON_MAX_DECISIONS, enablerProgre
 import { PERSONS, glUnitId } from './org.js';
 import { createBlocker, convertBlocker, zusageDraft } from './blockers.js';
 import { OPTION_PHASES, optionPhase, nextOptionPhase, decideOption, optionDecisionType } from './options.js';
+import { MILESTONE_STATUS, MILESTONE_ASSESS, calYear, calQuarter, quarterKey, milestonesOf, goalsOfYear, nextQuarterOf, setMilestone, canAddGoal, newGoal, milestonesOfQuarter, parseQuarterKey } from './goals.js';
 
 // ══ SEITENRAHMEN: Titel, Leitfrage, Unterseiten ══════════════════
 export function Page({ icon, title, question, tabs, sub, setSub, right, children }) {
@@ -82,12 +83,30 @@ export function HeuteView({ nextMeeting }) {
 }
 export const instanceText = (inst) => inst === 'EINHEIT' ? 'entscheidet der Bereich' : inst === 'CEO' ? 'entscheidet der CEO' : inst === 'VR' ? 'entscheidet der Verwaltungsrat' : 'entscheidet die Leitung';
 
-// ══ ZIELE DES QUARTALS ═══════════════════════════════════════════
+// ══ JAHRESZIELE MIT WEGMARKEN ════════════════════════════════════
+// Kaskade: Handlungsfeld → Jahresziel → Vorhaben → Aufgabe. Die Quartale sind Wegmarken.
+export const MS_COLOR = { offen:C.textSoft, erreicht:C.green, knapp:C.amber, verfehlt:C.coral };
+export function MilestoneBar({ goal, today, compact }) {
+  const cur = Number(goal.year) === calYear(today) ? calQuarter(today) : null;
+  return (
+    <div data-milestones={goal.id} style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:4,marginTop:6}}>
+      {milestonesOf(goal).map((m, i) => { const c = MS_COLOR[m.status] || C.textSoft; const isCur = cur === i + 1; return (
+        <div key={i} data-milestone={`${goal.id}:${i + 1}`} title={`${quarterKey(goal.year, i + 1)}: ${m.text || '–'} (${MILESTONE_STATUS[m.status]?.label || m.status})${m.note ? ` · ${m.note}` : ''}`}
+          style={{border:`1px solid ${isCur ? C.navy : C.border}`,borderTop:`3px solid ${m.status === 'offen' ? C.border : c}`,borderRadius:6,padding:compact?'3px 6px':'5px 7px',background:isCur?C.navyP:C.surface,minWidth:0}}>
+          <div style={{fontSize:9,fontWeight:700,color:isCur?C.navy:C.textSoft,display:'flex',gap:4}}><span>Q{i + 1}</span>{isCur&&<span>· jetzt</span>}<span style={{marginLeft:'auto',color:c}}>{m.status === 'offen' ? '' : MILESTONE_STATUS[m.status]?.label}</span></div>
+          {!compact&&<div style={{fontSize:11,lineHeight:1.3,color:m.text?C.text:C.textSoft,overflow:'hidden',textOverflow:'ellipsis'}}>{m.text || '–'}</div>}
+        </div>); })}
+    </div>
+  );
+}
+
 export function ZieleListe({ quarterNo }) {
   const B = useBoard();
   const Q = quarterLabel(B.todayISO);
-  const goals = B.goals.filter(g => !g.quarter || g.quarter === Q);
-  const past = [...new Set(B.goals.filter(g => g.quarter && g.quarter !== Q).map(g => g.quarter))].sort().reverse();
+  const Y = calYear(B.todayISO);
+  const goals = goalsOfYear(B.goals, Y);
+  const pastYears = [...new Set(B.goals.map(g => Number(g.year)).filter(y => y && y < Y))].sort().reverse();
+  const nextYear = goalsOfYear(B.goals, Y + 1);
   const [showPast, setShowPast] = useState(false);
   const no = quarterNo?.[Q] || [];
   const stat = (id) => GOAL_STATUS.find(x => x.id === id) || GOAL_STATUS[0];
@@ -95,29 +114,39 @@ export function ZieleListe({ quarterNo }) {
     const st = stat(g.status);
     const k = B.kpis.find(x => x.id === g.kpiId);
     const inis = B.initiatives.filter(i => i.goalId === g.id && !['gestoppt', 'abgeschlossen'].includes(i.status));
+    const e = (B.strategy.enablers || []).find(x => x.id === g.enablerId);
     return (
-      <div key={g.id} data-goal={g.id} style={{display:'flex',gap:12,alignItems:'center',padding:'12px 14px',border:`1px solid ${C.border}`,borderLeft:`5px solid ${st.color}`,borderRadius:9,marginBottom:8,background:C.surface,flexWrap:'wrap'}}>
-        <span title={st.label} style={{width:14,height:14,borderRadius:'50%',background:st.color,flexShrink:0}}/>
-        <span style={{flex:1,minWidth:240}}>
-          <span style={{display:'block',fontSize:14,fontWeight:700}}>{g.text}</span>
-          <span style={{display:'block',fontSize:11,color:C.textMid,marginTop:2}}>{hf(g.hf).name} · Ziel: {g.target || '–'} · {inis.length} Vorhaben</span>
-          {(()=>{ const e = (B.strategy.enablers||[]).find(x=>x.id===g.enablerId); return e ? <span style={{display:'block',fontSize:10,color:C.violet,marginTop:2}}>◆ schafft Enabler «{e.text}» ({e.status})</span> : null; })()}
-        </span>
-        {k&&<span style={{fontSize:11,textAlign:'right'}}><span style={{display:'block',color:C.textSoft}}>{k.label}</span><strong style={{color:{green:C.green,amber:C.amber,red:C.coral}[kpiStatus(k)]}}>{fmtNum(k.actual, k.decimals)} {k.unit}</strong></span>}
-        <UnitChip id={g.ownerUnit || 'GL'}/>
-        <span style={{...s.tag(st.color,`${st.color}18`)}}>{st.label}</span>
+      <div key={g.id} data-goal={g.id} style={{padding:'12px 14px',border:`1px solid ${C.border}`,borderLeft:`5px solid ${st.color}`,borderRadius:9,marginBottom:8,background:C.surface}}>
+        <div style={{display:'flex',gap:12,alignItems:'center',flexWrap:'wrap'}}>
+          <span style={{flex:1,minWidth:240}}>
+            <span style={{display:'block',fontSize:10,fontWeight:700,color:C.textSoft,textTransform:'uppercase',letterSpacing:'.05em'}}>{hf(g.hf).name}</span>
+            <span style={{display:'block',fontSize:14,fontWeight:700}}>{g.text}</span>
+            <span style={{display:'block',fontSize:11,color:C.textMid,marginTop:2}}>Zielwert Jahresende: {g.target || '–'} · {inis.length} {inis.length === 1 ? 'Vorhaben' : 'Vorhaben'}{inis.length ? `: ${inis.map(i => i.title).join(', ')}` : ''}</span>
+            {e&&<span style={{display:'block',fontSize:10,color:C.violet,marginTop:2}}>◆ schafft Enabler «{e.text}» ({e.status})</span>}
+          </span>
+          {k&&<span style={{fontSize:11,textAlign:'right'}}><span style={{display:'block',color:C.textSoft}}>{k.label}</span><strong style={{color:{green:C.green,amber:C.amber,red:C.coral}[kpiStatus(k)]}}>{fmtNum(k.actual, k.decimals)} {k.unit}</strong></span>}
+          <UnitChip id={g.ownerUnit || 'GL'}/>
+          <span style={{...s.tag(st.color,`${st.color}18`)}}>{st.label}</span>
+          {B.persp.mode!=='vr'&&<button data-goal-new-ini onClick={()=>B.setModal({ type:'newInitiative', defaultGoalId:g.id, defaultUnit:g.ownerUnit && g.ownerUnit !== 'GL' ? g.ownerUnit : undefined })} style={{...s.btn(C.bg,C.blue,`1px solid ${C.blue}55`),padding:'3px 8px',fontSize:10}}>+ Vorhaben</button>}
+        </div>
+        <MilestoneBar goal={g} today={B.todayISO}/>
       </div>
     );
   };
+  const resting = HFS.filter(h => !goals.some(g => g.hf === h.id));
   return (<>
     <HorizonStrip/>
-    <Panel title={`Ziele ${Q}`} sub="Drei Ziele je Quartal, mit Ampel und Kennzahl">{goals.length ? goals.map(row) : <div style={{fontSize:12,color:C.textSoft}}>Für dieses Quartal sind noch keine Ziele festgelegt. Sie entstehen im Quartal (Schritt Ableiten).</div>}</Panel>
+    <Panel title={`Jahresziele ${Y}`} sub="Ein Jahresziel je Handlungsfeld. Die Quartale sind Wegmarken auf dem Weg dorthin.">
+      {goals.length ? goals.slice().sort((a, b) => a.hf.localeCompare(b.hf)).map(row) : <div style={{fontSize:12,color:C.textSoft}}>Für {Y} sind noch keine Jahresziele beschlossen. Sie entstehen im Strategie-Quartal.</div>}
+      {resting.length>0&&goals.length>0&&<div style={{fontSize:11,color:C.textSoft,marginTop:4}}>Ruht in {Y}: {resting.map(h => h.name).join(', ')}</div>}
+    </Panel>
+    {nextYear.length>0&&<Panel title={`Jahresziele ${Y + 1}`} sub="Im Strategie-Quartal beschlossen, gelten ab Januar.">{nextYear.map(row)}</Panel>}
     <Panel title="Nein-Liste" sub={`Was wir in ${Q} bewusst nicht tun`} color={C.slate}>
       {no.length ? <ul style={{margin:0,paddingLeft:18,fontSize:13}}>{no.map(x => <li key={x.id} style={{marginBottom:3}}>{x.text}</li>)}</ul> : <div style={{fontSize:12,color:C.textSoft}}>Noch keine Nein-Liste für dieses Quartal.</div>}
     </Panel>
-    {past.length>0&&<div style={{marginTop:4}}>
-      <button onClick={()=>setShowPast(!showPast)} style={{...s.btn(C.bg,C.textMid,`1px solid ${C.border}`),fontSize:11}}>{showPast?'▾':'▸'} Frühere Quartale ({past.length})</button>
-      {showPast&&past.map(q => <Panel key={q} title={`Ziele ${q}`}>{B.goals.filter(g => g.quarter === q).map(row)}</Panel>)}
+    {pastYears.length>0&&<div style={{marginTop:4}}>
+      <button onClick={()=>setShowPast(!showPast)} style={{...s.btn(C.bg,C.textMid,`1px solid ${C.border}`),fontSize:11}}>{showPast?'▾':'▸'} Frühere Jahre ({pastYears.length})</button>
+      {showPast&&pastYears.map(y => <Panel key={y} title={`Jahresziele ${y}`}>{goalsOfYear(B.goals, y).map(row)}</Panel>)}
     </div>}
   </>);
 }
@@ -474,38 +503,82 @@ export function RhythmusKalender() {
   </>);
 }
 
-// ══ DURCHFÜHRUNG: ZIELE UND NEIN-LISTE FÜR DAS NÄCHSTE QUARTAL ═══
-export function QuarterGoalsStep({ session }) {
+// ══ DURCHFÜHRUNG: WEGMARKEN BEURTEILEN (jedes Quartal) ═══════════
+// Je Jahresziel eine Frage: Ist die Wegmarke dieses Quartals erreicht? Danach die
+// nächste Wegmarke bestätigen oder anpassen. Das Jahresziel ändert sich nicht.
+export function MilestoneReviewStep({ session }) {
   const B = useBoard();
-  const TQ = targetQuarter(session.date);
-  const CQ = quarterLabel(session.date);
-  const cur = B.goals.filter(g => g.quarter === CQ);
-  const next = B.goals.filter(g => g.quarter === TQ);
-  const [f, setF] = useState({ text:'', ownerUnit:'GL', hf:HFS[0]?.id || '' });
-  const setGoal = (id, patch) => B.setStrategy(p => ({ ...p, goals:(p.goals || []).map(g => g.id === id ? { ...g, ...patch } : g) }));
-  const add = () => { if (!f.text.trim() || next.length >= 3) return; B.setStrategy(p => ({ ...p, goals:[...(p.goals || []), { id:genId(), quarter:TQ, text:f.text.trim(), ownerUnit:f.ownerUnit, hf:f.hf, kpiId:'', target:'', status:'offen' }] })); setF({ ...f, text:'' }); };
-  const del = (id) => B.setStrategy(p => ({ ...p, goals:(p.goals || []).filter(g => g.id !== id) }));
-  const fs = { ...s.input, marginBottom:0, padding:'6px 8px', fontSize:12 };
+  const Y = calYear(session.date), q = calQuarter(session.date);
+  const nq = nextQuarterOf(session.date);
+  const cur = goalsOfYear(B.goals, Y);
+  const nxt = goalsOfYear(B.goals, nq.year);
+  const upGoals = (fn) => B.setStrategy(p => ({ ...p, goals:fn(p.goals || []) }));
+  const fs = { ...s.input, marginBottom:0, padding:'5px 8px', fontSize:12 };
   return (<>
-    {cur.length>0&&<Panel title={`Ziele ${CQ} abschliessen`} sub="Erreicht oder verfehlt? Das fliesst in den Verlauf und in den Hinweis zum Aufstieg eines Bereichs.">
-      {cur.map(g => <div key={g.id} style={{display:'flex',gap:8,alignItems:'center',marginBottom:6}}>
-        <span style={{flex:1,fontSize:13}}>{g.text}</span><UnitChip id={g.ownerUnit || 'GL'}/>
-        <select value={g.status} onChange={e=>setGoal(g.id,{status:e.target.value})} style={{...fs,width:130}}>{GOAL_STATUS.map(x=><option key={x.id} value={x.id}>{x.label}</option>)}</select>
-      </div>)}
-    </Panel>}
-    <Panel title={`Drei Ziele für ${TQ}`} sub="Was, welcher Bereich, welches Handlungsfeld. Höchstens drei.">
-      {next.map((g, i) => <div key={g.id} data-next-goal style={{display:'flex',gap:8,alignItems:'center',marginBottom:6}}>
-        <strong style={{width:18}}>{i + 1}.</strong><span style={{flex:1,fontSize:13}}>{g.text}</span><UnitChip id={g.ownerUnit || 'GL'}/>
-        <button onClick={()=>del(g.id)} aria-label="Ziel entfernen" style={{...s.btn(C.bg,C.coral,`1px solid ${C.border}`),padding:'2px 8px'}}>×</button>
-      </div>)}
-      {next.length < 3 && <div style={{display:'grid',gridTemplateColumns:'2fr 1fr 1fr auto',gap:6,marginTop:6}}>
-        <input aria-label="Ziel" placeholder="Was wollen wir erreichen?" value={f.text} onChange={e=>setF({...f,text:e.target.value})} onKeyDown={e=>e.key==='Enter'&&add()} style={fs}/>
-        <select aria-label="Bereich" value={f.ownerUnit} onChange={e=>setF({...f,ownerUnit:e.target.value})} style={fs}>{UNITS.filter(u=>u.status!=='geplant').map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select>
-        <select aria-label="Handlungsfeld" value={f.hf} onChange={e=>setF({...f,hf:e.target.value})} style={fs}>{HFS.map(h=><option key={h.id} value={h.id}>{h.name}</option>)}</select>
-        <button onClick={add} style={s.btn(C.teal)}>Ziel aufnehmen</button>
-      </div>}
+    <Panel title={`Wegmarken ${quarterKey(Y, q)} beurteilen`} sub="Je Jahresziel eine Frage: Ist die Wegmarke erreicht? Bei «verfehlt» entscheidet ihr, ob ihr Kurs haltet, die nächste Wegmarke anpasst oder ein Vorhaben ändert.">
+      {cur.length === 0 && <div style={{fontSize:12,color:C.textSoft}}>Für {Y} sind keine Jahresziele beschlossen.</div>}
+      {cur.map(g => { const m = milestonesOf(g)[q - 1]; return (
+        <div key={g.id} data-review={g.id} style={{borderBottom:`1px solid ${C.border}`,padding:'8px 0'}}>
+          <div style={{fontSize:10,color:C.textSoft,fontWeight:700}}>{hf(g.hf).name} · {g.text}</div>
+          <div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap',marginTop:3}}>
+            <span style={{flex:1,minWidth:220,fontSize:13,fontWeight:600}}>Wegmarke {quarterKey(Y, q)}: {m.text || '–'}</span>
+            {MILESTONE_ASSESS.map(st => <button key={st} data-assess={st} onClick={()=>upGoals(gs => setMilestone(gs, g.id, q, { status:st }))}
+              style={{...s.btn(m.status === st ? MS_COLOR[st] : C.bg, m.status === st ? '#fff' : MS_COLOR[st], `1px solid ${MS_COLOR[st]}66`),padding:'4px 10px',fontSize:11}}>{MILESTONE_STATUS[st].label}</button>)}
+          </div>
+          {m.status !== 'offen' && <input aria-label="Bemerkung zur Wegmarke" placeholder="Bemerkung (freiwillig)" value={m.note || ''} onChange={e=>upGoals(gs => setMilestone(gs, g.id, q, { note:e.target.value }))} style={{...fs,marginTop:5,width:'100%'}}/>}
+          {m.status === 'verfehlt' && <div style={{fontSize:11,color:C.coral,marginTop:4}}>Verfehlt: Passt unten die nächste Wegmarke an oder haltet im Schritt «Beschlüsse» fest, was sich ändert.</div>}
+          <div style={{display:'flex',gap:6,alignItems:'center',marginTop:5,fontSize:11,color:C.textMid}}>Ampel des Jahresziels
+            <select aria-label="Ampel des Jahresziels" value={g.status} onChange={e=>upGoals(gs => gs.map(x => x.id === g.id ? { ...x, status:e.target.value } : x))} style={{...fs,width:130}}>{GOAL_STATUS.map(x=><option key={x.id} value={x.id}>{x.label}</option>)}</select>
+          </div>
+        </div>); })}
+    </Panel>
+    <Panel title={`Nächste Wegmarke ${quarterKey(nq.year, nq.q)}`} sub="Bestätigen oder anpassen. Die Wegmarke im vierten Quartal ist das Jahresziel selbst.">
+      {nxt.length === 0 && <div style={{fontSize:12,color:C.textSoft}}>Für {nq.year} sind noch keine Jahresziele beschlossen. Das geschieht im Strategie-Quartal.</div>}
+      {nxt.map(g => { const m = milestonesOf(g)[nq.q - 1]; return (
+        <div key={g.id} data-next-milestone={g.id} style={{display:'flex',gap:8,alignItems:'center',marginBottom:6,flexWrap:'wrap'}}>
+          <span style={{width:200,fontSize:11,color:C.textMid}}>{hf(g.hf).name}</span>
+          <input aria-label={`Wegmarke ${quarterKey(nq.year, nq.q)} ${hf(g.hf).name}`} value={m.text} disabled={nq.q === 4} onChange={e=>upGoals(gs => setMilestone(gs, g.id, nq.q, { text:e.target.value }))} style={{...fs,flex:1,minWidth:220}}/>
+        </div>); })}
     </Panel>
   </>);
+}
+
+// ══ DURCHFÜHRUNG: JAHRESZIELE SETZEN (Strategie-Quartal) ═════════
+// Höchstens ein Jahresziel je Handlungsfeld; ein Handlungsfeld darf ruhen.
+// Je Ziel vier Wegmarken, die vierte ist das Jahresziel.
+export function AnnualGoalsStep({ session }) {
+  const B = useBoard();
+  const PY = planningYear(B.cadence, session.date);
+  const goals = goalsOfYear(B.goals, PY);
+  const [draft, setDraft] = useState({});
+  const upGoals = (fn) => B.setStrategy(p => ({ ...p, goals:fn(p.goals || []) }));
+  const fs = { ...s.input, marginBottom:0, padding:'5px 8px', fontSize:12 };
+  const add = (h) => { const d = draft[h.id] || {}; if (!d.text?.trim() || !canAddGoal(B.goals, PY, h.id)) return;
+    upGoals(gs => [...gs, newGoal({ id:genId(), year:PY, hf:h.id, text:d.text.trim(), ownerUnit:d.ownerUnit || 'GL', owner:unit(d.ownerUnit || 'GL').lead })]); setDraft(p => ({ ...p, [h.id]:{} })); };
+  return (
+    <Panel title={`Jahresziele ${PY}`} sub="Höchstens ein Jahresziel je Handlungsfeld. Ein Handlungsfeld darf ein Jahr ruhen. Je Ziel vier Wegmarken, die vierte ist das Jahresziel.">
+      {HFS.map(h => { const g = goals.find(x => x.hf === h.id); const d = draft[h.id] || {}; return (
+        <div key={h.id} data-annual-goal={h.id} style={{borderBottom:`1px solid ${C.border}`,padding:'8px 0'}}>
+          <div style={{fontSize:11,fontWeight:700,color:C.textMid,marginBottom:4}}>{h.name}</div>
+          {g ? (<>
+            <div style={{display:'flex',gap:8,alignItems:'center'}}>
+              <input aria-label={`Jahresziel ${h.name}`} value={g.text} onChange={e=>upGoals(gs => setMilestone(gs.map(x => x.id === g.id ? { ...x, text:e.target.value } : x), g.id, 4, { text:e.target.value }))} style={{...fs,flex:1,fontWeight:600}}/>
+              <UnitChip id={g.ownerUnit || 'GL'}/>
+              <button aria-label="Jahresziel entfernen" onClick={()=>upGoals(gs => gs.filter(x => x.id !== g.id))} style={{...s.btn(C.bg,C.coral,`1px solid ${C.border}`),padding:'2px 8px'}}>×</button>
+            </div>
+            <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:6,marginTop:6}}>
+              {[1, 2, 3].map(q => <input key={q} aria-label={`Wegmarke Q${q} ${h.name}`} placeholder={`Wegmarke Q${q}`} value={milestonesOf(g)[q - 1].text} onChange={e=>upGoals(gs => setMilestone(gs, g.id, q, { text:e.target.value }))} style={fs}/>)}
+            </div>
+          </>) : (
+            <div style={{display:'flex',gap:6,alignItems:'center',flexWrap:'wrap'}}>
+              <input aria-label={`Neues Jahresziel ${h.name}`} placeholder="Was soll Ende Jahr erreicht sein? (leer lassen: Handlungsfeld ruht)" value={d.text || ''} onChange={e=>setDraft(p => ({ ...p, [h.id]:{ ...d, text:e.target.value } }))} onKeyDown={e=>e.key==='Enter'&&add(h)} style={{...fs,flex:1,minWidth:240}}/>
+              <select aria-label={`Bereich ${h.name}`} value={d.ownerUnit || 'GL'} onChange={e=>setDraft(p => ({ ...p, [h.id]:{ ...d, ownerUnit:e.target.value } }))} style={{...fs,width:200}}>{UNITS.filter(u=>u.status!=='geplant').map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select>
+              <button onClick={()=>add(h)} style={{...s.btn(C.teal),padding:'5px 10px',fontSize:11}}>Jahresziel setzen</button>
+            </div>
+          )}
+        </div>); })}
+    </Panel>
+  );
 }
 
 export function NoListStep({ session }) {
@@ -531,21 +604,22 @@ export function NoListStep({ session }) {
   );
 }
 
-// ══ VERLAUF JE QUARTAL: Ziele, Nein-Liste, Beschlüsse ════════════
+// ══ VERLAUF JE QUARTAL: Wegmarken, Nein-Liste, Beschlüsse ═══════
 export function QuarterHistory() {
   const B = useBoard();
-  const qs = [...new Set([...B.goals.map(g => g.quarter).filter(Boolean), ...Object.keys(B.quarterNo || {}), ...B.decisions.map(d => quarterLabel(d.date))])]
+  const assessed = B.goals.flatMap(g => milestonesOf(g).map((m, i) => ({ m, key:quarterKey(g.year, i + 1) })).filter(x => x.m.status !== 'offen').map(x => x.key));
+  const qs = [...new Set([...assessed, ...Object.keys(B.quarterNo || {}), ...B.decisions.map(d => quarterLabel(d.date))])]
     .sort((a, b) => { const [qa, ya] = a.split(' '); const [qb, yb] = b.split(' '); return (yb - ya) || qb.localeCompare(qa); });
-  const stat = (id) => GOAL_STATUS.find(x => x.id === id) || GOAL_STATUS[0];
-  return qs.map(q => {
-    const goals = B.goals.filter(g => g.quarter === q);
-    const no = B.quarterNo?.[q] || [];
-    const dec = B.decisions.filter(d => quarterLabel(d.date) === q && d.kind !== 'kenntnisnahme').sort((a, b) => b.date.localeCompare(a.date));
+  return qs.map(k => {
+    const pq = parseQuarterKey(k);
+    const ms = pq ? milestonesOfQuarter(B.goals, pq.year, pq.q).filter(x => x.status !== 'offen') : [];
+    const no = B.quarterNo?.[k] || [];
+    const dec = B.decisions.filter(d => quarterLabel(d.date) === k && d.kind !== 'kenntnisnahme').sort((a, b) => b.date.localeCompare(a.date));
     return (
-      <Panel key={q} title={q} sub={`${goals.length} Ziele · ${no.length} auf der Nein-Liste · ${dec.length} Beschlüsse`}>
+      <Panel key={k} title={k} sub={`${ms.length} Wegmarken beurteilt · ${no.length} auf der Nein-Liste · ${dec.length} Beschlüsse`}>
         <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(260px,1fr))',gap:14}}>
-          <div><div style={{...s.caps,fontSize:9,marginBottom:4}}>Ziele</div>{goals.length ? goals.map(g => <div key={g.id} style={{fontSize:12,marginBottom:3}}><span style={{color:stat(g.status).color,fontWeight:800}}>●</span> {g.text} <span style={{color:C.textSoft}}>({stat(g.status).label})</span></div>) : <div style={{fontSize:11,color:C.textSoft}}>–</div>}</div>
-          <div data-history-no={q}><div style={{...s.caps,fontSize:9,marginBottom:4}}>Nein-Liste</div>{no.length ? no.map(x => <div key={x.id} style={{fontSize:12,marginBottom:3}}>✕ {x.text}</div>) : <div style={{fontSize:11,color:C.textSoft}}>–</div>}</div>
+          <div data-history-ms={k}><div style={{...s.caps,fontSize:9,marginBottom:4}}>Wegmarken</div>{ms.length ? ms.map(x => <div key={x.goal.id} style={{fontSize:12,marginBottom:3}}><span style={{color:MS_COLOR[x.status],fontWeight:800}}>●</span> {x.text} <span style={{color:C.textSoft}}>({MILESTONE_STATUS[x.status]?.label}{x.note ? `: ${x.note}` : ''})</span></div>) : <div style={{fontSize:11,color:C.textSoft}}>–</div>}</div>
+          <div data-history-no={k}><div style={{...s.caps,fontSize:9,marginBottom:4}}>Nein-Liste</div>{no.length ? no.map(x => <div key={x.id} style={{fontSize:12,marginBottom:3}}>✕ {x.text}</div>) : <div style={{fontSize:11,color:C.textSoft}}>–</div>}</div>
           <div><div style={{...s.caps,fontSize:9,marginBottom:4}}>Beschlüsse</div>{dec.length ? dec.map(d => <div key={d.id} style={{fontSize:12,marginBottom:3}}>⚖️ {d.decisionText} <span style={{color:C.textSoft}}>({formatShort(d.date)}, {instanceName(d.decidedBy)})</span></div>) : <div style={{fontSize:11,color:C.textSoft}}>–</div>}</div>
         </div>
       </Panel>

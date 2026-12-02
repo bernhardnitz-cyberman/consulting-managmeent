@@ -1,6 +1,6 @@
 # Rückmeldung v11 «Live-Consulting»
 
-Stand: Abschluss Paket I. Grundlage sind das Umsetzungsbriefing v11 und das Konzept. Beide liegen nicht im Repository (siehe «Offen für den Auftraggeber»). Die Annahmen 1 bis 22 stehen in `docs/PLAN-v11.md`, Abschnitt 3.
+Stand: Abschluss Paket I. Grundlage sind das Umsetzungsbriefing v11 und das Konzept. Beide liegen nicht im Repository (siehe «Offen für den Auftraggeber»). Die Annahmen 1 bis 23 stehen in `docs/PLAN-v11.md`, Abschnitt 3.
 
 ## 1. Je Arbeitspaket
 
@@ -21,7 +21,7 @@ Stand: Abschluss Paket I. Grundlage sind das Umsetzungsbriefing v11 und das Konz
 | Nr. | Story (kurz) | Status | Beleg |
 | --- | --- | --- | --- |
 | 1 | Heute mit höchstens fünf Punkten | erfüllt | CEO: 5 Punkte, 3 Entscheide |
-| 2 | Auf Kurs zum nächsten Gate | erfüllt | Etappenleiste «Etappe: Horizont Fundament, nächster Schritt Ausbau, Enabler 2 von 7» und Ampel je Quartalsziel. Etappe = Horizont, vom Auftraggeber bestätigt |
+| 2 | Auf Kurs zum nächsten Gate | erfüllt | Etappenleiste «Etappe: Horizont Fundament, nächster Schritt Ausbau, Enabler 2 von 7» und Ampel je Jahresziel mit Wegmarke des Quartals (Nachtrag Kaskade). Etappe = Horizont, vom Auftraggeber bestätigt |
 | 3 | Nur meine Entscheide | erfüllt | Nach «Aufstieg Change» sieht der CEO 1 statt 3 Entscheide |
 | 4 | Wo Teams warten | erfüllt | Gefährdete Zusagen oben, mit Geber, Nehmer und Termin |
 | 5 | Quartal in einer Stunde vorbereiten | erfüllt | Checkliste nennt offene Punkte mit Sprung zur Stelle |
@@ -30,7 +30,7 @@ Stand: Abschluss Paket I. Grundlage sind das Umsetzungsbriefing v11 und das Konz
 | 8 | Zusage aus dem Vorhaben | erfüllt | «+ Zusage» im Vorhaben: Wer, Was, Bis wann, ohne Wechsel der Ansicht |
 | 9 | Was dürfen wir selbst entscheiden | erfüllt | «Entscheidet ihr» oder «Geht an Leitung» in der Vorlage |
 | 10 | Autonomie per Regler | erfüllt | Regler im Admin, Tabelle «Wer entscheidet was» wandert mit |
-| 11 | Wozu trägt meine Aufgabe bei | erfüllt | Jede Karte zeigt das Quartalsziel in einer Zeile |
+| 11 | Wozu trägt meine Aufgabe bei | erfüllt | Jede Karte zeigt ihr Jahresziel und die laufende Wegmarke in einer Zeile (Nachtrag Kaskade) |
 | 12 | Kennzahlen selbst pflegen | erfüllt | Ist-Wert in der Kachel änderbar, übersteht einen Reload |
 | 13 | Was letztes Quartal beschlossen wurde | erfüllt | Verlauf mit Zielen, Nein-Liste und Beschlüssen je Quartal |
 | 14 | Präsident in fünf Minuten | erfüllt mit Abweichung | Lesemodus zeigt Ziele, Horizonte, Kennzahlen und Optionen, keine Gates (Briefing H geht vor Konzept) |
@@ -56,8 +56,8 @@ Stand: Abschluss Paket I. Grundlage sind das Umsetzungsbriefing v11 und das Konz
 | 3 | Zweite Bezugsperson, Auslastung und Marge stehen auf «im Blick» (Gelb) |
 | 4 | Weekly Change: Blocker «Kunde C will nur mit dem CEO sprechen» sichtbar, Erfassen in zwei Klicks |
 | 5 | Aus dem Blocker wird die Zusage des CEO an Change, Termin Monatsende |
-| 6 | Quartal: drei Ziele, Nein-Liste, Beschluss «Aufstieg Change auf Stufe 2» mit «Entscheidet ihr» |
-| 7 | Der CEO sieht danach 1 Entscheid, die Priorisierung Kunde E vor Kunde F liegt bei Change |
+| 6 | Quartal: Wegmarken der Jahresziele beurteilt (seit Nachtrag Kaskade statt «drei Ziele»), Nein-Liste, Beschluss «Aufstieg Change auf Stufe 2» mit «Entscheidet ihr» |
+| 7 | Die Priorisierungen für Change wandern zum Bereich (Kunde E vor Kunde F, Übergabe Kunde B). Seit dem Nachtrag Kaskade sieht der CEO danach 2 statt 1 Entscheid: Neben dem Budget der Umsetzung bleibt die gefährdete Zusage der Administration, weil sie jetzt ein Jahresziel gefährdet |
 | 8 | In 3 Jahren: CEO mit einem Entscheid, sechs Bereiche, 38 Personen |
 | 9 | Fundament abgeschlossen, Ausbau läuft (7 von 7), Institution: 2 von 6 Enablern geschaffen |
 
@@ -103,3 +103,23 @@ Auf Wunsch des Auftraggebers (Persona CEO): «Ziele › Cockpit» für die Leitu
 Dabei behoben: Das Banner zeigte für die Perspektive einer Person «Bereich Unbekannt». Im Kennzahlen-Cockpit stand unter «Dringend» das Kürzel des Bereichs statt seines Namens.
 
 **Kennzahlen als Liste (Nachtrag):** Ohne Expertenmodus zeigt «Ziele › Kennzahlen» eine schlichte Liste: eine Zeile je Kennzahl mit Bereich, Ist (direkt änderbar), Ziel, Ampel und Verlauf. In der Perspektive eines Bereichs stehen seine Kennzahlen zuerst, darunter sein Bericht an die Leitung (Lage, Erreicht, Risiken). Bisher konnte ein Bereich ihn nur im Reiter «Bereichsberichte» des alten Cockpits schreiben. Das allgemeine Cockpit aus v10 hängt jetzt am Expertenmodus.
+
+## 9. Nachtrag: strategische Kaskade mit Jahreszielen
+
+Auf Entscheid des Auftraggebers: Handlungsfeld → **Jahresziel** → Vorhaben → Aufgabe. Die Quartale sind Wegmarken eines Jahresziels, keine eigene Stufe. Strategiejahr = Kalenderjahr.
+
+| Regel | Umsetzung |
+| --- | --- |
+| Höchstens ein Jahresziel je Handlungsfeld, ein Handlungsfeld darf ruhen | Schritt «Jahresziele mit Wegmarken für das nächste Jahr» im Strategie-Quartal; «Ruht» unter den Jahreszielen |
+| Vier Wegmarken je Jahresziel, Q4 ist das Jahresziel | Leiste Q1 bis Q4 an jedem Jahresziel, laufendes Quartal hervorgehoben |
+| Wegmarke wird im Quartal beurteilt: erreicht, knapp, verfehlt | Schritt «Wegmarken des Quartals beurteilen» in Quartal, Portfolio- und Strategie-Quartal; danach nächste Wegmarke bestätigen oder anpassen |
+| Jedes Vorhaben dient genau einem Jahresziel und erbt dessen Handlungsfeld | Pflichtfeld «Wozu? (Jahresziel)» beim Anlegen, «Bis wann» mit dem Jahresende vorbelegt; Punkt in der Checkliste der Quartalsvorbereitung |
+| Keine eigenen Schwerpunkte im Quartal | Schritt «Drei Ziele für das nächste Quartal» entfällt, die Nein-Liste bleibt |
+
+**Demo:** «Heute» hat fünf Jahresziele 2026, vier für 2027 (gesetzt im Strategie-Quartal; ein Handlungsfeld ruht) und zwei aus dem Vorjahr. Alle 10 Vorhaben dienen einem Jahresziel, vorher 3. «In 3 Jahren» hat vier Jahresziele, «Markt und Profil» ruht. Die drei früheren Quartalsziele sind die Wegmarken des laufenden Quartals geworden.
+
+**Folgen, die du kennen solltest:**
+- **Gespeicherte Stände:** Die Speicherversion ist erhöht. Beim ersten Öffnen starten beide Szenarien mit frischen Demodaten, frühere Änderungen im Browser gehen verloren.
+- **Mehr Entscheide:** Weil jetzt alle Vorhaben an einem Jahresziel hängen, eskaliert eine gefährdete Zusage öfter («gefährdet ein Ziel»). Das zeigt Storyline Schritt 7.
+- **Aufstiegshinweis:** Er prüft jetzt die Wegmarken der zwei zuletzt abgeschlossenen Quartale. In der Demo ist die Wegmarke Q3 von Change nur «knapp» erreicht, passend zur Kennzahl von 40 %.
+- **Expertenmodus:** Die Jahresansicht aus v10 legt neue Ziele als Jahresziele mit Wegmarken an, zeigt aber die Jahresziele mehrerer Jahre gemeinsam.

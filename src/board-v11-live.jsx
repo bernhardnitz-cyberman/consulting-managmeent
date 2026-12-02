@@ -16,6 +16,8 @@ import { DependencyDialog, ItemDepsSection, DepAgendaPanel, UnitView, RessortUni
 import { PREP_CHECKS, decisionNeeds, alignment as computeAlignment, normalizeDecision, nextFormat, cycleEvents, sessionKey, DEFAULT_COMPETENCE, hasLever, prepSummary, daysUntil, TS_REVIEW_LEAD_DAYS } from './v11/process.js';
 import { HeuteView, Page, ZieleListe, ZusagenListe, HorizontePage, RhythmusKalender, QuarterHistory, OptionenSimple, HorizonStrip } from './v11/MainViews.jsx';
 import { COCKPIT_SECTIONS, COCKPIT_TREND_KPIS, isLeitung, sectionKpis, cockpitSignals, buildUp } from './v11/cockpit.js';
+import { calYear, currentMilestone, goalsOfYear, goalsOnTrack } from './v11/goals.js';
+import { MilestoneBar } from './v11/MainViews.jsx';
 import { nextWeeklyFor, nextMonthlyFor } from './v11/rhythm.js';
 import { SteuerungView, AusrichtungView, VorhabenView, ZusagenView, BeschluesseView, FormateView, GuidedRun, VorlageForm, AlignmentNumbers, UCChip } from './v11/ProcessViews.jsx';
 import { normalizeKpis, kpiStatus, kpiDelta, kpiTargetLabel, fmtNum } from './v11/kpis.js';
@@ -24,7 +26,7 @@ import { agendaFor, withTimes, totalMinutes } from './v11/agendas.js';
 import { initiativeProgress, hfProgress } from './v11/rollup.js';
 import { buildDemoData } from './v11/demoData.js';
 import { PersonAvatar, PrioTag, QualityProgress, BlockingIndicator, IniStatusBadge, Sparkline, SegTabs, ProgressBar, AgendaList, ScoreChart, CadenceCalendar } from './v11/ui.jsx';
-import { YearView, HalfYearView } from './v11/StrategyViews.jsx';
+import { YearView, HalfYearView, GOAL_STATUS } from './v11/StrategyViews.jsx';
 import { AdminModal, INIT_ADMIN, normalizeAdmin } from './v11/AdminModal.jsx';
 
 // ══ START: Schema prüfen, Demo-Datum laden (keine Migration aus v10) ══
@@ -148,13 +150,14 @@ function CapacityModal({ capacity, mk, onSave, onClose, persons }) {
 }
 
 // ══ INITIATIVE ERFASSEN / BEARBEITEN (Ebene 2) ══════════════════
-function InitiativeModal({ ini, defaultHf, defaultUnit, goals, teilstrategien, year, onSave, onClose }) {
+function InitiativeModal({ ini, defaultHf, defaultUnit, defaultGoalId, goals, teilstrategien, year, onSave, onClose }) {
   const T = today();
+  const CY = calYear(T);
   const Bx = useBoardCtx(); const ex = !!Bx?.expert;
   const [more, setMore] = useState(ex || !!ini);
   const [f,setF]=useState(()=>ini?{capabilities:[],participatingUnits:[],kind:'intern',...ini}:{
-    id:genId(), title:'', desc:'', ergebnis:'', unitId:defaultUnit||unitsL2()[0]?.id, tsId:'', goalId:'', hf:defaultHf||HFS[0]?.id, owner:'', status:'geplant',
-    from:monthKey(addMonths(T,1)), to:monthKey(addMonths(T,9)), budget:0, kind:'intern', gate:null, outcome:null, postLaunchKpi:null,
+    id:genId(), title:'', desc:'', ergebnis:'', unitId:defaultUnit||unitsL2()[0]?.id, tsId:'', goalId:defaultGoalId||'', hf:defaultHf||HFS[0]?.id, owner:'', status:'geplant',
+    from:monthKey(addMonths(T,1)), to:Bx?.expert?monthKey(addMonths(T,9)):`${goals.find(g=>g.id===defaultGoalId)?.year||CY}-12`, budget:0, kind:'intern', gate:null, outcome:null, postLaunchKpi:null,
     capabilities:[], participatingUnits:[], nachhaltigkeit:false, nachhaltigkeitBezug:'', verzoegert:false, created:T, completed:null });
   const up=(patch)=>setF(p=>({...p,...patch}));
   const unitTs = teilstrategien.filter(t=>t.unitId===f.unitId).sort((a,b)=>Math.abs(a.year-year)-Math.abs(b.year-year));
@@ -163,21 +166,23 @@ function InitiativeModal({ ini, defaultHf, defaultUnit, goals, teilstrategien, y
   const goal = goals.find(g=>g.id===f.goalId);
   const unitPersons = personsOfUnit(f.unitId);
   const inp={...s.input,marginBottom:0}; const sel={...inp,cursor:'pointer'};
-  // Ohne Expertenmodus gibt es keine Teilstrategie: Ziel frei wählbar, Pflicht ist nur der Titel
-  const goalChoices = ex ? contribGoals : goals.filter(g=>g.status!=='erreicht'&&g.status!=='verfehlt');
-  const valid = f.title.trim() && (ts || !ex);
+  // Ohne Expertenmodus gibt es keine Teilstrategie: Jedes Vorhaben dient einem Jahresziel
+  // (laufendes oder nächstes Jahr) und erbt dessen Handlungsfeld.
+  const goalChoices = ex ? contribGoals : goals.filter(g=>(Number(g.year)===CY||Number(g.year)===CY+1)&&g.status!=='erreicht'&&g.status!=='verfehlt'||g.id===f.goalId);
+  const valid = f.title.trim() && (ex ? !!ts : !!goal);
   const save=()=>{ if(!valid) return; onSave({...f, title:f.title.trim(), tsId:ts?.id||'', goalId:goalChoices.some(g=>g.id===f.goalId)?f.goalId:'', hf:goal?.hf||f.hf, owner:f.owner||unitPersons[0]?.id||unit(f.unitId).lead,
     gate:f.kind==='produkt'?(f.gate||'exploration'):null, outcome:f.kind==='pruefung'?(f.outcome||'offen'):null,
     postLaunchKpi:f.kind==='produkt'?(f.postLaunchKpi||{label:'',target:0,periods:[]}):null }); };
   const setCap=(i,patch)=>up({capabilities:f.capabilities.map((c,j)=>j===i?{...c,...patch}:c)});
   return (
     <>
-      {!ex&&<div data-new-initiative style={{display:'grid',gridTemplateColumns:'2fr 1fr 1fr',gap:10,marginBottom:10}}>
+      {!ex&&<div data-new-initiative style={{display:'grid',gridTemplateColumns:'2fr 2fr 1fr 1fr',gap:10,marginBottom:10}}>
         <div><label style={s.label}>Was? *</label><input autoFocus aria-label="Was soll das Vorhaben erreichen?" style={inp} value={f.title} onChange={e=>up({title:e.target.value})} placeholder="Was soll das Vorhaben erreichen?"/></div>
+        <div><label style={s.label}>Wozu? (Jahresziel) *</label><select aria-label="Wozu? (Jahresziel)" style={{...sel,borderColor:goal?C.border:C.coral}} value={f.goalId||''} onChange={e=>{const g=goals.find(x=>x.id===e.target.value); up({goalId:e.target.value,...(g&&!ini?{to:`${g.year}-12`}:{})});}}><option value="">Jahresziel wählen</option>{goalChoices.map(g=><option key={g.id} value={g.id}>{hf(g.hf).name}: {g.text.slice(0,60)}{Number(g.year)!==CY?` (${g.year})`:''}</option>)}</select></div>
         <div><label style={s.label}>Wer?</label><select aria-label="Wer?" style={sel} value={f.owner||''} onChange={e=>{const pu=PERSONS.find(p=>p.id===e.target.value);up({owner:e.target.value,...(pu&&!pu.gl?{unitId:pu.unitId}:{})});}}><option value="">Leitung des Bereichs</option>{PERSONS.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
         <div><label style={s.label}>Bis wann?</label><input aria-label="Bis wann?" type="month" style={inp} value={f.to} onChange={e=>up({to:e.target.value})}/></div>
       </div>}
-      {!more&&<button onClick={()=>setMore(true)} style={{...s.btn(C.bg,C.textMid,`1px dashed ${C.border}`),padding:'4px 12px',fontSize:11}}>Mehr: Bereich, Ziel, Beschreibung, Budget</button>}
+      {!more&&<button onClick={()=>setMore(true)} style={{...s.btn(C.bg,C.textMid,`1px dashed ${C.border}`),padding:'4px 12px',fontSize:11}}>Mehr: Bereich, Beschreibung, Budget</button>}
       {more&&<>
       {ex&&<div style={{background:C.blueP,border:`1px solid ${C.blue}30`,borderRadius:8,padding:'10px 14px',marginBottom:14}}>
         <div style={{fontSize:11,fontWeight:700,color:C.blue,marginBottom:2}}>🚀 Vorhaben · Ebene E2 · Zeithorizont 3–12 Monate</div>
@@ -188,8 +193,8 @@ function InitiativeModal({ ini, defaultHf, defaultUnit, goals, teilstrategien, y
         <div style={{gridColumn:'1/-1'}}><label style={s.label}>Ziel & Beschreibung</label><textarea style={{...inp,resize:'vertical',minHeight:44}} value={f.desc||''} onChange={e=>up({desc:e.target.value})}/></div>
         <div><label style={s.label}>Federführender Bereich</label><select style={sel} value={f.unitId} onChange={e=>up({unitId:e.target.value,tsId:'',goalId:'',owner:''})}>{UNITS.filter(u=>ex||u.status!=='geplant').map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></div>
         {ex&&<div><label style={s.label}>Teilstrategie *</label><select style={{...sel,borderColor:ts?C.border:C.coral}} value={ts?.id||''} onChange={e=>up({tsId:e.target.value,goalId:''})}>{unitTs.length===0&&<option value="">— keine Teilstrategie —</option>}{unitTs.map(t=><option key={t.id} value={t.id}>{t.id}</option>)}</select>{!ts&&<div style={{fontSize:10,color:C.coral}}>Zuerst in der Ansicht «Bereich» eine Teilstrategie anlegen.</div>}</div>}
-        <div><label style={s.label}>Beitrag zu Ziel</label><select style={sel} value={f.goalId||''} onChange={e=>up({goalId:e.target.value})}><option value="">ohne Zielbezug</option>{goalChoices.map(g=><option key={g.id} value={g.id}>{g.quarter?`${g.quarter} · `:''}{g.text.slice(0,50)}</option>)}</select></div>
-        {!goal&&<div><label style={s.label}>Handlungsfeld</label><select style={sel} value={f.hf} onChange={e=>up({hf:e.target.value})}>{HFS.map(h=><option key={h.id} value={h.id}>{h.label}</option>)}</select></div>}
+        {ex&&<div><label style={s.label}>Beitrag zu Ziel</label><select style={sel} value={f.goalId||''} onChange={e=>up({goalId:e.target.value})}><option value="">ohne Zielbezug</option>{goalChoices.map(g=><option key={g.id} value={g.id}>{g.year?`${g.year} · `:''}{g.text.slice(0,50)}</option>)}</select></div>}
+        {ex&&!goal&&<div><label style={s.label}>Handlungsfeld</label><select style={sel} value={f.hf} onChange={e=>up({hf:e.target.value})}>{HFS.map(h=><option key={h.id} value={h.id}>{h.label}</option>)}</select></div>}
         {(ex||ini)&&<div><label style={s.label}>Verantwortlich</label><select style={sel} value={f.owner||''} onChange={e=>up({owner:e.target.value})}><option value="">Leitung des Bereichs</option>{PERSONS.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></div>}
         <div><label style={s.label}>Status</label><select style={sel} value={f.status} onChange={e=>up({status:e.target.value})}>{INI_STATUS.filter(st=>!['pausiert','gestoppt'].includes(st.id)||st.id===f.status).map(st=><option key={st.id} value={st.id}>{st.label}</option>)}</select><div style={{fontSize:9,color:C.textSoft}}>Pausieren und Stoppen nur über Beschluss</div></div>
         <div><label style={s.label}>Von</label><input type="month" style={inp} value={f.from} onChange={e=>up({from:e.target.value})}/></div>
@@ -560,7 +565,7 @@ function KanbanCard({ card, initiatives, onClick }) {
     <div onClick={onClick} onMouseEnter={()=>setHov(true)} onMouseLeave={()=>setHov(false)}
       style={{...s.card(h.color),boxShadow:hov?'0 4px 14px rgba(0,0,0,.12)':'0 1px 3px rgba(0,0,0,.06)',transform:hov?'translateY(-1px)':'none',borderLeft:`3px solid ${isBlocked||delayed?C.coral:affected?C.amber:h.color}`,opacity:paused?.55:1,background:paused?C.slateP:affected?'#FFFBF3':C.surface}}>
       {B.expert?(ini&&<div style={{fontSize:8,color:C.blue,fontWeight:600,marginBottom:3,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>🚀 {ini.title.substring(0,32)}{ini.title.length>32?'…':''}</div>)
-        :(()=>{ const g = B.goals.find(x=>x.id===(card.goalId||ini?.goalId)); const txt = g ? `${g.quarter ? `${g.quarter}: ` : ''}${g.text}` : ini ? `${ini.title} (ohne Quartalsziel)` : 'ohne Ziel';
+        :(()=>{ const g = B.goals.find(x=>x.id===(card.goalId||ini?.goalId)); const cm = g ? currentMilestone(g, B.todayISO) : null; const txt = g ? `${g.text}${cm?.text && cm.q < 4 ? ` · Wegmarke Q${cm.q}: ${cm.text}` : ''}` : ini ? `${ini.title} (ohne Jahresziel)` : 'ohne Ziel';
           return <div data-card-goal title={txt} style={{fontSize:9,color:g?C.teal:C.textSoft,fontWeight:600,marginBottom:3,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{g?'🎯':'🚀'} {txt}</div>; })()}
       <div style={{display:'flex',gap:4,alignItems:'center',marginBottom:3,flexWrap:'wrap'}}>
         <span style={{fontSize:9,fontWeight:700,color:h.color,textTransform:'uppercase',letterSpacing:'.06em'}}>{h.short}</span>
@@ -1351,6 +1356,16 @@ function CockpitLeitung({ kpis, ressorts, todayISO }) {
         <Sig id="kritisch" n={sig.critical.length} label={sig.critical.length?`Kennzahlen kritisch: ${sig.critical.map(k=>k.label).join(', ')}`:'Kennzahlen kritisch'} color={C.coral} onClick={()=>go('ziele','kennzahlen')}/>
       </div>
 
+      <Head title={`Jahresziele ${calYear(todayISO)}`} question={`Sind wir auf Kurs zur nächsten Wegmarke? ${goalsOnTrack(B.goals, todayISO).onTrack} von ${goalsOnTrack(B.goals, todayISO).total} auf Kurs`}/>
+      <div data-cockpit-goals style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(340px,1fr))',gap:8}}>
+        {goalsOfYear(B.goals, calYear(todayISO)).slice().sort((a,b)=>a.hf.localeCompare(b.hf)).map(g=>{ const st = GOAL_STATUS.find(x=>x.id===g.status) || GOAL_STATUS[0]; return (
+          <div key={g.id} data-cockpit-goal={g.id} onClick={()=>go('ziele','ziele')} style={{...s.section,padding:'10px 12px',cursor:'pointer',borderLeft:`4px solid ${st.color}`}}>
+            <div style={{display:'flex',gap:6,alignItems:'baseline'}}><span style={{fontSize:10,fontWeight:700,color:C.textSoft,flex:1}}>{hf(g.hf).name}</span><span style={{fontSize:10,color:st.color,fontWeight:700}}>{st.label}</span></div>
+            <div style={{fontSize:13,fontWeight:600,margin:'2px 0'}}>{g.text}</div>
+            <MilestoneBar goal={g} today={todayISO} compact/>
+          </div>); })}
+      </div>
+
       {COCKPIT_SECTIONS.map((sec,i)=>(
         <div key={sec.id} data-cockpit-section={sec.id}>
           <Head title={sec.title} question={sec.question}/>
@@ -1768,7 +1783,7 @@ export default function App() {
   const nxt = nextFormat(cadence, todayISO, persp, unitIdsL2, isDone);
   const openBlockers = deps.filter(d => d.type === 'blockiert' && d.status !== 'erledigt').length;
   const gefZusagen = deps.filter(d => d.type !== 'blockiert' && d.status === 'gefaehrdet').length;
-  const qGoals = goals.filter(g => g.quarter === quarterLabel(todayISO));
+  const yTrack = goalsOnTrack(goals, todayISO);
   const nextMeeting = (() => {
     const uid = persp.unitId || (persp.mode === 'person' && !persp.isGl ? persp.unitId : null);
     const own = (u) => { const w = nextWeeklyFor(u, todayISO), m = nextMonthlyFor(u, todayISO); return m < w ? { type:'monthly', date:m } : { type:'weekly', date:w }; };
@@ -1782,20 +1797,20 @@ export default function App() {
   })();
   const tabs = [
     { id:'heute',      label:'☀️ Heute',      sub:'Was ist für mich dran?' },
-    { id:'ziele',      label:'🎯 Ziele',      sub:`${qGoals.filter(g=>g.status==='auf-kurs'||g.status==='erreicht').length} von ${qGoals.length} auf Kurs` },
+    { id:'ziele',      label:'🎯 Ziele',      sub:`${yTrack.onTrack} von ${yTrack.total} Jahreszielen auf Kurs` },
     { id:'arbeit',     label:'🔧 Arbeit',     sub:`${initiatives.filter(i=>i.status==='aktiv').length} Vorhaben` },
     { id:'absprachen', label:'🤝 Absprachen', sub:`${openBlockers} Blocker, ${gefZusagen} gefährdet` },
     { id:'rhythmus',   label:'🗓 Rhythmus',   sub: nxt ? `${formatTitle(nxt.type)} in ${Math.max(0,daysUntil(todayISO,nxt.date))} Tagen` : 'Kalender' },
   ];
   // Unterseiten je Ansicht. Expertenmodus ergänzt die Werkzeuge aus v10.
   const SUBS = {
-    ziele:      [...(isLeitung(persp)?[['cockpit','Cockpit']]:[]),['horizonte','Horizonte'],['ziele','Ziele'],['kennzahlen','Kennzahlen'],['optionen','Optionen'], ...(expert?[['ausrichtung','Ausrichtung']]:[])],
+    ziele:      [...(isLeitung(persp)?[['cockpit','Cockpit']]:[]),['horizonte','Horizonte'],['ziele','Jahresziele'],['kennzahlen','Kennzahlen'],['optionen','Optionen'], ...(expert?[['ausrichtung','Ausrichtung']]:[])],
     arbeit:     [['vorhaben','Vorhaben'],['aufgaben','Aufgaben'], ...(expert?[['woche','Woche'],['monat','Monat']]:[])],
     absprachen: [['zusagen','Zusagen'],['beschluesse','Beschlüsse'], ...(expert?[['matrix','Matrix und Kapazität']]:[])],
     rhythmus:   [['kalender','Kalender'],['verlauf','Verlauf'], ...(expert?[['steuerung','Steuerung'],['formate','Formate']]:[])],
   };
   const readOnlyVR = persp.mode === 'vr';
-  if (readOnlyVR) { tabs.splice(0, tabs.length, tabs.find(x => x.id === 'ziele')); SUBS.ziele = [['horizonte','Horizonte'],['kennzahlen','Kennzahlen'],['optionen','Optionen']]; }
+  if (readOnlyVR) { tabs.splice(0, tabs.length, tabs.find(x => x.id === 'ziele')); SUBS.ziele = [['horizonte','Horizonte'],['ziele','Jahresziele'],['kennzahlen','Kennzahlen'],['optionen','Optionen']]; }
   const DEFAULT_SUB = { ziele: readOnlyVR ? 'horizonte' : isLeitung(persp) ? 'cockpit' : 'ziele', arbeit:'vorhaben', absprachen:'zusagen', rhythmus:'kalender' };
   const subOf = (v) => { const x = subNav[v]; return (SUBS[v] || []).some(([id]) => id === x) ? x : DEFAULT_SUB[v]; };
   const setSubOf = (v) => (x) => setSubNav(p => ({ ...p, [v]: x }));
@@ -1882,7 +1897,7 @@ export default function App() {
                                                 onReset={()=>{const keepDate=load('demoToday', null);resetAll();save('demoToday',keepDate);window.location.reload();}}
                                                 onScenario={loadScenario} onSwitchScenario={switchScenario}
                                                 onClose={()=>setModal(null)}/>}
-              {(modal.type==='newInitiative'||modal.type==='editInitiative') && <InitiativeModal ini={modal.type==='editInitiative'?initiatives.find(i=>i.id===modal.iniId):null} defaultHf={modal.defaultHf} defaultUnit={modal.defaultUnit||persp.unitId} goals={goals} teilstrategien={teilstrategien} year={strategyYear}
+              {(modal.type==='newInitiative'||modal.type==='editInitiative') && <InitiativeModal ini={modal.type==='editInitiative'?initiatives.find(i=>i.id===modal.iniId):null} defaultHf={modal.defaultHf} defaultGoalId={modal.defaultGoalId} defaultUnit={modal.defaultUnit||persp.unitId} goals={goals} teilstrategien={teilstrategien} year={strategyYear}
                                                 onSave={(ini)=>{setInitiatives(p=>p.some(x=>x.id===ini.id)?p.map(x=>x.id===ini.id?ini:x):[...p,ini]);setModal(null);}} onClose={()=>setModal(null)}/>}
               {modal.type==='newThema'      && <NewThemaModal initiatives={initiatives} defaultSwimlane={modal.defaultSwimlane} defaultIniId={modal.defaultIniId} defaultUnit={modal.defaultUnit||persp.unitId} onSave={(c)=>{addCard(c);setModal(null);}} onClose={()=>setModal(null)}/>}
               {modal.type==='close'         && <CloseModal card={cards.find(c=>c.id===modal.cardId)} onSave={(checks,all)=>{updateCard(modal.cardId,{closeChecks:checks});setModal(null);if(all&&allAktDone(cards.find(c=>c.id===modal.cardId)||{}))moveCard(modal.cardId,'done');}} onClose={()=>setModal(null)}/>}

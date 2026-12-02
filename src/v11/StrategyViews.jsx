@@ -6,6 +6,7 @@ import { agendaFor, withTimes, totalMinutes } from './agendas.js';
 import { kpiStatus, fmtNum } from './kpis.js';
 import { goalProgress, hfProgress, initiativeProgress } from './rollup.js';
 import { buildBoardReport } from './report.js';
+import { newGoal } from './goals.js';
 import { formatDate, formatMonthYear, monthKey } from './config.js';
 import { CadenceCalendar, Panel, SegTabs, ProgressBar, PersonAvatar, IniStatusBadge, AgendaList } from './ui.jsx';
 import { useBoard } from './ctx.js';
@@ -128,7 +129,8 @@ export function YearView({ strategy, setStrategy, initiatives, cards, scores, kp
 
   const goals = strategy.goals || [];
   const setGoal = (id, patch) => up({ goals: goals.map(g=>g.id===id?{...g,...patch}:g) });
-  const addGoal = (hfId) => up({ goals: [...goals, { id:genId(), hf:hfId, text:'', kpiId:'', target:'', status:'offen' }] });
+  // Jahresziel mit vier Wegmarken für das Strategiejahr (Kalenderjahr)
+  const addGoal = (hfId) => up({ goals: [...goals, newGoal({ id:genId(), year:strategy.year, hf:hfId, text:'' })] });
   const delGoal = (id) => up({ goals: goals.filter(g=>g.id!==id) });
 
   const as = strategy.assumptions || [];
