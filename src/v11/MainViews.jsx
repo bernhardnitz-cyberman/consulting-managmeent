@@ -10,6 +10,8 @@ import { SegTabs, Panel } from './ui.jsx';
 import { UnitChip } from './LevelViews.jsx';
 import { heuteItems } from './today.js';
 import { GOAL_STATUS } from './StrategyViews.jsx';
+import { ENABLER_STATUS, HORIZON_QUESTIONS, HORIZON_MAX_DECISIONS, enablerProgress, horizonSwitchCheck, switchHorizon, servesLine } from './horizons.js';
+import { PERSONS } from './org.js';
 
 // ══ SEITENRAHMEN: Titel, Leitfrage, Unterseiten ══════════════════
 export function Page({ icon, title, question, tabs, sub, setSub, right, children }) {
@@ -188,23 +190,105 @@ export function HorizontePage() {
             <div style={{display:'flex',flexWrap:'wrap',gap:4,marginBottom:10}}>
               {(h.kpiIds || []).map(id => { const k = B.kpis.find(x => x.id === id); if (!k) return null; const c = {green:C.green,amber:C.amber,red:C.coral}[kpiStatus(k)]; return <span key={id} style={{...s.tag(c,`${c}14`),fontSize:10}}>{k.label}: {fmtNum(k.actual,k.decimals)} {k.unit}</span>; })}
             </div>
-            {mine.length>0&&<button onClick={()=>setOpen(open===h.id?null:h.id)} style={{width:'100%',textAlign:'left',background:'none',border:'none',padding:0,cursor:'pointer',fontFamily:'inherit',color:C.text}}>
+            {<button onClick={()=>setOpen(open===h.id?null:h.id)} style={{width:'100%',textAlign:'left',background:'none',border:'none',padding:0,cursor:'pointer',fontFamily:'inherit',color:C.text}}>
               <div style={{fontSize:11,fontWeight:700,marginBottom:3}}>Enabler geschaffen: {done} von {mine.length} {open===h.id?'▾':'▸'}</div>
               <div style={{height:6,background:C.border,borderRadius:3,overflow:'hidden'}}><div style={{height:'100%',width:`${mine.length?done/mine.length*100:0}%`,background:C.green}}/></div>
             </button>}
-            {open===h.id&&<div style={{marginTop:8}}>{mine.map(e => {
-              const goalsE = B.goals.filter(g => g.enablerId === e.id); const inisE = B.initiatives.filter(i => i.enablerId === e.id);
-              const ec = e.status === 'geschaffen' ? C.green : e.status === 'in Arbeit' ? C.amber : C.coral;
-              return <div key={e.id} style={{borderLeft:`3px solid ${ec}`,padding:'4px 8px',marginBottom:5,fontSize:12}}>
-                <div style={{fontWeight:600}}>{e.text} <span style={{...s.tag(ec,`${ec}18`),fontSize:9}}>{e.status}</span></div>
-                <div style={{fontSize:10,color:C.textSoft}}>{e.owner ? person(e.owner).name : 'ohne Verantwortung'} · aktualisiert {formatShort(e.updatedAt)}</div>
-                {[...goalsE.map(g=>`Ziel: ${g.text}`), ...inisE.map(i=>`Vorhaben: ${i.title}`)].map(x=><div key={x} style={{fontSize:10,color:C.textMid}}>↳ {x}</div>)}
-              </div>; })}</div>}
+            {open===h.id&&<div style={{marginTop:8}}>{mine.map(e => <EnablerRow key={e.id} e={e} readOnly={B.persp.mode==='vr'}/>)}
+              {B.persp.mode!=='vr'&&<button onClick={()=>B.setStrategy(p=>({...p,enablers:[...(p.enablers||[]),{id:genId(),forHorizon:h.id,text:'Neuer Enabler',owner:null,status:'offen',updatedAt:B.todayISO}]}))} style={{...s.btn(C.bg,C.textMid,`1px dashed ${C.border}`),padding:'3px 10px',fontSize:11,marginTop:4}}>+ Enabler</button>}
+            </div>}
           </div>
         );
       })}
     </div>
   );
+}
+
+// Enabler nach dem Muster der Annahmen: Text, Verantwortung, Status, letzte Aktualisierung
+function EnablerRow({ e, readOnly }) {
+  const B = useBoard();
+  const set = (patch) => B.setStrategy(p => ({ ...p, enablers:(p.enablers || []).map(x => x.id === e.id ? { ...x, ...patch, updatedAt:B.todayISO } : x) }));
+  const goalsE = B.goals.filter(g => g.enablerId === e.id); const inisE = B.initiatives.filter(i => i.enablerId === e.id);
+  const ec = e.status === 'geschaffen' ? C.green : e.status === 'in Arbeit' ? C.amber : C.coral;
+  const fs = { ...s.input, marginBottom:0, padding:'3px 6px', fontSize:11 };
+  return <div data-enabler={e.id} style={{borderLeft:`3px solid ${ec}`,padding:'4px 8px',marginBottom:6,fontSize:12}}>
+    {readOnly ? <div style={{fontWeight:600}}>{e.text} <span style={{...s.tag(ec,`${ec}18`),fontSize:9}}>{e.status}</span></div>
+      : <div style={{display:'grid',gridTemplateColumns:'1fr',gap:4}}>
+        <input aria-label="Enabler" value={e.text} onChange={ev=>set({text:ev.target.value})} style={{...fs,fontWeight:600,fontSize:12}}/>
+        <div style={{display:'flex',gap:4}}>
+          <select aria-label="Verantwortung" value={e.owner||''} onChange={ev=>set({owner:ev.target.value||null})} style={{...fs,flex:1}}><option value="">ohne Verantwortung</option>{PERSONS.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>
+          <select aria-label="Status" value={e.status} onChange={ev=>set({status:ev.target.value})} style={{...fs,width:100,color:ec,fontWeight:700}}>{ENABLER_STATUS.map(x=><option key={x} value={x}>{x}</option>)}</select>
+        </div>
+      </div>}
+    <div style={{fontSize:10,color:C.textSoft}}>{e.owner ? person(e.owner).name : 'ohne Verantwortung'} · aktualisiert {e.updatedAt ? formatShort(e.updatedAt) : '–'}</div>
+    {[...goalsE.map(g=>`Ziel: ${g.text}`), ...inisE.map(i=>`Vorhaben: ${i.title}`)].map(x=><div key={x} style={{fontSize:10,color:C.textMid}}>↳ {x}</div>)}
+  </div>;
+}
+
+// Eine Zeile je Vorhaben: Horizont oder Enabler
+export function ServesLine({ ini }) {
+  const B = useBoard();
+  const l = servesLine(ini, B.strategy, B.goals);
+  const c = l.kind === 'enabler' ? C.violet : l.kind === 'laufend' ? C.teal : C.textSoft;
+  return <div data-serves={l.kind} style={{fontSize:10,color:c,marginTop:2}}>{l.kind === 'enabler' ? '◆' : '●'} {l.text}</div>;
+}
+
+// ══ STRATEGIE-QUARTAL: HORIZONT-ABGLEICH ═════════════════════════
+// Je Horizont drei Fragen. Ergebnis sind höchstens drei Beschlüsse, darunter ggf. der Horizontwechsel.
+const ANSWERS = [['ja','ja',C.green],['teilweise','teilweise',C.amber],['nein','nein',C.coral]];
+export function HorizonReviewStep({ session }) {
+  const B = useBoard();
+  const rv = session.horizonReview || {};
+  // Ein im Abgleich abgeschlossener Horizont bleibt mit seinen Antworten sichtbar
+  const hs = (B.strategy.horizons || []).filter(h => h.status !== 'abgeschlossen' || (rv.answers || {})[h.id]);
+  const setRv = (fn) => B.setSessions(p => p.map(x => x.id === session.id ? { ...x, horizonReview:fn(x.horizonReview || {}) } : x));
+  const answer = (hid, q, patch) => setRv(r => ({ ...r, answers:{ ...(r.answers || {}), [hid]:{ ...((r.answers || {})[hid] || {}), [q]:{ ...(((r.answers || {})[hid] || {})[q] || {}), ...patch } } } }));
+  const mine = B.decisions.filter(d => d.sessionId === session.id && d.step === 'horizonte');
+  const left = HORIZON_MAX_DECISIONS - mine.length;
+  const chk = horizonSwitchCheck(B.strategy);
+  const [text, setText] = useState('');
+  const [reason, setReason] = useState('');
+  const [err, setErr] = useState('');
+  const decide = (decisionText, extra = {}) => B.setDecisions(p => [...p, { id:genId(), date:B.todayISO, sessionId:session.id, format:session.type, tier:1, unitId:'GL', itemId:null, dependencyId:null, proposalId:null, needId:null,
+    kind:'beschluss', decidedBy:'GL', type:'sonstiges', proposalText:'', decisionText, deviation:'', owner:'CEO', dueDate:null, status:'offen', forwardedTo:null, step:'horizonte', ...extra }]);
+  const addFree = () => { if (!text.trim() || left <= 0) return; decide(text.trim()); setText(''); };
+  const doSwitch = () => {
+    if (left <= 0) return;
+    const r = switchHorizon(B.strategy, { reason });
+    if (!r.ok) { setErr(r.error === 'Begründung fehlt' ? `Begründung nötig: ${chk.missing.length} Enabler für ${chk.next.name} sind noch nicht geschaffen.` : r.error); return; }
+    B.setStrategy(r.strategy);
+    decide(`Horizont ${chk.next.name} beginnt`, { type:'horizont', status:'umgesetzt', deviation: reason.trim() ? `Begründung: ${reason.trim()}` : '' });
+    setErr(''); setReason('');
+  };
+  const fs = { ...s.input, marginBottom:0, padding:'6px 8px', fontSize:12 };
+  return (<>
+    {hs.map(h => { const st = HORIZON_STATUS[h.status] || HORIZON_STATUS.spaeter; const nx = hs.find(x => x.status === (h.status === 'laufend' ? 'naechster' : 'spaeter'));
+      const pr = nx ? enablerProgress(B.strategy.enablers, nx.id) : null;
+      return <Panel key={h.id} title={`${h.name} (${st[0]})`} sub={`${h.challenge} · Ambition: ${h.ambition}`}>
+        {HORIZON_QUESTIONS.map(q => { const a = ((rv.answers || {})[h.id] || {})[q.id] || {};
+          return <div key={q.id} data-hq={`${h.id}:${q.id}`} style={{display:'grid',gridTemplateColumns:'minmax(200px,1.2fr) auto 1fr',gap:8,alignItems:'center',marginBottom:6}}>
+            <span style={{fontSize:12,fontWeight:600}}>{q.text}{q.id==='enabler'&&pr?<span style={{fontWeight:400,color:C.textSoft}}> ({nx.name}: {pr.done} von {pr.total} geschaffen)</span>:null}</span>
+            <div style={{display:'flex',gap:4}}>{ANSWERS.map(([v,l,c])=><button key={v} onClick={()=>answer(h.id,q.id,{value:v})} style={{...s.btn(a.value===v?c:C.bg,a.value===v?'#fff':C.textMid,`1px solid ${a.value===v?c:C.border}`),padding:'3px 10px',fontSize:11}}>{l}</button>)}</div>
+            <input aria-label={`Notiz ${q.text}`} placeholder="Notiz" value={a.note||''} onChange={e=>answer(h.id,q.id,{note:e.target.value})} style={fs}/>
+          </div>; })}
+      </Panel>; })}
+    <Panel title="Beschlüsse aus dem Horizont-Abgleich" sub={`Höchstens ${HORIZON_MAX_DECISIONS}. Noch ${left} möglich.`}>
+      {mine.map((d, i) => <div key={d.id} data-hdecision style={{fontSize:12,marginBottom:4}}><strong>{i + 1}.</strong> {d.decisionText}{d.deviation?<span style={{color:C.textSoft}}> · {d.deviation}</span>:null}</div>)}
+      {left > 0 && <div style={{display:'grid',gridTemplateColumns:'1fr auto',gap:6,marginTop:6}}>
+        <input aria-label="Beschluss" placeholder="Was beschliessen wir?" value={text} onChange={e=>setText(e.target.value)} onKeyDown={e=>e.key==='Enter'&&addFree()} style={fs}/>
+        <button onClick={addFree} style={s.btn(C.navy)}>Beschliessen</button>
+      </div>}
+      {left > 0 && chk.possible && <div style={{marginTop:10,padding:10,border:`1px solid ${C.border}`,borderRadius:8,background:C.bg}}>
+        <div style={{fontSize:12,fontWeight:700,marginBottom:4}}>Horizont wechseln: {chk.next.name} beginnt</div>
+        <div style={{fontSize:11,color:chk.needsReason?C.amber:C.green,marginBottom:6}}>{chk.needsReason ? `Noch nicht geschaffen: ${chk.missing.map(e => e.text).join(', ')}. Der Beschluss braucht eine Begründung.` : 'Alle Enabler sind geschaffen.'}</div>
+        <div style={{display:'grid',gridTemplateColumns:'1fr auto',gap:6}}>
+          <input aria-label="Begründung" placeholder={chk.needsReason ? 'Begründung (Pflicht)' : 'Begründung (freiwillig)'} value={reason} onChange={e=>setReason(e.target.value)} style={fs}/>
+          <button onClick={doSwitch} style={s.btn(C.teal)}>Wechsel beschliessen</button>
+        </div>
+        {err && <div role="alert" style={{fontSize:11,color:C.coral,marginTop:4}}>{err}</div>}
+      </div>}
+    </Panel>
+  </>);
 }
 
 // ══ RHYTHMUS: KALENDER ═══════════════════════════════════════════

@@ -8,7 +8,7 @@ import { initiativeProgress, hfProgress, goalProgress } from './rollup.js';
 import { unitLoad, periodKey, pruefauftraege, DEP_TYPES } from './deps.js';
 import { USE_CASES, PHASE_LABEL, phaseLabel, FORMAT_FLOWS, prepSummary, cycleEvents, nextFormat, daysUntil, sessionKey, sessionOutputs,
   INSTANCES, INSTANCE_LABEL, DECISION_TYPES, checkCompetence, competenceText, competenceLimits, requiredInstance, autonomyOf, ascentHint, EXPERT_DECISION_TYPES, SESSION_INSTANCE, TSREVIEW_META, TS_PHASE_DAYS } from './process.js';
-import { QuarterGoalsStep, NoListStep } from './MainViews.jsx';
+import { QuarterGoalsStep, NoListStep, HorizonReviewStep, ServesLine } from './MainViews.jsx';
 import { useBoard } from './ctx.js';
 import { Panel, SegTabs, ProgressBar, PersonAvatar, IniStatusBadge } from './ui.jsx';
 import { UnitChip, DependencyMatrix, DepAgendaPanel, UnitLoadPanel, CapacityConflicts, CapabilityHeatmap, DepList, TeilstrategienOverview, UnitView, useOpenItem } from './LevelViews.jsx';
@@ -382,7 +382,7 @@ export function VorhabenView() {
             const openDec = B.decisions.filter(d=>d.itemId===i.id&&d.status==='offen').length + B.needs.filter(n=>n.context?.itemId===i.id).length;
             return (
               <tr key={i.id} style={{borderTop:`1px solid ${C.border}`,verticalAlign:'top'}}>
-                <td style={{padding:'7px 8px',minWidth:220}}><span onClick={()=>openItem({kind:'initiative',id:i.id})} style={{fontWeight:600,cursor:'pointer',textDecoration:'underline dotted'}}>{i.title}</span> <IniStatusBadge status={i.status} small/></td>
+                <td style={{padding:'7px 8px',minWidth:220}}><span onClick={()=>openItem({kind:'initiative',id:i.id})} style={{fontWeight:600,cursor:'pointer',textDecoration:'underline dotted'}}>{i.title}</span> <IniStatusBadge status={i.status} small/><ServesLine ini={i}/></td>
                 <td style={{padding:'7px 8px'}}><UnitChip id={i.unitId}/></td>
                 <td style={{padding:'7px 8px',color:hf(i.hf).color,fontWeight:700}}>{hf(i.hf).short}</td>
                 <td style={{padding:'7px 8px',fontSize:11}}>{i.kind==='produkt'?`Produkt · ${i.gate}`:i.kind==='pruefung'?`Prüffeld · ${i.outcome}`:'intern'}</td>
@@ -576,6 +576,7 @@ function StepView({ step, session, checks, upS, outputs }) {
   const uid = session.unitId;
   if (v === 'quarterGoals') return <QuarterGoalsStep session={session}/>;
   if (v === 'noList') return <NoListStep session={session}/>;
+  if (v === 'horizonReview') return <HorizonReviewStep session={session}/>;
   if (v === 'prep') return <Panel title="Vorbereiten" sub="Beurteilt wird nur, was vorbereitet ist. Kritische Punkte sperren die Phase Beurteilen."><PrepChecklist checks={checks} overrides={session.overrides||[]} onOverride={(id)=>upS(x=>({overrides:[...(x.overrides||[]),{checkId:id,text:checks.find(c=>c.id===id)?.text,at:B.todayISO,by:B.persp.mode==='unit'?uid:'GL'}]}))}/></Panel>;
   if (v === 'checkin') return <Panel title="Check-in" sub="Mit welcher Erwartung sind wir hier? Was muss am Ende geklärt sein?"><button onClick={()=>B.setModal({type:'scoreInput',sessionType:session.type})} style={s.btn(C.teal)}>Ziel-Abfrage zum Leitgedanken erfassen</button></Panel>;
   if (v === 'assumptions') return <>

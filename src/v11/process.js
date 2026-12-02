@@ -6,6 +6,7 @@ import { addDays, addMonths, makeISO, monthOf, yearOf, monthKey, parseISO, fisca
 import { yearEvents } from './cadence.js';
 import { contributionGaps, sustainabilityOk, pruefauftraege, unitLoad, periodKey } from './deps.js';
 import { kpiStatus } from './kpis.js';
+import { enablerIssues } from './horizons.js';
 import { ventureNeeds, gateFor, maturityChecks, missingReviewers, gateLabel } from './pipeline.js';
 
 export const USE_CASES = {
@@ -104,9 +105,11 @@ function prepChecksAll(format, P, ctx = {}) {
     const capOpen = flaggedCapabilities(P).filter(c => !(P.strategy.capabilityTopics || []).includes(c.id));
     const as = P.strategy.assumptions || [];
     const env = P.strategy.environment || {};
+    const enIssues = enablerIssues(P.strategy.enablers || [], today);
     const envFresh = ['markt', 'technologie', 'eigentuemer'].every(k => (env[k] || '').trim()) && P.strategy.environmentUpdatedAt && P.strategy.environmentUpdatedAt >= addDays(event.date || today, -120);
     return [
       ...L2(P).map(u => item(`ts-${u.id}`, `Teilstrategie-Review ${u.name} abgeschlossen`, P.tsReviews.some(r => r.unitId === u.id && r.cycle === cycle && r.completedAt), { critical:true, expert:true, ownerUnit:u.id, link:{ action:'tsreview', unitId:u.id, event:{ type:'tsreview', date:addDays(event.date || today, -TS_REVIEW_LEAD_DAYS), unitId:u.id, cycle } } })),
+      item('enabler', `Jeder Enabler hat eine Verantwortung und ist aktuell${enIssues.length ? ` (${enIssues.length} offen: ${enIssues.map(i => i.text).join('; ')})` : ''}`, enIssues.length === 0, { link:{ view:'ziele', sub:'horizonte' } }),
       item('annahmen', 'Jede Annahme hat Status und Bearbeiter', as.length > 0 && as.every(a => a.status && a.owner), { link:{ view:'ausrichtung' } }),
       item('umfeld', 'Umfeld (Regulierung, Markt, Technologie, Eigentümer) aktualisiert', !!envFresh, { link:{ view:'ausrichtung' } }),
       item('bilanz', 'Jahresbilanz je Handlungsfeld liegt vor und ist von den HF-Verantwortlichen bestätigt', (P.hfs || []).every(h => (P.strategy.hfConfirmed || {})[h.id]), { expert:true, link:{ view:'ausrichtung', sub:'bilanz' } }),
@@ -211,6 +214,7 @@ export const FORMAT_FLOWS = {
     S('prep', 'vorbereiten', null, 'Checkliste Gesamtstrategie prüfen', 'prep'),
     S('checkin', 'beurteilen', null, 'Check-in', 'checkin'),
     S('annahmen', 'beurteilen', 'UC3', 'Annahmen und Umfeld gemeinsam bewerten', 'assumptions'),
+    S('horizonte', 'beurteilen', null, 'Horizont-Abgleich: drei Fragen je Horizont', 'horizonReview'),
     { ...S('bilanz', 'beurteilen', 'UC1', 'Jahresbilanz je Handlungsfeld beurteilen', 'hfBilanz'), expert:true },
     { ...S('tsreviews', 'beurteilen', 'UC1', 'Teilstrategie-Reviews der Bereiche würdigen', 'tsAppraisal'), expert:true },
     S('abh', 'beurteilen', 'UC4', 'Abhängigkeiten zwischen Handlungsfeldern und Bereiche erkennen', 'deps'),
@@ -292,7 +296,7 @@ export const INSTANCE_LABEL = { EINHEIT:'Bereich', CEO:'CEO', GL:'Leitung', VR:'
 export const DECISION_TYPES = {
   aufgabe:'Aufgabe', zusage:'Zusage zwischen Bereichen', priorisierung:'Priorisierung', freigabe:'Freigabe eines Vorhabens',
   stopp:'Stopp eines Vorhabens', besetzung:'Besetzung im Bereich', budget:'Budget', ziel:'Quartalsziel', einstellung:'Einstellung',
-  option:'Option wird Bereich', autonomie:'Aufstieg der Stufe', sonstiges:'Sonstiges',
+  option:'Option wird Bereich', autonomie:'Aufstieg der Stufe', horizont:'Horizontwechsel', sonstiges:'Sonstiges',
   ressource:'Ressource', teilstrategie:'Teilstrategie', gate:'Gate-Entscheid',
 };
 export const EXPERT_DECISION_TYPES = ['ressource', 'teilstrategie', 'gate'];
@@ -306,7 +310,7 @@ export const AUTONOMY_MATRIX = {
   aufgabe:[B_, B_, B_], zusage:[B_, B_, B_],
   priorisierung:[L_, B_, B_], freigabe:[L_, B_, B_], sonstiges:[L_, B_, B_],
   stopp:[L_, L_, B_], besetzung:[L_, L_, B_], ressource:[L_, L_, B_],
-  ziel:[L_, L_, L_], einstellung:[L_, L_, L_], option:[L_, L_, L_], autonomie:[L_, L_, L_], teilstrategie:[L_, L_, L_], gate:[L_, L_, L_],
+  ziel:[L_, L_, L_], einstellung:[L_, L_, L_], option:[L_, L_, L_], autonomie:[L_, L_, L_], horizont:[L_, L_, L_], teilstrategie:[L_, L_, L_], gate:[L_, L_, L_],
 };
 // Grenzen in kCHF, im Admin einstellbar. Die Werte sind ein Vorschlag.
 export const DEFAULT_COMPETENCE = { budgetL2:20, budgetL3:50, budgetVR:250 };
