@@ -1,6 +1,6 @@
 # Rückmeldung v11 «Live-Consulting»
 
-Stand: Abschluss Paket I. Grundlage sind das Umsetzungsbriefing v11 und das Konzept. Beide liegen nicht im Repository (siehe «Offen für den Auftraggeber»). Die Annahmen 1 bis 21 stehen in `docs/PLAN-v11.md`, Abschnitt 3.
+Stand: Abschluss Paket I. Grundlage sind das Umsetzungsbriefing v11 und das Konzept. Beide liegen nicht im Repository (siehe «Offen für den Auftraggeber»). Die Annahmen 1 bis 22 stehen in `docs/PLAN-v11.md`, Abschnitt 3.
 
 ## 1. Je Arbeitspaket
 
@@ -84,3 +84,20 @@ Ohne Expertenmodus ausgeblendet, nicht gelöscht:
 - **Personenzahlen 7, 3 und 1:** aus dem Briefing übernommen. Ob sie zur Vorlage passen und ob die kleinen Gruppen Rückschlüsse auf einzelne Personen erlauben, ist offen.
 - **Usability-Test** mit einer Person ohne Vorwissen.
 - **Schwelle Verwaltungsrat** 250 kCHF bestätigen.
+
+## 8. Nachtrag: Cockpit der Leitung
+
+Auf Wunsch des Auftraggebers (Persona CEO): «Ziele › Cockpit» für die Leitung, nach dem Vorbild des Cockpits der ersten Version und zugeschnitten auf das Konzept.
+
+| Teil | Inhalt |
+| --- | --- |
+| Etappe | Horizont und Stand der Enabler für den nächsten Horizont |
+| Lage | Entscheide bei der Leitung, Blocker an die Leitung, gefährdete Zusagen, kritische Kennzahlen. Jede Zahl führt mit einem Klick zur Stelle |
+| Geschäft | Umsatz pro Kopf, EBIT-Marge, Auslastung der Beratenden, wiederkehrender Umsatz |
+| Abhängigkeit von Köpfen | Akquise-Anteil der stärksten Person, Schlüsselkunden mit zweiter Bezugsperson, grösstes Kundensegment |
+| Zusammenarbeit und Entwicklung | Zusagen gehalten, Mandate über mehrere Bereiche, Wiederbeauftragung, Entwicklungszeit |
+| Aufbau der Bereiche | Personen heute gegen das Bild in drei Jahren, Stufe und Zielstufe, Lage, gefährdete Zusagen je Bereich |
+| Verlauf | Sechs Monate für Umsatz pro Kopf, EBIT-Marge, Auslastung und zweite Bezugsperson, mit Ziel oder Korridor |
+| Berichte der Bereiche | Erreicht und Risiken je aktivem Bereich |
+
+Dabei behoben: Das Banner zeigte für die Perspektive einer Person «Bereich Unbekannt». Im Kennzahlen-Cockpit stand unter «Dringend» das Kürzel des Bereichs statt seines Namens.

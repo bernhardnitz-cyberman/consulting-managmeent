@@ -6,7 +6,7 @@ import { C, s, AMPEL } from './v11/theme.js';
 import { load, save, usePersisted, resetAll, ensureSchema, getScenario, setScenario, SCENARIOS } from './v11/storage.js';
 import {
   PERSONS, HFS, UNITS, CAPABILITIES, SWIMLANES, AKT_STATUS, Q_ITEMS, INI_STATUS, KASKADE_META, CAPACITY_LIMITS, HIDDEN_INI_STATUS, PORTFOLIO_DECISIONS,
-  RT, DEFAULT_ORG, glUnitId, INI_KINDS, GATES, applyOrg, applyRuntime, genId, hf, unit, glMembers, personsOfUnit, shareOf, unitsL2, colsFor, nextColFor, boardCol, boardColDef, CLOSE_QUESTIONS, colDef, swimDef, allAktDone, allMassnahmenDone, capacityFor, capacityDays, usedDays,
+  RT, DEFAULT_ORG, glUnitId, person, INI_KINDS, GATES, applyOrg, applyRuntime, genId, hf, unit, glMembers, personsOfUnit, shareOf, unitsL2, colsFor, nextColFor, boardCol, boardColDef, CLOSE_QUESTIONS, colDef, swimDef, allAktDone, allMassnahmenDone, capacityFor, capacityDays, usedDays,
 } from './v11/org.js';
 import { analyze, VIEW_FORMAT, nextDepId } from './v11/deps.js';
 import { PipelineView, VentureDetail, GateForm, PostLaunchBlock } from './v11/PipelineViews.jsx';
@@ -14,7 +14,8 @@ import { applyGateDecision, gateLabel, GATE_DECISIONS, DEFAULT_GATE_CRITERIA, DE
 import { BoardCtx, parsePerspective, FOREGROUND } from './v11/ctx.js';
 import { DependencyDialog, ItemDepsSection, DepAgendaPanel, UnitView, RessortUnitCard, DecisionRegister, PerspectiveSelect, UnitChip, TierChip, UnitLoadPanel, DependencyMatrix } from './v11/LevelViews.jsx';
 import { PREP_CHECKS, decisionNeeds, alignment as computeAlignment, normalizeDecision, nextFormat, cycleEvents, sessionKey, DEFAULT_COMPETENCE, hasLever, prepSummary, daysUntil, TS_REVIEW_LEAD_DAYS } from './v11/process.js';
-import { HeuteView, Page, ZieleListe, ZusagenListe, HorizontePage, RhythmusKalender, QuarterHistory, OptionenSimple } from './v11/MainViews.jsx';
+import { HeuteView, Page, ZieleListe, ZusagenListe, HorizontePage, RhythmusKalender, QuarterHistory, OptionenSimple, HorizonStrip } from './v11/MainViews.jsx';
+import { COCKPIT_SECTIONS, COCKPIT_TREND_KPIS, isLeitung, sectionKpis, cockpitSignals, buildUp } from './v11/cockpit.js';
 import { nextWeeklyFor, nextMonthlyFor } from './v11/rhythm.js';
 import { SteuerungView, AusrichtungView, VorhabenView, ZusagenView, BeschluesseView, FormateView, GuidedRun, VorlageForm, AlignmentNumbers, UCChip } from './v11/ProcessViews.jsx';
 import { normalizeKpis, kpiStatus, kpiDelta, kpiTargetLabel, fmtNum } from './v11/kpis.js';
@@ -1230,6 +1231,100 @@ function KpiCard({ kpi, mini=false, noLever }) {
   );
 }
 
+// ══ COCKPIT DER LEITUNG (Beratungsgeschäft) ══════════════════════
+// Aufbau wie das Cockpit der ersten Version: Lage, Hauptkennzahlen, Indikatoren,
+// Bereiche, Verlauf. Logik in v11/cockpit.js.
+function TrendChart({ k, todayISO }) {
+  const labels = Array.from({length:6},(_,i)=>MONTH_SHORT[monthOf(addMonths(todayISO,i-5))-1]);
+  const data = (k.trend||[]).slice(-6).map((v,i,arr)=>({ name:labels[6-arr.length+i], v }));
+  const st = kpiStatus(k); const vals = [...data.map(d=>d.v), Number(k.target), Number(k.targetMax ?? k.target)];
+  const lo = Math.min(...vals), hi = Math.max(...vals), pad = (hi-lo||1)*.2;
+  return (
+    <div data-cockpit-trend={k.id} style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:10,padding:'12px 14px'}}>
+      <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:4}}><span style={{fontSize:13,fontWeight:600,flex:1}}>{k.label} ({k.unit})</span><span style={{fontSize:10,background:AMPEL[st].bg,color:AMPEL[st].color,padding:'2px 8px',borderRadius:10}}>{AMPEL[st].label}</span></div>
+      <LineChart width={520} height={160} data={data} margin={{top:5,right:50,left:-10,bottom:5}}>
+        <CartesianGrid strokeDasharray="3 3" stroke={C.border}/>
+        <XAxis dataKey="name" tick={{fontSize:10,fill:C.textSoft}}/>
+        <YAxis domain={[Math.floor(lo-pad), Math.ceil(hi+pad)]} tick={{fontSize:10,fill:C.textSoft}}/>
+        <Tooltip contentStyle={{fontSize:11,borderRadius:8}}/>
+        <ReferenceLine y={Number(k.target)} stroke={C.textSoft} strokeDasharray="5 3" label={{value:k.direction==='corridor'?'Ziel von':'Ziel',position:'right',fontSize:9,fill:C.textSoft}}/>
+        {k.direction==='corridor'&&<ReferenceLine y={Number(k.targetMax)} stroke={C.textSoft} strokeDasharray="5 3" label={{value:'Ziel bis',position:'right',fontSize:9,fill:C.textSoft}}/>}
+        <Line type="monotone" dataKey="v" name="Ist" stroke={AMPEL[st].color} strokeWidth={2} dot={{r:3}} isAnimationActive={false}/>
+      </LineChart>
+    </div>
+  );
+}
+
+function CockpitLeitung({ kpis, ressorts, todayISO }) {
+  const B = useBoardCtx();
+  const go = (view, sub) => B.navigate?.({ view, sub });
+  const sig = cockpitSignals({ kpis, needs:B.needs, deps:B.deps });
+  const up = buildUp({ units:UNITS, persons:PERSONS, ressorts, deps:B.deps });
+  const aufbau = kpis.find(k=>k.id==='aufbau');
+  const reports = UNITS.filter(u=>u.status!=='geplant').map(u=>({ u, r:ressorts[u.id]||{} })).filter(x=>x.r.highlights||x.r.risiken);
+  const Sig = ({ n, label, color, onClick, id }) => (
+    <button data-cockpit-signal={id} onClick={onClick} style={{display:'flex',alignItems:'baseline',gap:6,background:n?`${color}12`:C.surface,border:`1px solid ${n?color+'55':C.border}`,borderRadius:10,padding:'10px 14px',cursor:'pointer',textAlign:'left',fontFamily:'inherit'}}>
+      <span style={{fontSize:22,fontWeight:700,color:n?color:C.textSoft}}>{n}</span><span style={{fontSize:12,color:C.textMid}}>{label}</span>
+    </button>
+  );
+  const Head = ({ title, question }) => <div style={{display:'flex',alignItems:'baseline',gap:10,margin:'18px 0 8px'}}><span style={{...s.caps,fontSize:11}}>{title}</span><span style={{fontSize:12,color:C.textSoft}}>{question}</span></div>;
+  return (
+    <div data-cockpit style={{maxWidth:1180,margin:'0 auto'}}>
+      <HorizonStrip/>
+      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(200px,1fr))',gap:8}}>
+        <Sig id="entscheide" n={sig.decisions.length} label="Entscheide bei der Leitung" color={C.navy} onClick={()=>go('absprachen','beschluesse')}/>
+        <Sig id="blocker" n={sig.blockersToLeitung.length} label="Blocker an die Leitung" color={C.coral} onClick={()=>go('absprachen','zusagen')}/>
+        <Sig id="zusagen" n={sig.atRisk.length} label="gefährdete Zusagen" color={C.amber} onClick={()=>go('absprachen','zusagen')}/>
+        <Sig id="kritisch" n={sig.critical.length} label={sig.critical.length?`Kennzahlen kritisch: ${sig.critical.map(k=>k.label).join(', ')}`:'Kennzahlen kritisch'} color={C.coral} onClick={()=>go('ziele','kennzahlen')}/>
+      </div>
+
+      {COCKPIT_SECTIONS.map((sec,i)=>(
+        <div key={sec.id} data-cockpit-section={sec.id}>
+          <Head title={sec.title} question={sec.question}/>
+          <div style={{display:'grid',gridTemplateColumns:`repeat(auto-fill,minmax(${i===0?250:220}px,1fr))`,gap:8}}>
+            {sectionKpis(kpis, sec).map(k=><KpiCard key={k.id} kpi={k} mini={i>0}/>)}
+          </div>
+        </div>
+      ))}
+
+      <Head title="Aufbau der Bereiche" question={`Personen heute gegen das Bild in drei Jahren${aufbau?` · gesamt ${fmtNum(up.total.persons, up.total.persons%1?1:0)} von ${up.total.target} (${up.total.pct} %)`:''}`}/>
+      <div data-cockpit-aufbau style={{...s.section,padding:0,overflow:'hidden'}}>
+        <table style={{width:'100%',borderCollapse:'collapse',fontSize:12}}>
+          <thead><tr style={{background:C.bg}}>{['Bereich','Personen','Ziel','Aufbau','Stufe','Lage','gefährdete Zusagen'].map(h=><th key={h} style={{textAlign:'left',padding:'7px 10px',fontSize:10,color:C.textSoft,fontWeight:700}}>{h}</th>)}</tr></thead>
+          <tbody>{up.rows.map(r=>{ const pct = r.target ? Math.min(100, r.persons/r.target*100) : null; const lg = r.lage ? AMPEL[r.lage] : null; return (
+            <tr key={r.unitId} data-cockpit-unit={r.unitId} style={{borderTop:`1px solid ${C.border}`,color:r.active?C.text:C.textSoft}}>
+              <td style={{padding:'7px 10px',fontWeight:600}}>{r.name}{!r.active&&<span style={{fontWeight:400,fontSize:10,marginLeft:6}}>(geplant)</span>}</td>
+              <td style={{padding:'7px 10px'}}>{fmtNum(r.persons, r.persons%1?1:0)}</td>
+              <td style={{padding:'7px 10px'}}>{r.target || (r.carriedBy ? `getragen von ${unit(r.carriedBy).name}` : '–')}</td>
+              <td style={{padding:'7px 10px',width:140}}>{pct!=null&&<div style={{height:6,background:C.border,borderRadius:3,overflow:'hidden'}}><div style={{height:'100%',width:`${pct}%`,background:pct>=100?C.green:C.teal}}/></div>}</td>
+              <td style={{padding:'7px 10px'}}>{r.autonomy?`Stufe ${r.autonomy}${r.targetAutonomy?` (Ziel ${r.targetAutonomy})`:''}`:'–'}</td>
+              <td style={{padding:'7px 10px'}}>{lg?<span style={{fontSize:10,background:lg.bg,color:lg.color,padding:'2px 8px',borderRadius:10}}>{lg.label}</span>:'–'}</td>
+              <td style={{padding:'7px 10px',color:r.atRisk?C.amber:C.textSoft,fontWeight:r.atRisk?700:400}}>{r.atRisk||'–'}</td>
+            </tr>); })}</tbody>
+        </table>
+      </div>
+
+      <Head title="Verlauf" question="Die letzten sechs Monate"/>
+      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(550px,1fr))',gap:8}}>
+        {COCKPIT_TREND_KPIS.map(id=>kpis.find(k=>k.id===id)).filter(Boolean).map(k=><TrendChart key={k.id} k={k} todayISO={todayISO}/>)}
+      </div>
+
+      {reports.length>0&&(<>
+        <Head title="Berichte der Bereiche" question={`Stand ${formatMonthYear(todayISO)}`}/>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(320px,1fr))',gap:8}}>
+          {reports.map(({u,r})=>{ const lg = AMPEL[r.status] || AMPEL.amber; return (
+            <div key={u.id} data-cockpit-report={u.id} style={{...s.section,padding:'10px 14px',borderTop:`3px solid ${u.color}`}}>
+              <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:6}}><strong style={{fontSize:13,flex:1}}>{u.name}</strong><span style={{fontSize:10,background:lg.bg,color:lg.color,padding:'2px 8px',borderRadius:10}}>{lg.label}</span></div>
+              {r.highlights&&<div style={{fontSize:12,marginBottom:4}}><span style={{color:C.textSoft}}>Erreicht: </span>{r.highlights}</div>}
+              {r.risiken&&<div style={{fontSize:12}}><span style={{color:C.textSoft}}>Risiken: </span>{r.risiken}</div>}
+            </div>); })}
+        </div>
+      </>)}
+      <div style={{fontSize:10,color:C.textSoft,marginTop:14}}>Alle Werte fiktiv (Demo). Ist-Werte lassen sich in der Kachel ändern.</div>
+    </div>
+  );
+}
+
 function CockpitView({ ressorts, cards, setView, kpis, cadence, todayISO, initialTab }) {
   const B = useBoardCtx();
   const [tab,setTab]=useState(initialTab||'overview');
@@ -1279,7 +1374,7 @@ function CockpitView({ ressorts, cards, setView, kpis, cadence, todayISO, initia
         {(urgent.length>0||blockedCards.length>0)&&(
           <div style={{background:'#FCEBEB',border:'1px solid #F7C1C1',borderRadius:10,padding:'10px 16px',marginBottom:14,display:'flex',gap:12,flexWrap:'wrap',alignItems:'center'}}>
             <div style={{fontSize:11,fontWeight:700,color:'#A32D2D'}}>⚡ Dringend</div>
-            {urgent.map(e=><span key={e.id} style={{fontSize:11,padding:'2px 10px',borderRadius:20,color:'#A32D2D',border:'1px solid #F7C1C1',background:'white'}}>{e.unitId}: {e.text}</span>)}
+            {urgent.map(e=><span key={e.id} style={{fontSize:11,padding:'2px 10px',borderRadius:20,color:'#A32D2D',border:'1px solid #F7C1C1',background:'white'}}>{unit(e.unitId).name}: {e.text}</span>)}
             {blockedCards.map(c=><span key={c.id} style={{fontSize:11,padding:'2px 10px',borderRadius:20,background:C.amberP,color:C.amber,border:`1px solid ${C.amber}30`}}>🔒 {c.title.substring(0,34)}</span>)}
           </div>
         )}
@@ -1621,14 +1716,14 @@ export default function App() {
   ];
   // Unterseiten je Ansicht. Expertenmodus ergänzt die Werkzeuge aus v10.
   const SUBS = {
-    ziele:      [['horizonte','Horizonte'],['ziele','Ziele'],['kennzahlen','Kennzahlen'],['optionen','Optionen'], ...(expert?[['ausrichtung','Ausrichtung']]:[])],
+    ziele:      [...(isLeitung(persp)?[['cockpit','Cockpit']]:[]),['horizonte','Horizonte'],['ziele','Ziele'],['kennzahlen','Kennzahlen'],['optionen','Optionen'], ...(expert?[['ausrichtung','Ausrichtung']]:[])],
     arbeit:     [['vorhaben','Vorhaben'],['aufgaben','Aufgaben'], ...(expert?[['woche','Woche'],['monat','Monat']]:[])],
     absprachen: [['zusagen','Zusagen'],['beschluesse','Beschlüsse'], ...(expert?[['matrix','Matrix und Kapazität']]:[])],
     rhythmus:   [['kalender','Kalender'],['verlauf','Verlauf'], ...(expert?[['steuerung','Steuerung'],['formate','Formate']]:[])],
   };
   const readOnlyVR = persp.mode === 'vr';
   if (readOnlyVR) { tabs.splice(0, tabs.length, tabs.find(x => x.id === 'ziele')); SUBS.ziele = [['horizonte','Horizonte'],['kennzahlen','Kennzahlen'],['optionen','Optionen']]; }
-  const DEFAULT_SUB = { ziele: readOnlyVR ? 'horizonte' : 'ziele', arbeit:'vorhaben', absprachen:'zusagen', rhythmus:'kalender' };
+  const DEFAULT_SUB = { ziele: readOnlyVR ? 'horizonte' : isLeitung(persp) ? 'cockpit' : 'ziele', arbeit:'vorhaben', absprachen:'zusagen', rhythmus:'kalender' };
   const subOf = (v) => { const x = subNav[v]; return (SUBS[v] || []).some(([id]) => id === x) ? x : DEFAULT_SUB[v]; };
   const setSubOf = (v) => (x) => setSubNav(p => ({ ...p, [v]: x }));
   const curView = tabs.some(t=>t.id===view) ? view : tabs[0].id;
@@ -1668,10 +1763,11 @@ export default function App() {
       <style>{`.addbtnsm:hover{border-color:${C.teal}!important;color:${C.teal}!important;background:${C.tealP}!important} button:disabled{cursor:not-allowed} .homebtn:hover{background:${C.tealP}!important} .lc-sub > div[style*="max-width: 1280px"]{padding:0!important;max-width:none!important}`}</style>
       <TopBar view={curView} setView={(v)=>{setSubNav({});setView(v);}} tabs={tabs} todayISO={todayISO} onHome={()=>{setModal(null);setRun(null);setSubNav({});setView('heute');window.scrollTo(0,0);}} openSession={()=>setModal({type:'session'})} openAdmin={()=>setModal({type:'admin'})}
         perspective={rules.perspectiveEnabled?perspective:'gl'} setPerspective={setPerspective} showPerspective={rules.perspectiveEnabled} foreground={foreground} expert={expert}/>
-      {persp.mode!=='gl'&&<div style={{background:C.navyP,borderBottom:`1px solid ${C.navy}33`,padding:'5px 16px',fontSize:11,color:C.navy}}>👁 Perspektive <strong>{persp.mode==='op'?'Operativ':`Bereich ${unit(persp.unitId).name}`}</strong>: {persp.mode==='op'?'Aufgaben und Checklistenpunkte im Vordergrund.':'Objekte des Bereichs und alles mit einer Abhängigkeit zu ihr.'} Filter, keine Berechtigung.</div>}
+      {persp.mode!=='gl'&&<div style={{background:C.navyP,borderBottom:`1px solid ${C.navy}33`,padding:'5px 16px',fontSize:11,color:C.navy}}>👁 Perspektive <strong>{persp.mode==='op'?'Operativ':persp.mode==='person'?`Person ${person(persp.personId).name}`:persp.mode==='vr'?'Verwaltungsrat':`Bereich ${unit(persp.unitId).name}`}</strong>: {persp.mode==='op'?'Aufgaben und Checklistenpunkte im Vordergrund.':persp.mode==='person'?'Eigene Aufgaben, Zusagen und Entscheide im Vordergrund.':persp.mode==='vr'?'Lesemodus: Ziele, Horizonte, Kennzahlen und Optionen.':'Objekte des Bereichs und alles mit einer Abhängigkeit zu ihm.'} Filter, keine Berechtigung.</div>}
 
       {curView==='heute'&&<HeuteView nextMeeting={nextMeeting}/>}
       {curView==='ziele'&&<Page icon="🎯" title="Ziele" question="Sind wir auf Kurs?" tabs={SUBS.ziele} sub={subOf('ziele')} setSub={setSubOf('ziele')}>
+        {subOf('ziele')==='cockpit'&&<CockpitLeitung kpis={kpis} ressorts={ressorts} todayISO={todayISO}/>}
         {subOf('ziele')==='horizonte'&&<HorizontePage/>}
         {subOf('ziele')==='ziele'&&<ZieleListe quarterNo={quarterNo}/>}
         {subOf('ziele')==='kennzahlen'&&<CockpitView key={JSON.stringify(subNav.cockpit||'')} initialTab={subNav.cockpit} ressorts={ressorts} cards={visCards} setView={setView} kpis={kpis} cadence={cadence} todayISO={todayISO} embedded/>}
