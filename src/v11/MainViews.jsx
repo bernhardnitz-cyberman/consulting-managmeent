@@ -1,0 +1,555 @@
+import { useState } from 'react';
+import { C, s } from './theme.js';
+import { useBoard } from './ctx.js';
+import { unit, person, hf, UNITS, HFS, genId } from './org.js';
+import { formatShort, quarterLabel, addMonths } from './config.js';
+import { FORMAT_META, yearEvents, formatTitle, formatGremium, isSpecialQuarter } from './cadence.js';
+import { nextWeeklyFor, nextMonthlyFor, rhythmText, targetQuarter, DURATION } from './rhythm.js';
+import { kpiStatus, fmtNum } from './kpis.js';
+import { SegTabs, Panel } from './ui.jsx';
+import { UnitChip } from './LevelViews.jsx';
+import { heuteItems } from './today.js';
+import { GOAL_STATUS } from './StrategyViews.jsx';
+import { ENABLER_STATUS, HORIZON_QUESTIONS, HORIZON_MAX_DECISIONS, enablerProgress, horizonSwitchCheck, switchHorizon, servesLine } from './horizons.js';
+import { PERSONS, glUnitId } from './org.js';
+import { createBlocker, convertBlocker, zusageDraft } from './blockers.js';
+import { OPTION_PHASES, optionPhase, nextOptionPhase, decideOption, optionDecisionType } from './options.js';
+
+// ══ SEITENRAHMEN: Titel, Leitfrage, Unterseiten ══════════════════
+export function Page({ icon, title, question, tabs, sub, setSub, right, children }) {
+  return (
+    <div style={{padding:'16px 24px',maxWidth:1280,margin:'0 auto'}}>
+      <div style={{display:'flex',alignItems:'flex-end',gap:12,marginBottom:14,flexWrap:'wrap'}}>
+        <div style={{flex:1,minWidth:260}}>
+          <div style={{fontSize:19,fontWeight:800,display:'flex',gap:8,alignItems:'center'}}><span>{icon}</span>{title}</div>
+          <div style={{fontSize:12,color:C.textMid,marginTop:2}}>{question}</div>
+        </div>
+        {right}
+        {tabs&&tabs.length>1&&<SegTabs value={sub} onChange={setSub} size={12} tabs={tabs}/>}
+      </div>
+      <div className="lc-sub">{children}</div>
+    </div>
+  );
+}
+
+export const PERSP_LABEL = (persp) => persp.mode === 'gl' ? 'Leitung'
+  : persp.mode === 'unit' ? `Bereich ${unit(persp.unitId).name}`
+  : persp.mode === 'person' ? person(persp.personId).name
+  : persp.mode === 'vr' ? 'Verwaltungsrat' : 'Operativ';
+
+const KIND_META = {
+  beschluss:{ icon:'⚖️', label:'Beschluss', color:C.coral },
+  blocker:  { icon:'⛔', label:'Blocker',   color:C.coral },
+  zusage:   { icon:'🤝', label:'Zusage',    color:C.amber },
+  aufgabe:  { icon:'🔧', label:'Aufgabe',   color:C.blue },
+  treffen:  { icon:'🗓', label:'Treffen',   color:C.teal },
+};
+
+const dueText = (today, iso) => {
+  const n = Math.round((Date.parse(iso) - Date.parse(today)) / 86400000);
+  return n < 0 ? `überfällig seit ${-n} Tagen` : n === 0 ? 'heute' : n === 1 ? 'morgen' : `in ${n} Tagen`;
+};
+
+// ══ HEUTE ════════════════════════════════════════════════════════
+export function HeuteView({ nextMeeting }) {
+  const B = useBoard();
+  const items = heuteItems({ persp:B.persp, needs:B.needs, deps:B.deps, cards:B.cards, nextMeeting, today:B.todayISO });
+  const open = (it) => {
+    if (it.kind === 'treffen') { B.openRun(it.event); return; }
+    B.navigate({ ...it.link });
+    if (it.kind === 'aufgabe') B.setModal({ type:'viewCard', cardId:it.card.id });
+  };
+  return (
+    <Page icon="☀️" title="Heute" question={`Was ist für mich dran? Perspektive ${PERSP_LABEL(B.persp)}.`}>
+      {items.length === 0 && <Panel title="Nichts offen">Für diese Perspektive steht heute nichts an.</Panel>}
+      <div style={{display:'flex',flexDirection:'column',gap:8,maxWidth:860}}>
+        {items.map((it, i) => { const m = KIND_META[it.kind]; return (
+          <button key={it.id} onClick={() => open(it)} data-heute={it.kind}
+            style={{display:'flex',gap:12,alignItems:'center',textAlign:'left',padding:'14px 16px',background:C.surface,border:`1px solid ${it.urgent?m.color:C.border}`,borderLeft:`4px solid ${m.color}`,borderRadius:10,cursor:'pointer',fontFamily:'inherit',color:C.text}}>
+            <span style={{fontSize:20,width:28,textAlign:'center'}}>{m.icon}</span>
+            <span style={{flex:1,minWidth:0}}>
+              <span style={{display:'block',fontSize:14,fontWeight:700}}>{it.title}</span>
+              <span style={{display:'block',fontSize:11,color:C.textMid,marginTop:2}}>
+                {m.label} · {dueText(B.todayISO, it.due)}{it.sub ? ` · ${unit(it.sub).name}` : ''}{it.kind === 'beschluss' && it.need ? ` · ${instanceText(it.need.instance)}` : ''}
+              </span>
+            </span>
+            <span style={{fontSize:11,fontWeight:700,color:m.color,whiteSpace:'nowrap'}}>{i + 1} / {items.length} →</span>
+          </button>); })}
+      </div>
+      <div style={{fontSize:11,color:C.textSoft,marginTop:12}}>Höchstens fünf Punkte, nach Fälligkeit. Ein Klick führt zum Ziel.</div>
+    </Page>
+  );
+}
+export const instanceText = (inst) => inst === 'EINHEIT' ? 'entscheidet der Bereich' : inst === 'CEO' ? 'entscheidet der CEO' : inst === 'VR' ? 'entscheidet der Verwaltungsrat' : 'entscheidet die Leitung';
+
+// ══ ZIELE DES QUARTALS ═══════════════════════════════════════════
+export function ZieleListe({ quarterNo }) {
+  const B = useBoard();
+  const Q = quarterLabel(B.todayISO);
+  const goals = B.goals.filter(g => !g.quarter || g.quarter === Q);
+  const past = [...new Set(B.goals.filter(g => g.quarter && g.quarter !== Q).map(g => g.quarter))].sort().reverse();
+  const [showPast, setShowPast] = useState(false);
+  const no = quarterNo?.[Q] || [];
+  const stat = (id) => GOAL_STATUS.find(x => x.id === id) || GOAL_STATUS[0];
+  const row = (g) => {
+    const st = stat(g.status);
+    const k = B.kpis.find(x => x.id === g.kpiId);
+    const inis = B.initiatives.filter(i => i.goalId === g.id && !['gestoppt', 'abgeschlossen'].includes(i.status));
+    return (
+      <div key={g.id} data-goal={g.id} style={{display:'flex',gap:12,alignItems:'center',padding:'12px 14px',border:`1px solid ${C.border}`,borderLeft:`5px solid ${st.color}`,borderRadius:9,marginBottom:8,background:C.surface,flexWrap:'wrap'}}>
+        <span title={st.label} style={{width:14,height:14,borderRadius:'50%',background:st.color,flexShrink:0}}/>
+        <span style={{flex:1,minWidth:240}}>
+          <span style={{display:'block',fontSize:14,fontWeight:700}}>{g.text}</span>
+          <span style={{display:'block',fontSize:11,color:C.textMid,marginTop:2}}>{hf(g.hf).name} · Ziel: {g.target || '–'} · {inis.length} Vorhaben</span>
+          {(()=>{ const e = (B.strategy.enablers||[]).find(x=>x.id===g.enablerId); return e ? <span style={{display:'block',fontSize:10,color:C.violet,marginTop:2}}>◆ schafft Enabler «{e.text}» ({e.status})</span> : null; })()}
+        </span>
+        {k&&<span style={{fontSize:11,textAlign:'right'}}><span style={{display:'block',color:C.textSoft}}>{k.label}</span><strong style={{color:{green:C.green,amber:C.amber,red:C.coral}[kpiStatus(k)]}}>{fmtNum(k.actual, k.decimals)} {k.unit}</strong></span>}
+        <UnitChip id={g.ownerUnit || 'GL'}/>
+        <span style={{...s.tag(st.color,`${st.color}18`)}}>{st.label}</span>
+      </div>
+    );
+  };
+  return (<>
+    <HorizonStrip/>
+    <Panel title={`Ziele ${Q}`} sub="Drei Ziele je Quartal, mit Ampel und Kennzahl">{goals.length ? goals.map(row) : <div style={{fontSize:12,color:C.textSoft}}>Für dieses Quartal sind noch keine Ziele festgelegt. Sie entstehen im Quartal (Schritt Ableiten).</div>}</Panel>
+    <Panel title="Nein-Liste" sub={`Was wir in ${Q} bewusst nicht tun`} color={C.slate}>
+      {no.length ? <ul style={{margin:0,paddingLeft:18,fontSize:13}}>{no.map(x => <li key={x.id} style={{marginBottom:3}}>{x.text}</li>)}</ul> : <div style={{fontSize:12,color:C.textSoft}}>Noch keine Nein-Liste für dieses Quartal.</div>}
+    </Panel>
+    {past.length>0&&<div style={{marginTop:4}}>
+      <button onClick={()=>setShowPast(!showPast)} style={{...s.btn(C.bg,C.textMid,`1px solid ${C.border}`),fontSize:11}}>{showPast?'▾':'▸'} Frühere Quartale ({past.length})</button>
+      {showPast&&past.map(q => <Panel key={q} title={`Ziele ${q}`}>{B.goals.filter(g => g.quarter === q).map(row)}</Panel>)}
+    </div>}
+  </>);
+}
+
+// ══ ZUSAGEN: wer wartet auf wen ══════════════════════════════════
+// Gefährdete zuerst, mit Geber, Nehmer und Termin (Story 4). Blocker stehen ganz oben.
+export function ZusagenListe() {
+  const B = useBoard();
+  const [conv, setConv] = useState(null);
+  const ro = B.persp.mode === 'vr';
+  const all = B.A.list.filter(d => d.type !== 'wirkt_auf');
+  const mine = (d) => !B.persp.unitId || d.fromUnit === B.persp.unitId || d.toUnit === B.persp.unitId || d.ownerUnit === B.persp.unitId;
+  const [showDone, setShowDone] = useState(false);
+  const list = all.filter(mine).filter(d => showDone || d.status !== 'erledigt');
+  const blockers = list.filter(d => d.type === 'blockiert' && d.status !== 'erledigt');
+  const rank = { gefaehrdet:0, offen:1, vereinbart:2, erledigt:3 };
+  const zusagen = list.filter(d => d.type !== 'blockiert').sort((a, b) => (rank[a.status] - rank[b.status]) || String(a.neededBy || '9').localeCompare(String(b.neededBy || '9')));
+  const ST = { gefaehrdet:['gefährdet',C.coral], offen:['offen',C.amber], vereinbart:['vereinbart',C.teal], erledigt:['erledigt',C.green] };
+  const setStatus = (id, status) => B.setDeps(p => p.map(x => x.id === id ? { ...x, status } : x));
+  const giverText = (d) => d.ownerPerson ? `${person(d.ownerPerson).name}${d.ownerUnit ? ` (${unit(d.ownerUnit).short})` : ''}` : d.toKind === 'unit' ? unit(d.toId).name : unit(d.toUnit).name;
+  const Row = ({ d, blocker }) => { const st = ST[d.status] || ST.offen; return (
+    <div data-dep={d.id} style={{display:'grid',gridTemplateColumns:'minmax(220px,2fr) minmax(140px,1fr) minmax(140px,1fr) 90px 110px auto',gap:10,alignItems:'center',padding:'9px 12px',border:`1px solid ${blocker||d.status==='gefaehrdet'?C.coral+'66':C.border}`,borderLeft:`4px solid ${blocker?C.coral:st[1]}`,borderRadius:8,marginBottom:6,background:C.surface}}>
+      <span style={{fontSize:13,fontWeight:600}}>{blocker?'⛔ ':''}{d.description || d.from?.title}<span style={{display:'block',fontSize:10,color:C.textSoft,fontWeight:400}}>für: {d.from?.title}</span></span>
+      <span style={{fontSize:11}}><span style={{color:C.textSoft,display:'block',fontSize:9}}>{blocker?'liegt bei':'Geber'}</span>{giverText(d)}</span>
+      <span style={{fontSize:11}}><span style={{color:C.textSoft,display:'block',fontSize:9}}>{blocker?'blockiert':'Nehmer'}</span>{unit(d.fromUnit).name}</span>
+      <span style={{fontSize:11}}><span style={{color:C.textSoft,display:'block',fontSize:9}}>Termin</span>{d.neededBy ? formatShort(d.neededBy) : '–'}</span>
+      {blocker ? <span style={s.tag(C.coral,C.coralP)}>Blocker</span>
+        : <select disabled={ro} value={d.status} onChange={e=>setStatus(d.id, e.target.value)} style={{...s.input,marginBottom:0,padding:'3px 6px',fontSize:11,color:st[1],fontWeight:700}}>{Object.entries(ST).map(([k,v])=><option key={k} value={k}>{v[0]}</option>)}</select>}
+      {blocker && !ro ? <button onClick={()=>setConv(conv===d.id?null:d.id)} style={{...s.btn(C.navy),padding:'5px 10px',fontSize:11,whiteSpace:'nowrap'}}>In Zusage umwandeln</button> : <span/>}
+    </div>); };
+  return (<>
+    {blockers.length>0&&<Panel title={`Blocker (${blockers.length})`} sub="Wer wartet gerade auf wen" color={C.coral}>{blockers.map(d=><div key={d.id}><Row d={d} blocker/>{conv===d.id&&<ConvertToZusage dep={d} onDone={()=>setConv(null)}/>}</div>)}</Panel>}
+    <Panel title={`Zusagen (${zusagen.length})`} sub="Gefährdete zuerst. Geber liefert an Nehmer bis zum Termin."
+      right={<label style={{fontSize:11,display:'flex',gap:5,alignItems:'center'}}><input type="checkbox" checked={showDone} onChange={e=>setShowDone(e.target.checked)}/> erledigte zeigen</label>}>
+      {zusagen.length ? zusagen.map(d=><Row key={d.id} d={d}/>) : <div style={{fontSize:12,color:C.textSoft}}>Keine offenen Zusagen.</div>}
+    </Panel>
+  </>);
+}
+
+// Aus einem Blocker wird eine Zusage: Wer, Was, Bis wann (Paket H)
+export function ConvertToZusage({ dep, onDone }) {
+  const B = useBoard();
+  const [f, setF] = useState(() => zusageDraft(dep, B.todayISO, (uid) => unit(uid).lead));
+  const [err, setErr] = useState('');
+  const fs = { ...s.input, marginBottom:0, padding:'6px 8px', fontSize:12 };
+  const save = () => {
+    const owner = PERSONS.find(p => p.id === f.ownerPerson);
+    const r = convertBlocker(B.deps, dep.id, { ...f, ownerUnit: owner?.gl ? glUnitId() : (owner?.unitId || dep.toId) }, B.todayISO);
+    if (!r.ok) { setErr(r.error); return; }
+    B.setDeps(r.deps); onDone?.(r.zusage);
+  };
+  return (
+    <div data-convert={dep.id} style={{border:`1px solid ${C.navy}44`,background:C.navyP,borderRadius:8,padding:10,margin:'-2px 0 8px'}}>
+      <div style={{fontSize:12,fontWeight:700,marginBottom:6}}>Zusage festhalten</div>
+      <div style={{display:'grid',gridTemplateColumns:'minmax(140px,1fr) minmax(200px,2fr) 150px auto',gap:6,alignItems:'end'}}>
+        <label style={{fontSize:10,color:C.textSoft}}>Wer sagt zu?<select aria-label="Wer sagt zu?" value={f.ownerPerson} onChange={e=>setF({...f,ownerPerson:e.target.value})} style={fs}><option value="">wählen</option>{PERSONS.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+        <label style={{fontSize:10,color:C.textSoft}}>Was?<input aria-label="Was wird zugesagt?" value={f.text} onChange={e=>setF({...f,text:e.target.value})} style={fs}/></label>
+        <label style={{fontSize:10,color:C.textSoft}}>Bis wann?<input aria-label="Bis wann?" type="date" value={f.neededBy} onChange={e=>setF({...f,neededBy:e.target.value})} style={fs}/></label>
+        <button onClick={save} style={s.btn(C.navy)}>Zusage festhalten</button>
+      </div>
+      {err&&<div role="alert" style={{fontSize:11,color:C.coral,marginTop:4}}>{err}</div>}
+    </div>
+  );
+}
+
+// Weekly: Was blockiert? Zwei Klicks: «+ Blocker», Text, Empfänger anklicken (Paket H)
+export function BlockerStep({ session }) {
+  const B = useBoard();
+  const uid = session.unitId || glUnitId();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const myCards = B.cards.filter(c => c.unitId === uid && c.col !== 'done');
+  const [fromId, setFromId] = useState(myCards[0]?.id || B.cards[0]?.id || '');
+  const [conv, setConv] = useState(null);
+  const [last, setLast] = useState(null);
+  const targets = UNITS.filter(u => u.status !== 'geplant' && u.id !== uid);
+  const add = (toUnit) => {
+    if (!text.trim()) return;
+    const b = createBlocker(B.deps, { text, fromId, fromUnit:uid, toUnit, today:B.todayISO });
+    B.setDeps(p => [...p, b]); setLast(b.id); setText(''); setOpen(false);
+  };
+  const mine = B.deps.filter(d => d.type === 'blockiert' && d.status !== 'erledigt' && (B.cards.find(c => c.id === d.fromId)?.unitId === uid || d.fromUnitHint === uid || d.toId === uid));
+  return (<>
+    <Panel title="Was blockiert?" sub="Text eingeben und anklicken, wer den Blocker lösen kann." right={!open&&<button onClick={()=>setOpen(true)} style={s.btn(C.coral)}>+ Blocker</button>}>
+      {open&&<div data-blocker-form style={{marginBottom:10}}>
+        <input autoFocus aria-label="Was blockiert?" placeholder="Was blockiert?" value={text} onChange={e=>setText(e.target.value)} style={{...s.input,marginBottom:6,fontSize:13}}/>
+        <div style={{display:'flex',gap:6,flexWrap:'wrap',alignItems:'center'}}>
+          <span style={{fontSize:11,color:C.textSoft}}>Wer kann es lösen?</span>
+          {targets.map(u=><button key={u.id} disabled={!text.trim()} onClick={()=>add(u.id)} style={{...s.btn(text.trim()?u.color:C.border),padding:'5px 12px',fontSize:12}}>{u.level===1?'Leitung':u.short||u.name}</button>)}
+        </div>
+        {myCards.length>0&&<div style={{fontSize:10,color:C.textSoft,marginTop:6}}>Betrifft <select aria-label="Betrifft Aufgabe" value={fromId} onChange={e=>setFromId(e.target.value)} style={{...s.input,display:'inline-block',width:'auto',marginBottom:0,padding:'2px 6px',fontSize:10}}>{myCards.map(c=><option key={c.id} value={c.id}>{c.title}</option>)}</select></div>}
+      </div>}
+      {mine.length===0&&!open&&<div style={{fontSize:12,color:C.textSoft}}>Keine offenen Blocker.</div>}
+      {mine.map(d=><div key={d.id}>
+        <div data-blocker={d.id} style={{display:'flex',gap:10,alignItems:'center',padding:'8px 10px',border:`1px solid ${C.coral}55`,borderLeft:`4px solid ${C.coral}`,borderRadius:8,marginBottom:6,background:last===d.id?C.coralP:C.surface}}>
+          <span style={{flex:1,fontSize:13,fontWeight:600}}>⛔ {d.description}</span>
+          <span style={{fontSize:11,color:C.textMid}}>liegt bei {d.toId===glUnitId()?'Leitung':unit(d.toId).name}</span>
+          <button onClick={()=>setConv(conv===d.id?null:d.id)} style={{...s.btn(C.navy),padding:'5px 10px',fontSize:11}}>In Zusage umwandeln</button>
+        </div>
+        {conv===d.id&&<ConvertToZusage dep={d} onDone={()=>setConv(null)}/>}
+      </div>)}
+    </Panel>
+  </>);
+}
+
+// ══ OPTIONEN: drei Phasen, ein Entscheidpunkt (Paket H) ══════════
+export function OptionenSimple() {
+  const B = useBoard();
+  const ro = B.persp.mode === 'vr';
+  const [open, setOpen] = useState(null);
+  const [note, setNote] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [f, setF] = useState({ title:'', lead:PERSONS.find(p => p.gl)?.id || PERSONS[0]?.id, nextGateDue:'' });
+  const list = (B.ventures || []).filter(v => v.status !== 'beendet');
+  const decide = (v, decision) => {
+    const nv = decideOption(v, decision, { today:B.todayISO, note });
+    B.setVentures(p => p.map(x => x.id === v.id ? nv : x));
+    const nx = nextOptionPhase(v);
+    const label = decision === 'weiter' ? (nx?.id === 'bereich' ? 'wird Bereich' : `weiter zu ${nx?.label}`) : decision;
+    B.setDecisions(p => [...p, { id:genId(), date:B.todayISO, sessionId:null, format:'adhoc', tier:1, unitId:glUnitId(), itemId:v.id, ventureId:v.id, dependencyId:null, proposalId:null, needId:null,
+      kind:'beschluss', decidedBy:'GL', type: decision === 'weiter' ? optionDecisionType(v) : 'sonstiges', proposalText:'', decisionText:`Option «${v.title}»: ${label}`, deviation:'', owner:v.lead || '', dueDate:null, status:'umgesetzt', forwardedTo:null, option:decision, note }]);
+    setOpen(null); setNote('');
+  };
+  const add = () => {
+    if (!f.title.trim()) return;
+    const v = { id:`v${genId()}`, title:f.title.trim(), lead:f.lead, sponsor:f.lead, ownerUnit:glUnitId(), hf:HFS[0]?.id, phase:'P1', phaseSince:B.todayISO, nextGateDue:f.nextGateDue || null, status:'aktiv',
+      ambition:'angrenzend', pathType:'leicht', plannedDevBudget:0, assumptions:[], capabilities:[], capacityNeeds:[], statements:[], gates:[], funding:[], holdCount:0, postLaunch:{ kpis:[] }, learnings:{}, manualChecks:{}, goalId:'' };
+    B.setVentures(p => [...(p || []), v]); setF({ ...f, title:'', nextGateDue:'' }); setAdding(false);
+  };
+  const fs = { ...s.input, marginBottom:0, padding:'6px 8px', fontSize:12 };
+  return (<>
+    {!ro&&<div style={{display:'flex',justifyContent:'flex-end',marginBottom:8}}>{!adding?<button onClick={()=>setAdding(true)} style={s.btn(C.teal)}>+ Option</button>:
+      <div data-new-option style={{display:'grid',gridTemplateColumns:'2fr 1fr 150px auto auto',gap:6,width:'100%'}}>
+        <input autoFocus aria-label="Welche Option?" placeholder="Welche Option?" value={f.title} onChange={e=>setF({...f,title:e.target.value})} style={fs}/>
+        <select aria-label="Wer treibt sie?" value={f.lead} onChange={e=>setF({...f,lead:e.target.value})} style={fs}>{PERSONS.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        <input aria-label="Nächster Entscheid" type="date" value={f.nextGateDue} onChange={e=>setF({...f,nextGateDue:e.target.value})} style={fs}/>
+        <button onClick={add} style={s.btn(C.teal)}>Aufnehmen</button><button onClick={()=>setAdding(false)} style={s.btn(C.bg,C.textMid,`1px solid ${C.border}`)}>Abbrechen</button>
+      </div>}</div>}
+    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(260px,1fr))',gap:12}}>
+      {OPTION_PHASES.map(ph => { const items = list.filter(v => optionPhase(v) === ph.id);
+        return <div key={ph.id} data-option-phase={ph.id} style={{background:C.bg,border:`1px solid ${C.border}`,borderRadius:10,padding:10}}>
+          <div style={{fontSize:14,fontWeight:800}}>{ph.label} <span style={{fontSize:11,color:C.textSoft,fontWeight:400}}>({items.length})</span></div>
+          <div style={{fontSize:11,color:C.textSoft,marginBottom:8}}>{ph.question}</div>
+          {items.map(v => { const nx = nextOptionPhase(v); const due = v.nextGateDue;
+            return <div key={v.id} data-option={v.id} style={{background:C.surface,border:`1px solid ${C.border}`,borderRadius:8,padding:'8px 10px',marginBottom:6}}>
+              <div style={{fontSize:13,fontWeight:700}}>{v.title}</div>
+              <div style={{fontSize:10,color:C.textSoft}}>{v.lead?person(v.lead).name:'ohne Verantwortung'}{v.targetUnitId?` · wird Bereich ${unit(v.targetUnitId).name}`:''}{v.status==='gehalten'?' · gehalten':''}</div>
+              {nx&&<div style={{fontSize:11,marginTop:4,color:due&&due<=B.todayISO?C.coral:C.textMid}}>Nächster Entscheid: {due?formatShort(due):'offen'} · {nx.id==='bereich'?'Wird es ein Bereich?':`Weiter zu ${nx.label}?`}</div>}
+              {nx&&!ro&&(open===v.id?<div style={{marginTop:6}}>
+                <input aria-label="Notiz zum Entscheid" placeholder="Notiz (freiwillig)" value={note} onChange={e=>setNote(e.target.value)} style={{...fs,marginBottom:4}}/>
+                <div style={{display:'flex',gap:4,flexWrap:'wrap'}}>
+                  <button onClick={()=>decide(v,'weiter')} style={{...s.btn(C.teal),padding:'4px 10px',fontSize:11}}>{nx.id==='bereich'?'Wird Bereich':`Weiter zu ${nx.label}`}</button>
+                  <button onClick={()=>decide(v,'halten')} style={{...s.btn(C.amber),padding:'4px 10px',fontSize:11}}>Halten</button>
+                  <button onClick={()=>decide(v,'beenden')} style={{...s.btn(C.coral),padding:'4px 10px',fontSize:11}}>Beenden</button>
+                </div></div>
+                :<button onClick={()=>{setOpen(v.id);setNote('');}} style={{...s.btn(C.bg,C.navy,`1px solid ${C.navy}44`),padding:'3px 10px',fontSize:11,marginTop:6}}>Entscheiden</button>)}
+            </div>; })}
+          {items.length===0&&<div style={{fontSize:11,color:C.textSoft}}>Keine.</div>}
+        </div>; })}
+    </div>
+  </>);
+}
+
+// ══ BEREICHE (Übersicht für Leitung und Verwaltungsrat) ══════════
+export function BereicheMini() {
+  return (
+    <div style={{display:'flex',gap:6,flexWrap:'wrap'}}>
+      {UNITS.filter(u => u.level === 2).map(u => <span key={u.id} style={{...s.tag(u.status === 'geplant' ? C.textSoft : u.color, u.status === 'geplant' ? C.bg : `${u.color}18`),fontSize:10}}>{u.name}{u.status === 'geplant' ? ' (geplant)' : u.autonomy ? ` · Stufe ${u.autonomy}` : ''}</span>)}
+    </div>
+  );
+}
+
+export const prevQuarter = (iso) => quarterLabel(addMonths(iso, -3));
+
+// Story 2: Etappe und nächster Schritt auf einen Blick. Etappe = laufender Horizont,
+// nächster Schritt = Horizontwechsel, sobald die Enabler des nächsten Horizonts geschaffen sind.
+export function HorizonStrip() {
+  const B = useBoard();
+  const hs = B.strategy.horizons || [];
+  const run = hs.find(h => h.status === 'laufend'); const nx = hs.find(h => h.status === 'naechster');
+  if (!run) return null;
+  const pr = nx ? enablerProgress(B.strategy.enablers, nx.id) : null;
+  return (
+    <div data-horizon-strip onClick={()=>B.navigate?.({ view:'ziele', sub:'horizonte' })} style={{display:'flex',gap:12,alignItems:'center',flexWrap:'wrap',padding:'10px 14px',background:C.tealP,border:`1px solid ${C.teal}44`,borderRadius:9,marginBottom:10,cursor:'pointer',fontSize:12}}>
+      <span><strong>Etappe:</strong> Horizont {run.name} ({run.period})</span>
+      {nx&&<span><strong>Nächster Schritt:</strong> {nx.name}, Enabler geschaffen {pr.done} von {pr.total}</span>}
+      {nx&&<span style={{flex:1,minWidth:120,height:6,background:C.border,borderRadius:3,overflow:'hidden'}}><span style={{display:'block',height:'100%',width:`${pr.total?pr.done/pr.total*100:0}%`,background:C.green}}/></span>}
+    </div>
+  );
+}
+
+// ══ HORIZONTE ════════════════════════════════════════════════════
+export const HORIZON_STATUS = { laufend:['läuft',C.teal], naechster:['nächster',C.blue], spaeter:['später',C.slate], abgeschlossen:['abgeschlossen',C.green] };
+export function HorizontePage() {
+  const B = useBoard();
+  const hs = B.strategy.horizons || [];
+  const en = B.strategy.enablers || [];
+  const [open, setOpen] = useState(null);
+  if (!hs.length) return <Panel title="Horizonte">Noch keine Horizonte erfasst.</Panel>;
+  return (
+    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(280px,1fr))',gap:12}}>
+      {hs.map(h => {
+        const mine = en.filter(e => e.forHorizon === h.id);
+        const done = mine.filter(e => e.status === 'geschaffen').length;
+        const st = HORIZON_STATUS[h.status] || HORIZON_STATUS.spaeter;
+        return (
+          <div key={h.id} data-horizon={h.id} style={{background:C.surface,border:`1px solid ${h.status==='laufend'?C.teal:C.border}`,borderTop:`4px solid ${st[1]}`,borderRadius:10,padding:14}}>
+            <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:6}}>
+              <span style={{fontSize:15,fontWeight:800,flex:1}}>{h.name}</span>
+              <span style={{...s.tag(st[1],`${st[1]}18`)}}>{st[0]}</span>
+            </div>
+            <div style={{fontSize:11,color:C.textSoft,marginBottom:8}}>{h.period}</div>
+            <div style={{...s.caps,fontSize:9}}>Herausforderung</div>
+            <div style={{fontSize:12,marginBottom:8}}>{h.challenge}</div>
+            <div style={{...s.caps,fontSize:9}}>Ambition</div>
+            <div style={{fontSize:12,marginBottom:8}}>{h.ambition}</div>
+            <div style={{display:'flex',flexWrap:'wrap',gap:4,marginBottom:10}}>
+              {(h.kpiIds || []).map(id => { const k = B.kpis.find(x => x.id === id); if (!k) return null; const c = {green:C.green,amber:C.amber,red:C.coral}[kpiStatus(k)]; return <span key={id} style={{...s.tag(c,`${c}14`),fontSize:10}}>{k.label}: {fmtNum(k.actual,k.decimals)} {k.unit}</span>; })}
+            </div>
+            {<button onClick={()=>setOpen(open===h.id?null:h.id)} style={{width:'100%',textAlign:'left',background:'none',border:'none',padding:0,cursor:'pointer',fontFamily:'inherit',color:C.text}}>
+              <div style={{fontSize:11,fontWeight:700,marginBottom:3}}>Enabler geschaffen: {done} von {mine.length}{mine.some(e=>e.status==='in Arbeit')?` · ${mine.filter(e=>e.status==='in Arbeit').length} in Arbeit`:''} {open===h.id?'▾':'▸'}</div>
+              <div style={{height:6,background:C.border,borderRadius:3,overflow:'hidden'}}><div style={{height:'100%',width:`${mine.length?done/mine.length*100:0}%`,background:C.green}}/></div>
+            </button>}
+            {open===h.id&&<div style={{marginTop:8}}>{mine.map(e => <EnablerRow key={e.id} e={e} readOnly={B.persp.mode==='vr'}/>)}
+              {B.persp.mode!=='vr'&&<button onClick={()=>B.setStrategy(p=>({...p,enablers:[...(p.enablers||[]),{id:genId(),forHorizon:h.id,text:'Neuer Enabler',owner:null,status:'offen',updatedAt:B.todayISO}]}))} style={{...s.btn(C.bg,C.textMid,`1px dashed ${C.border}`),padding:'3px 10px',fontSize:11,marginTop:4}}>+ Enabler</button>}
+            </div>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// Enabler nach dem Muster der Annahmen: Text, Verantwortung, Status, letzte Aktualisierung
+function EnablerRow({ e, readOnly }) {
+  const B = useBoard();
+  const set = (patch) => B.setStrategy(p => ({ ...p, enablers:(p.enablers || []).map(x => x.id === e.id ? { ...x, ...patch, updatedAt:B.todayISO } : x) }));
+  const goalsE = B.goals.filter(g => g.enablerId === e.id); const inisE = B.initiatives.filter(i => i.enablerId === e.id);
+  const ec = e.status === 'geschaffen' ? C.green : e.status === 'in Arbeit' ? C.amber : C.coral;
+  const fs = { ...s.input, marginBottom:0, padding:'3px 6px', fontSize:11 };
+  return <div data-enabler={e.id} style={{borderLeft:`3px solid ${ec}`,padding:'4px 8px',marginBottom:6,fontSize:12}}>
+    {readOnly ? <div style={{fontWeight:600}}>{e.text} <span style={{...s.tag(ec,`${ec}18`),fontSize:9}}>{e.status}</span></div>
+      : <div style={{display:'grid',gridTemplateColumns:'1fr',gap:4}}>
+        <input aria-label="Enabler" value={e.text} onChange={ev=>set({text:ev.target.value})} style={{...fs,fontWeight:600,fontSize:12}}/>
+        <div style={{display:'flex',gap:4}}>
+          <select aria-label="Verantwortung" value={e.owner||''} onChange={ev=>set({owner:ev.target.value||null})} style={{...fs,flex:1}}><option value="">ohne Verantwortung</option>{PERSONS.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>
+          <select aria-label="Status" value={e.status} onChange={ev=>set({status:ev.target.value})} style={{...fs,width:100,color:ec,fontWeight:700}}>{ENABLER_STATUS.map(x=><option key={x} value={x}>{x}</option>)}</select>
+        </div>
+      </div>}
+    <div style={{fontSize:10,color:C.textSoft}}>{e.owner ? person(e.owner).name : 'ohne Verantwortung'} · aktualisiert {e.updatedAt ? formatShort(e.updatedAt) : '–'}</div>
+    {[...goalsE.map(g=>`Ziel: ${g.text}`), ...inisE.map(i=>`Vorhaben: ${i.title}`)].map(x=><div key={x} style={{fontSize:10,color:C.textMid}}>↳ {x}</div>)}
+  </div>;
+}
+
+// Eine Zeile je Vorhaben: Horizont oder Enabler
+export function ServesLine({ ini }) {
+  const B = useBoard();
+  const l = servesLine(ini, B.strategy, B.goals);
+  const c = l.kind === 'enabler' ? C.violet : l.kind === 'laufend' ? C.teal : C.textSoft;
+  return <div data-serves={l.kind} style={{fontSize:10,color:c,marginTop:2}}>{l.kind === 'enabler' ? '◆' : '●'} {l.text}</div>;
+}
+
+// ══ STRATEGIE-QUARTAL: HORIZONT-ABGLEICH ═════════════════════════
+// Je Horizont drei Fragen. Ergebnis sind höchstens drei Beschlüsse, darunter ggf. der Horizontwechsel.
+const ANSWERS = [['ja','ja',C.green],['teilweise','teilweise',C.amber],['nein','nein',C.coral]];
+export function HorizonReviewStep({ session }) {
+  const B = useBoard();
+  const rv = session.horizonReview || {};
+  // Ein im Abgleich abgeschlossener Horizont bleibt mit seinen Antworten sichtbar
+  const hs = (B.strategy.horizons || []).filter(h => h.status !== 'abgeschlossen' || (rv.answers || {})[h.id]);
+  const setRv = (fn) => B.setSessions(p => p.map(x => x.id === session.id ? { ...x, horizonReview:fn(x.horizonReview || {}) } : x));
+  const answer = (hid, q, patch) => setRv(r => ({ ...r, answers:{ ...(r.answers || {}), [hid]:{ ...((r.answers || {})[hid] || {}), [q]:{ ...(((r.answers || {})[hid] || {})[q] || {}), ...patch } } } }));
+  const mine = B.decisions.filter(d => d.sessionId === session.id && d.step === 'horizonte');
+  const left = HORIZON_MAX_DECISIONS - mine.length;
+  const chk = horizonSwitchCheck(B.strategy);
+  const [text, setText] = useState('');
+  const [reason, setReason] = useState('');
+  const [err, setErr] = useState('');
+  const decide = (decisionText, extra = {}) => B.setDecisions(p => [...p, { id:genId(), date:B.todayISO, sessionId:session.id, format:session.type, tier:1, unitId:'GL', itemId:null, dependencyId:null, proposalId:null, needId:null,
+    kind:'beschluss', decidedBy:'GL', type:'sonstiges', proposalText:'', decisionText, deviation:'', owner:'CEO', dueDate:null, status:'offen', forwardedTo:null, step:'horizonte', ...extra }]);
+  const addFree = () => { if (!text.trim() || left <= 0) return; decide(text.trim()); setText(''); };
+  const doSwitch = () => {
+    if (left <= 0) return;
+    const r = switchHorizon(B.strategy, { reason });
+    if (!r.ok) { setErr(r.error === 'Begründung fehlt' ? `Begründung nötig: ${chk.missing.length} Enabler für ${chk.next.name} sind noch nicht geschaffen.` : r.error); return; }
+    B.setStrategy(r.strategy);
+    decide(`Horizont ${chk.next.name} beginnt`, { type:'horizont', status:'umgesetzt', deviation: reason.trim() ? `Begründung: ${reason.trim()}` : '' });
+    setErr(''); setReason('');
+  };
+  const fs = { ...s.input, marginBottom:0, padding:'6px 8px', fontSize:12 };
+  return (<>
+    {hs.map(h => { const st = HORIZON_STATUS[h.status] || HORIZON_STATUS.spaeter; const nx = hs.find(x => x.status === (h.status === 'laufend' ? 'naechster' : 'spaeter'));
+      const pr = nx ? enablerProgress(B.strategy.enablers, nx.id) : null;
+      return <Panel key={h.id} title={`${h.name} (${st[0]})`} sub={`${h.challenge} · Ambition: ${h.ambition}`}>
+        {HORIZON_QUESTIONS.map(q => { const a = ((rv.answers || {})[h.id] || {})[q.id] || {};
+          return <div key={q.id} data-hq={`${h.id}:${q.id}`} style={{display:'grid',gridTemplateColumns:'minmax(200px,1.2fr) auto 1fr',gap:8,alignItems:'center',marginBottom:6}}>
+            <span style={{fontSize:12,fontWeight:600}}>{q.text}{q.id==='enabler'&&pr?<span style={{fontWeight:400,color:C.textSoft}}> ({nx.name}: {pr.done} von {pr.total} geschaffen)</span>:null}</span>
+            <div style={{display:'flex',gap:4}}>{ANSWERS.map(([v,l,c])=><button key={v} onClick={()=>answer(h.id,q.id,{value:v})} style={{...s.btn(a.value===v?c:C.bg,a.value===v?'#fff':C.textMid,`1px solid ${a.value===v?c:C.border}`),padding:'3px 10px',fontSize:11}}>{l}</button>)}</div>
+            <input aria-label={`Notiz ${q.text}`} placeholder="Notiz" value={a.note||''} onChange={e=>answer(h.id,q.id,{note:e.target.value})} style={fs}/>
+          </div>; })}
+      </Panel>; })}
+    <Panel title="Beschlüsse aus dem Horizont-Abgleich" sub={`Höchstens ${HORIZON_MAX_DECISIONS}. Noch ${left} möglich.`}>
+      {mine.map((d, i) => <div key={d.id} data-hdecision style={{fontSize:12,marginBottom:4}}><strong>{i + 1}.</strong> {d.decisionText}{d.deviation?<span style={{color:C.textSoft}}> · {d.deviation}</span>:null}</div>)}
+      {left > 0 && <div style={{display:'grid',gridTemplateColumns:'1fr auto',gap:6,marginTop:6}}>
+        <input aria-label="Beschluss" placeholder="Was beschliessen wir?" value={text} onChange={e=>setText(e.target.value)} onKeyDown={e=>e.key==='Enter'&&addFree()} style={fs}/>
+        <button onClick={addFree} style={s.btn(C.navy)}>Beschliessen</button>
+      </div>}
+      {left > 0 && chk.possible && <div style={{marginTop:10,padding:10,border:`1px solid ${C.border}`,borderRadius:8,background:C.bg}}>
+        <div style={{fontSize:12,fontWeight:700,marginBottom:4}}>Horizont wechseln: {chk.next.name} beginnt</div>
+        <div style={{fontSize:11,color:chk.needsReason?C.amber:C.green,marginBottom:6}}>{chk.needsReason ? `Noch nicht geschaffen: ${chk.missing.map(e => e.text).join(', ')}. Der Beschluss braucht eine Begründung.` : 'Alle Enabler sind geschaffen.'}</div>
+        <div style={{display:'grid',gridTemplateColumns:'1fr auto',gap:6}}>
+          <input aria-label="Begründung" placeholder={chk.needsReason ? 'Begründung (Pflicht)' : 'Begründung (freiwillig)'} value={reason} onChange={e=>setReason(e.target.value)} style={fs}/>
+          <button onClick={doSwitch} style={s.btn(C.teal)}>Wechsel beschliessen</button>
+        </div>
+        {err && <div role="alert" style={{fontSize:11,color:C.coral,marginTop:4}}>{err}</div>}
+      </div>}
+    </Panel>
+  </>);
+}
+
+// ══ RHYTHMUS: KALENDER ═══════════════════════════════════════════
+// Drei sichtbare Formate: Quartal (mit Sonderausgaben Portfolio und Strategie), Monthly, Weekly.
+export function RhythmusKalender() {
+  const B = useBoard();
+  const T = B.todayISO;
+  const fy = Number(T.slice(0, 4));
+  const quarters = [...yearEvents(B.cadence, fy - 1), ...yearEvents(B.cadence, fy), ...yearEvents(B.cadence, fy + 1)].filter(e => e.date >= addMonths(T, -2)).slice(0, 4);
+  const units = UNITS.filter(u => u.status !== 'geplant');
+  const scope = B.persp.unitId ? units.filter(u => u.id === B.persp.unitId) : units;
+  const openRun = (e) => B.openRun(e);
+  const card = (e, title, sub, extra) => (
+    <div key={`${e.type}:${e.date}:${e.unitId || ''}`} data-event={e.type} style={{display:'flex',gap:12,alignItems:'center',padding:'10px 12px',border:`1px solid ${C.border}`,borderLeft:`4px solid ${FORMAT_META[e.type]?.color || C.teal}`,borderRadius:8,marginBottom:6,background:C.surface,flexWrap:'wrap'}}>
+      <span style={{width:92,fontWeight:700,fontSize:12}}>{formatShort(e.date)}</span>
+      <span style={{flex:1,minWidth:200}}><span style={{display:'block',fontSize:13,fontWeight:700}}>{title} {extra}</span><span style={{display:'block',fontSize:11,color:C.textMid}}>{sub}</span></span>
+      {e.date >= T && <button onClick={()=>openRun(e)} style={{...s.btn(C.bg,C.teal,`1px solid ${C.teal}66`),padding:'5px 10px',fontSize:11}}>Vorbereiten →</button>}
+    </div>
+  );
+  return (<>
+    <Panel title="Quartal" sub="Vier Termine im Jahr. Zwei davon sind Sonderausgaben mit eigenem Schwerpunkt.">
+      {quarters.map(e => card(e, formatTitle(e.type), `${FORMAT_META[e.type].duration} · ${formatGremium(e.type)} · ${FORMAT_META[e.type].question}`,
+        isSpecialQuarter(e.type) ? <span style={{...s.tag(C.violet,C.violetP),fontSize:9,marginLeft:6}}>Sonderausgabe</span> : null))}
+    </Panel>
+    <Panel title="Monthly und Weekly je Bereich" sub={`Monthly ${DURATION.monthly}, Weekly ${DURATION.weekly}. Jeder Bereich hat seinen eigenen Wochentag.`}>
+      <div style={{display:'grid',gridTemplateColumns:'minmax(180px,1.4fr) 1fr 1fr',gap:6,fontSize:12}}>
+        <span style={{...s.caps,fontSize:9}}>Bereich</span><span style={{...s.caps,fontSize:9}}>Weekly</span><span style={{...s.caps,fontSize:9}}>Monthly</span>
+        {scope.map(u => { const rt = rhythmText(u); const w = nextWeeklyFor(u, T); const m = nextMonthlyFor(u, T); return [
+          <span key={`${u.id}n`} style={{fontWeight:700,color:u.color}}>{u.name}</span>,
+          <button key={`${u.id}w`} data-weekly={u.id} onClick={()=>openRun({ type:'weekly', date:w, unitId:u.id })} style={{...s.btn(C.bg,C.text,`1px solid ${C.border}`),textAlign:'left',fontSize:11,padding:'5px 8px'}}>{rt.weekly}<span style={{display:'block',color:C.textSoft,fontSize:10}}>nächstes {formatShort(w)}</span></button>,
+          <button key={`${u.id}m`} data-monthly={u.id} onClick={()=>openRun({ type:'monthly', date:m, unitId:u.id })} style={{...s.btn(C.bg,C.text,`1px solid ${C.border}`),textAlign:'left',fontSize:11,padding:'5px 8px'}}>{rt.monthly}<span style={{display:'block',color:C.textSoft,fontSize:10}}>nächstes {formatShort(m)}</span></button>,
+        ]; })}
+      </div>
+      <div style={{fontSize:10,color:C.textSoft,marginTop:8}}>Wochentag und Zeit je Bereich unter ⚙ Admin › Rhythmus.</div>
+    </Panel>
+  </>);
+}
+
+// ══ DURCHFÜHRUNG: ZIELE UND NEIN-LISTE FÜR DAS NÄCHSTE QUARTAL ═══
+export function QuarterGoalsStep({ session }) {
+  const B = useBoard();
+  const TQ = targetQuarter(session.date);
+  const CQ = quarterLabel(session.date);
+  const cur = B.goals.filter(g => g.quarter === CQ);
+  const next = B.goals.filter(g => g.quarter === TQ);
+  const [f, setF] = useState({ text:'', ownerUnit:'GL', hf:HFS[0]?.id || '' });
+  const setGoal = (id, patch) => B.setStrategy(p => ({ ...p, goals:(p.goals || []).map(g => g.id === id ? { ...g, ...patch } : g) }));
+  const add = () => { if (!f.text.trim() || next.length >= 3) return; B.setStrategy(p => ({ ...p, goals:[...(p.goals || []), { id:genId(), quarter:TQ, text:f.text.trim(), ownerUnit:f.ownerUnit, hf:f.hf, kpiId:'', target:'', status:'offen' }] })); setF({ ...f, text:'' }); };
+  const del = (id) => B.setStrategy(p => ({ ...p, goals:(p.goals || []).filter(g => g.id !== id) }));
+  const fs = { ...s.input, marginBottom:0, padding:'6px 8px', fontSize:12 };
+  return (<>
+    {cur.length>0&&<Panel title={`Ziele ${CQ} abschliessen`} sub="Erreicht oder verfehlt? Das fliesst in den Verlauf und in den Hinweis zum Aufstieg eines Bereichs.">
+      {cur.map(g => <div key={g.id} style={{display:'flex',gap:8,alignItems:'center',marginBottom:6}}>
+        <span style={{flex:1,fontSize:13}}>{g.text}</span><UnitChip id={g.ownerUnit || 'GL'}/>
+        <select value={g.status} onChange={e=>setGoal(g.id,{status:e.target.value})} style={{...fs,width:130}}>{GOAL_STATUS.map(x=><option key={x.id} value={x.id}>{x.label}</option>)}</select>
+      </div>)}
+    </Panel>}
+    <Panel title={`Drei Ziele für ${TQ}`} sub="Was, welcher Bereich, welches Handlungsfeld. Höchstens drei.">
+      {next.map((g, i) => <div key={g.id} data-next-goal style={{display:'flex',gap:8,alignItems:'center',marginBottom:6}}>
+        <strong style={{width:18}}>{i + 1}.</strong><span style={{flex:1,fontSize:13}}>{g.text}</span><UnitChip id={g.ownerUnit || 'GL'}/>
+        <button onClick={()=>del(g.id)} aria-label="Ziel entfernen" style={{...s.btn(C.bg,C.coral,`1px solid ${C.border}`),padding:'2px 8px'}}>×</button>
+      </div>)}
+      {next.length < 3 && <div style={{display:'grid',gridTemplateColumns:'2fr 1fr 1fr auto',gap:6,marginTop:6}}>
+        <input aria-label="Ziel" placeholder="Was wollen wir erreichen?" value={f.text} onChange={e=>setF({...f,text:e.target.value})} onKeyDown={e=>e.key==='Enter'&&add()} style={fs}/>
+        <select aria-label="Bereich" value={f.ownerUnit} onChange={e=>setF({...f,ownerUnit:e.target.value})} style={fs}>{UNITS.filter(u=>u.status!=='geplant').map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select>
+        <select aria-label="Handlungsfeld" value={f.hf} onChange={e=>setF({...f,hf:e.target.value})} style={fs}>{HFS.map(h=><option key={h.id} value={h.id}>{h.name}</option>)}</select>
+        <button onClick={add} style={s.btn(C.teal)}>Ziel aufnehmen</button>
+      </div>}
+    </Panel>
+  </>);
+}
+
+export function NoListStep({ session }) {
+  const B = useBoard();
+  const TQ = targetQuarter(session.date);
+  const list = B.quarterNo?.[TQ] || [];
+  const [txt, setTxt] = useState('');
+  const set = (l) => B.setQuarterNo(p => ({ ...p, [TQ]: l }));
+  const add = () => { if (!txt.trim()) return; set([...list, { id:genId(), text:txt.trim() }]); setTxt(''); };
+  const prev = B.quarterNo?.[quarterLabel(session.date)] || [];
+  return (
+    <Panel title={`Nein-Liste ${TQ}`} sub="Was wir im nächsten Quartal bewusst nicht tun. Steht danach unter Ziele und im Verlauf.">
+      {list.map(x => <div key={x.id} data-no-item style={{display:'flex',gap:8,alignItems:'center',marginBottom:5}}>
+        <span style={{color:C.coral,fontWeight:800}}>✕</span><span style={{flex:1,fontSize:13}}>{x.text}</span>
+        <button onClick={()=>set(list.filter(y=>y.id!==x.id))} aria-label="Eintrag entfernen" style={{...s.btn(C.bg,C.textMid,`1px solid ${C.border}`),padding:'2px 8px'}}>×</button>
+      </div>)}
+      <div style={{display:'flex',gap:6,marginTop:6}}>
+        <input aria-label="Nein-Liste Eintrag" placeholder="Wir tun im nächsten Quartal nicht …" value={txt} onChange={e=>setTxt(e.target.value)} onKeyDown={e=>e.key==='Enter'&&add()} style={{...s.input,marginBottom:0,flex:1}}/>
+        <button onClick={add} style={s.btn(C.teal)}>Aufnehmen</button>
+        {!list.length && prev.length>0 && <button onClick={()=>set(prev.map(x=>({ ...x, id:genId() })))} style={s.btn(C.bg,C.textMid,`1px solid ${C.border}`)}>Aus {quarterLabel(session.date)} übernehmen</button>}
+      </div>
+    </Panel>
+  );
+}
+
+// ══ VERLAUF JE QUARTAL: Ziele, Nein-Liste, Beschlüsse ════════════
+export function QuarterHistory() {
+  const B = useBoard();
+  const qs = [...new Set([...B.goals.map(g => g.quarter).filter(Boolean), ...Object.keys(B.quarterNo || {}), ...B.decisions.map(d => quarterLabel(d.date))])]
+    .sort((a, b) => { const [qa, ya] = a.split(' '); const [qb, yb] = b.split(' '); return (yb - ya) || qb.localeCompare(qa); });
+  const stat = (id) => GOAL_STATUS.find(x => x.id === id) || GOAL_STATUS[0];
+  return qs.map(q => {
+    const goals = B.goals.filter(g => g.quarter === q);
+    const no = B.quarterNo?.[q] || [];
+    const dec = B.decisions.filter(d => quarterLabel(d.date) === q && d.kind !== 'kenntnisnahme').sort((a, b) => b.date.localeCompare(a.date));
+    return (
+      <Panel key={q} title={q} sub={`${goals.length} Ziele · ${no.length} auf der Nein-Liste · ${dec.length} Beschlüsse`}>
+        <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(260px,1fr))',gap:14}}>
+          <div><div style={{...s.caps,fontSize:9,marginBottom:4}}>Ziele</div>{goals.length ? goals.map(g => <div key={g.id} style={{fontSize:12,marginBottom:3}}><span style={{color:stat(g.status).color,fontWeight:800}}>●</span> {g.text} <span style={{color:C.textSoft}}>({stat(g.status).label})</span></div>) : <div style={{fontSize:11,color:C.textSoft}}>–</div>}</div>
+          <div data-history-no={q}><div style={{...s.caps,fontSize:9,marginBottom:4}}>Nein-Liste</div>{no.length ? no.map(x => <div key={x.id} style={{fontSize:12,marginBottom:3}}>✕ {x.text}</div>) : <div style={{fontSize:11,color:C.textSoft}}>–</div>}</div>
+          <div><div style={{...s.caps,fontSize:9,marginBottom:4}}>Beschlüsse</div>{dec.length ? dec.map(d => <div key={d.id} style={{fontSize:12,marginBottom:3}}>⚖️ {d.decisionText} <span style={{color:C.textSoft}}>({formatShort(d.date)}, {instanceName(d.decidedBy)})</span></div>) : <div style={{fontSize:11,color:C.textSoft}}>–</div>}</div>
+        </div>
+      </Panel>
+    );
+  });
+}
+const instanceName = (i) => i === 'EINHEIT' ? 'Bereich' : i === 'GL' ? 'Leitung' : i === 'VR' ? 'Verwaltungsrat' : i || 'Leitung';
