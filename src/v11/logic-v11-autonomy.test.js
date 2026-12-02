@@ -58,7 +58,12 @@ describe('Paket E: requiredInstance deckt jede Zelle der Tabelle ab', () => {
 });
 
 describe('Paket E: Aufstiegsregel als Hinweis', () => {
-  const goals = [{ ownerUnit:'CO', quarter:'Q3 2026', status:'erreicht' }, { ownerUnit:'CO', quarter:'Q4 2026', status:'erreicht' }, { ownerUnit:'CO', quarter:'Q1 2027', status:'offen' }];
+  it('eine knappe Wegmarke im letzten Quartal: Ziele nicht erfüllt', () => {
+    const g = [{ ownerUnit:'CO', year:2026, milestones:[{ text:'a' }, { text:'b' }, { text:'c', status:'erreicht' }, { text:'d', status:'knapp' }] }];
+    expect(ascentHint({ unitId:'CO', goals:g, deps:[], kpis:[], today:'2027-01-15' }).checks.find(c => c.id === 'ziele').ok).toBe(false);
+  });
+  // Jahresziel 2026 des Bereichs: Wegmarken Q3 und Q4 erreicht (die zwei Quartale vor Januar 2027)
+  const goals = [{ ownerUnit:'CO', year:2026, milestones:[{ text:'a', status:'erreicht' }, { text:'b', status:'verfehlt' }, { text:'c', status:'erreicht' }, { text:'d', status:'erreicht' }] }];
   it('zwei Quartale erreicht, Zusagen gehalten, Kennzahl grün: erfüllt', () => {
     const r = ascentHint({ unitId:'CO', goals, deps:[{ ownerUnit:'CO', type:'liefert', neededBy:'2026-10-01', status:'erledigt' }], kpis:[{ owner:'CO', direction:'higher', actual:5, target:4, warn:3 }], today:'2027-01-15' });
     expect(r.ready).toBe(true);
@@ -97,6 +102,11 @@ describe('Paket E: Abnahme im Demo', () => {
     expect(after.instance).toBe('EINHEIT');
     const co = heuteItems({ persp:{ mode:'unit', unitId:'CO' }, needs:[after], deps:[], cards:[], today:T });
     expect(co.some(x => x.kind === 'beschluss')).toBe(true);
+  });
+  it('heute nach dem Aufstieg: bei der Leitung bleiben Budget Umsetzung und die gefährdete Zusage der Administration (sie gefährdet ein Jahresziel)', () => {
+    const after = needsFor('heute', { CO:{ autonomy:2 } }).needs.filter(n => ['GL', 'CEO', 'VR'].includes(n.instance) && n.type !== 'autonomie');
+    expect(after.map(n => n.type).sort()).toEqual(['budget', 'priorisierung']);
+    expect(after.find(n => n.type === 'priorisierung').title).toMatch(/^Priorisierung: Leitung braucht von Administration/);
   });
   it('in 3 Jahren: genau ein Entscheid für den CEO', () => {
     expect(ceoDecisions(needsFor('in3jahren').needs)).toHaveLength(1);

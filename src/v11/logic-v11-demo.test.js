@@ -54,7 +54,7 @@ describe('Paket B: Demo-Firma in zwei Szenarien', () => {
     expect(zusagen.filter(x => x.status === 'gefaehrdet')).toHaveLength(2);
     expect(D.initiatives.length).toBeGreaterThanOrEqual(8);
     expect(D.initiatives.length).toBeLessThanOrEqual(12);
-    expect(D.annualStrategy.goals.filter(g => g.quarter === D.annualStrategy.goals[0].quarter)).toHaveLength(3);
+    expect(D.annualStrategy.goals.filter(g => g.year === 2026)).toHaveLength(5);
     expect(Object.values(D.quarterNo)[0]).toHaveLength(3);
     expect(D.ventures.map(v => v.title)).toEqual(['Forschung und Entwicklung', 'Executive Coaching', 'Exclusive Circle', 'Change Kommunikation', 'Nachwuchsprogramm']);
     expect(D.annualStrategy.enablers.filter(e => e.forHorizon === 'H2')).toHaveLength(7);

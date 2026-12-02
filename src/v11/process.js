@@ -2,7 +2,8 @@
 // Use Cases, Phasen, Zyklus, Vorbereitungs-Checklisten (PREP_CHECKS), Schrittfolgen (FORMAT_FLOWS),
 // Kompetenzmatrix, Beschlussbedarfe, Ausrichtungs-Kennzahlen. Reine Funktionen ohne Seiteneffekte.
 
-import { addDays, addMonths, makeISO, monthOf, yearOf, monthKey, parseISO, fiscalYearOf, CONFIG, mondayOf, quarterLabel } from './config.js';
+import { addDays, addMonths, makeISO, monthOf, yearOf, monthKey, parseISO, fiscalYearOf, CONFIG, mondayOf } from './config.js';
+import { lastClosedQuarters, milestonesReached, quarterKey as goalQuarterKey } from './goals.js';
 import { yearEvents } from './cadence.js';
 import { contributionGaps, sustainabilityOk, pruefauftraege, unitLoad, periodKey } from './deps.js';
 import { kpiStatus } from './kpis.js';
@@ -120,11 +121,13 @@ function prepChecksAll(format, P, ctx = {}) {
   if (format === 'halfyear') {
     const active = P.initiatives.filter(i => ['aktiv', 'geplant'].includes(i.status));
     const noMn = active.filter(i => !P.cards.some(c => c.initiativeId === i.id));
+    const noGoal = active.filter(i => !(P.goals || []).some(g => g.id === i.goalId));
     const overdue = P.decisions.filter(d => d.status === 'offen' && d.dueDate && d.dueDate < today);
     const missingRes = P.units.filter(u => !(P.ressorts[u.id]?.highlights || '').trim());
     return [
       item('ressorts', 'Bereichsberichte aller Bereiche für die Periode', missingRes.length === 0, { critical:true, link:{ view:'cockpit', sub:'ressorts' } }),
       item('portfolio', `Jedes aktive Vorhaben hat Aufgaben${noMn.length ? ` (${noMn.length} ohne)` : ''}`, noMn.length === 0, { link:{ view:'vorhaben' } }),
+      item('jahresziel', `Jedes aktive Vorhaben dient einem Jahresziel${noGoal.length ? ` (${noGoal.length} ohne: ${noGoal.map(i => i.title).join(', ')})` : ''}`, noGoal.length === 0, { link:{ view:'vorhaben' } }),
       item('kapazitaet', 'Kapazität aller Bereiche erfasst', L2(P).every(u => u.capacityFte > 0), { expert:true, link:{ view:'zusagen' } }),
       item('zusagen', 'Zusagen zwischen Bereichen haben Status und Fälligkeit', P.A.list.filter(d => d.active && d.crossUnit).every(d => d.neededBy || d.type === 'wirkt_auf'), { link:{ view:'zusagen' } }),
       item('umsetzung', `Umsetzungsstand der Beschlüsse aktuell${overdue.length ? ` (${overdue.length} überfällig)` : ''}`, overdue.length === 0, { link:{ view:'beschluesse' } }),
@@ -215,19 +218,21 @@ export const FORMAT_FLOWS = {
     S('checkin', 'beurteilen', null, 'Check-in', 'checkin'),
     S('annahmen', 'beurteilen', 'UC3', 'Annahmen und Umfeld gemeinsam bewerten', 'assumptions'),
     S('horizonte', 'beurteilen', null, 'Horizont-Abgleich: drei Fragen je Horizont', 'horizonReview'),
+    S('wegmarken', 'beurteilen', null, 'Wegmarken des Quartals beurteilen', 'milestoneReview'),
     { ...S('bilanz', 'beurteilen', 'UC1', 'Jahresbilanz je Handlungsfeld beurteilen', 'hfBilanz'), expert:true },
     { ...S('tsreviews', 'beurteilen', 'UC1', 'Teilstrategie-Reviews der Bereiche würdigen', 'tsAppraisal'), expert:true },
     S('abh', 'beurteilen', 'UC4', 'Abhängigkeiten zwischen Handlungsfeldern und Bereiche erkennen', 'deps'),
     S('portfolio', 'beurteilen', 'UC2', 'Portfolio grob priorisieren', 'portfolioPriority'),
     S('beschluesse', 'ableiten', 'UC5', 'Beschlüsse: Handlungsfelder, Ziele, Leitgedanke, Budgetanträge', 'decisions', 'decision'),
     { ...S('erwartungen', 'ableiten', 'UC6', 'Prüfaufträge und Erwartungen an Bereiche, Start Teilstrategie-Phase', 'expectations'), expert:true },
-    S('ziele', 'ableiten', null, 'Drei Ziele für das nächste Quartal', 'quarterGoals'),
+    S('jahresziele', 'ableiten', null, 'Jahresziele mit Wegmarken für das nächste Jahr', 'annualGoals'),
     S('nein', 'ableiten', null, 'Nein-Liste für das nächste Quartal', 'noList'),
     S('checkout', 'ableiten', null, 'Check-out, Session abschliessen', 'checkout'),
   ],
   halfyear: [
     S('prep', 'vorbereiten', null, 'Checkliste Portfolio, Kapazität, Zusagen, Umsetzungsstand', 'prep'),
     S('checkin', 'beurteilen', null, 'Check-in', 'checkin'),
+    S('wegmarken', 'beurteilen', null, 'Wegmarken des Quartals beurteilen', 'milestoneReview'),
     { ...S('ausrichtung', 'beurteilen', 'UC1', 'Ausrichtung prüfen: Lücken in der Zielkette', 'alignment'), expert:true },
     S('portfolio', 'beurteilen', 'UC2', 'Portfolio beurteilen: Fortschritt, Gate, Wirkung', 'portfolioReview'),
     S('zusagen', 'beurteilen', 'UC4', 'Zusagen und Kapazitätskonflikte beurteilen', 'capacity'),
@@ -235,18 +240,17 @@ export const FORMAT_FLOWS = {
     { ...S('gates', 'ableiten', 'UC5', 'Gates: G3 und G5', 'gates'), expert:true },
     S('beschluesse', 'ableiten', 'UC5', 'Beschlüsse: weiter, beschleunigen, pausieren, stoppen; Kapazität zuteilen', 'decisions', 'decision'),
     S('auftraege', 'ableiten', 'UC6', 'Aufträge, Zusagen, Bericht an den Verwaltungsrat freigeben', 'auftraege'),
-    S('ziele', 'ableiten', null, 'Drei Ziele für das nächste Quartal', 'quarterGoals'),
     S('nein', 'ableiten', null, 'Nein-Liste für das nächste Quartal', 'noList'),
     S('checkout', 'ableiten', null, 'Check-out', 'checkout'),
   ],
   quarterly: [
     S('prep', 'vorbereiten', null, 'Checkliste Aufgaben, Bereichsberichte, Abhängigkeiten', 'prep'),
+    S('wegmarken', 'beurteilen', null, 'Wegmarken des Quartals beurteilen', 'milestoneReview'),
     S('stand', 'beurteilen', 'UC2', 'Stand je Bereich, Guidance-Bedarf', 'unitStatus'),
     S('abh', 'beurteilen', 'UC4', 'Abhängigkeiten des Quartals erkennen', 'deps'),
     S('zusagen', 'ableiten', 'UC6', 'Zusagen vereinbaren, Guidance festhalten', 'agreements'),
     { ...S('gates', 'ableiten', 'UC5', 'Gates: G2 und G4, leichte Pfade zur Kenntnis', 'gates'), expert:true },
     S('beschluesse', 'ableiten', 'UC5', 'Beschlüsse', 'decisions', 'decision'),
-    S('ziele', 'ableiten', null, 'Drei Ziele für das nächste Quartal', 'quarterGoals'),
     S('nein', 'ableiten', null, 'Nein-Liste für das nächste Quartal', 'noList'),
     S('checkout', 'ableiten', null, 'Check-out', 'checkout'),
   ],
@@ -350,25 +354,23 @@ export function competenceText(comp) {
 }
 
 // ══ AUFSTIEGSREGEL (Hinweis, keine Sperre) ═══════════════════════
-// Zwei Quartale in Folge Ziele erreicht, mindestens 90 Prozent der Zusagen gehalten,
-// Kennzahlen des Bereichs im Zielbereich.
+// Zwei Quartale in Folge die Wegmarken der eigenen Jahresziele erreicht, mindestens
+// 90 Prozent der Zusagen gehalten, Kennzahlen des Bereichs im Zielbereich.
 export function ascentHint({ unitId, goals = [], deps = [], kpis = [], today }) {
-  const quarters = [...new Set(goals.filter(g => g.ownerUnit === unitId && g.quarter).map(g => g.quarter))].sort(quarterSort).filter(q => quarterSort(q, quarterLabel(today)) < 0).slice(-2);
-  const goalsOk = quarters.length === 2 && quarters.every(q => goals.filter(g => g.ownerUnit === unitId && g.quarter === q).every(g => g.status === 'erreicht'));
+  const quarters = lastClosedQuarters(today, 2);
+  const goalsOk = milestonesReached(goals, unitId, today);
   const due = deps.filter(d => d.ownerUnit === unitId && d.type !== 'blockiert' && d.neededBy && d.neededBy <= today);
   const held = due.filter(d => d.status === 'erledigt').length;
   const rate = due.length ? held / due.length : 1;
   const own = kpis.filter(k => k.owner === unitId);
   const kpiOk = own.every(k => kpiStatus(k) === 'green');
   const checks = [
-    { id:'ziele', label:'Zwei Quartale in Folge Ziele erreicht', ok:goalsOk, detail: quarters.length ? quarters.join(', ') : 'noch keine zwei abgeschlossenen Quartale' },
+    { id:'ziele', label:'Zwei Quartale in Folge die Wegmarken erreicht', ok:goalsOk, detail: quarters.map(x => goalQuarterKey(x.year, x.q)).reverse().join(', ') },
     { id:'zusagen', label:'Mindestens 90 Prozent der Zusagen gehalten', ok:rate >= 0.9, detail: due.length ? `${held} von ${due.length}` : 'keine fälligen Zusagen' },
     { id:'kennzahlen', label:'Kennzahlen des Bereichs im Zielbereich', ok:kpiOk, detail: own.length ? `${own.filter(k => kpiStatus(k) === 'green').length} von ${own.length} grün` : 'keine eigenen Kennzahlen' },
   ];
   return { checks, ready: checks.every(c => c.ok) };
 }
-const quarterKey = (q) => { const m = /Q(\d) (\d{4})/.exec(q || ''); return m ? Number(m[2]) * 10 + Number(m[1]) : 0; };
-const quarterSort = (a, b) => quarterKey(a) - quarterKey(b);
 
 // Beschlüsse aus älteren Fassungen (Entscheidungsregister) auf das Beschlussmodell heben
 export function normalizeDecision(d) {
@@ -379,6 +381,7 @@ export function normalizeDecision(d) {
 
 // ══ BESCHLUSSBEDARFE (Zone 3, Tab Beschlüsse) ════════════════════
 // N = P plus { kpis, capPeriod, agendaItems }
+const unitLabel = (units, id) => { const u = (units || []).find(x => x.id === id); return u ? (u.level === 1 ? 'Leitung' : u.short || u.name) : id; };
 export function decisionNeeds(N) {
   const today = N.today;
   const age = (d) => d ? Math.max(0, Math.round((parseISO(today) - parseISO(d)) / 86400000)) : 0;
@@ -393,10 +396,10 @@ export function decisionNeeds(N) {
   // Abhängigkeiten: Entscheid nötig (sofern nicht schon als Ressort-Eintrag erfasst), strategisch eskaliert
   const ressortDeps = new Set(N.units.flatMap(u => (N.ressorts[u.id]?.entscheide || []).map(e => e.dependencyId).filter(Boolean)));
   N.A.list.filter(d => d.active && d.type === 'benoetigt_entscheid' && !ressortDeps.has(d.id)).forEach(d => push({
-    id:`dep:${d.id}`, title:`Entscheid: ${d.description || d.from.title}`, source:`Abhängigkeit ${d.id} (${d.fromUnit} → ${d.toUnit})`, since:d.identifiedAt,
+    id:`dep:${d.id}`, title:`Entscheid: ${d.description || d.from.title}`, source:`Abhängigkeit ${d.id} (${unitLabel(N.units, d.fromUnit)} → ${unitLabel(N.units, d.toUnit)})`, since:d.identifiedAt,
     instance: d.to.kind === 'unit' && d.to.tier === 1 ? 'GL' : 'EINHEIT', unitId: d.to.kind === 'unit' && d.to.tier === 1 ? 'GL' : d.toUnit, type:'sonstiges', context:{ dependencyId:d.id, itemId:d.fromId, unitId:d.fromUnit }, useCase:'UC4' }));
   N.A.list.filter(d => d.active && d.strategic && d.type !== 'benoetigt_entscheid' && !d.reasons.every(r => r.startsWith('Kapazität'))).forEach(d => push({
-    id:`strat:${d.id}`, title:`Priorisierung: ${d.fromUnit} braucht von ${d.toUnit} – ${d.description || d.from.title}`, source:`Strategische Abhängigkeit ${d.id}: ${d.reasons.join(', ')}`, since:d.escalatedAt || d.identifiedAt,
+    id:`strat:${d.id}`, title:`Priorisierung: ${unitLabel(N.units, d.fromUnit)} braucht von ${unitLabel(N.units, d.toUnit)} – ${d.description || d.from.title}`, source:`Strategische Abhängigkeit ${d.id}: ${d.reasons.join(', ')}`, since:d.escalatedAt || d.identifiedAt,
     ...(() => { const inst = requiredInstance(N.competence, 'priorisierung', 0, N.units.find(u => u.id === d.toUnit)); return { instance:inst, unitId: inst === 'EINHEIT' ? d.toUnit : 'GL' }; })(),
     type:'priorisierung', context:{ dependencyId:d.id, itemId:d.fromId, unitId:d.toUnit }, useCase:'UC4' }));
   // Kapazitätskonflikte

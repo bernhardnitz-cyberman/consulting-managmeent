@@ -23,12 +23,18 @@ describe('Rhythmus je Bereich', () => {
 });
 
 describe('Formate', () => {
-  it('Quartal, Portfolio- und Strategie-Quartal enthalten Ziele und Nein-Liste', () => {
+  it('Quartal, Portfolio- und Strategie-Quartal beurteilen Wegmarken und führen die Nein-Liste', () => {
     for (const f of ['quarterly', 'halfyear', 'annual']) {
       const views = FORMAT_FLOWS[f].map(s => s.view);
-      expect(views).toContain('quarterGoals');
+      expect(views).toContain('milestoneReview');
       expect(views).toContain('noList');
+      expect(views).not.toContain('quarterGoals');
     }
+  });
+  it('Jahresziele entstehen nur im Strategie-Quartal', () => {
+    expect(FORMAT_FLOWS.annual.map(s => s.view)).toContain('annualGoals');
+    expect(FORMAT_FLOWS.quarterly.map(s => s.view)).not.toContain('annualGoals');
+    expect(FORMAT_FLOWS.halfyear.map(s => s.view)).not.toContain('annualGoals');
   });
   it('Teilstrategie-Review und Gates sind nur im Expertenmodus', () => {
     const all = Object.values(FORMAT_FLOWS).flat();
