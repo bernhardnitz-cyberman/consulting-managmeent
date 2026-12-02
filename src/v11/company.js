@@ -16,6 +16,18 @@ const UNITS_BASE = [
   { id:'AD', name:'Administration',                       short:'Administration', kind:'querschnitt', level:2, lead:'LAD', targetPersons:1,  targetAutonomy:2 },
 ];
 
+// Weekly und Monthly je Bereich (1 = Montag … 5 = Freitag)
+const RHYTHM = {
+  GL:{ weeklyDay:1, weeklyTime:'08:00', monthlyDay:2, monthlyTime:'13:30' },
+  CO:{ weeklyDay:3, weeklyTime:'08:30', monthlyDay:2, monthlyTime:'09:00' },
+  UM:{ weeklyDay:1, weeklyTime:'09:00', monthlyDay:4, monthlyTime:'09:00' },
+  CK:{ weeklyDay:2, weeklyTime:'08:30', monthlyDay:3, monthlyTime:'14:00' },
+  EC:{ weeklyDay:4, weeklyTime:'08:00', monthlyDay:4, monthlyTime:'14:00' },
+  XC:{ weeklyDay:4, weeklyTime:'08:30', monthlyDay:5, monthlyTime:'09:00' },
+  RD:{ weeklyDay:2, weeklyTime:'09:00', monthlyDay:3, monthlyTime:'09:00' },
+  AD:{ weeklyDay:5, weeklyTime:'08:00', monthlyDay:5, monthlyTime:'10:00' },
+};
+
 const HEUTE_UNIT_STATE = {
   GL:{ status:'aktiv', autonomy:null }, CO:{ status:'aktiv', autonomy:1 }, UM:{ status:'aktiv', autonomy:1 },
   CK:{ status:'geplant', autonomy:null }, EC:{ status:'geplant', autonomy:null }, XC:{ status:'geplant', autonomy:null },
@@ -93,7 +105,7 @@ export const COMPANY_CAPABILITIES = [
 
 export function companyOrg(scenario = 'heute') {
   const state = scenario === 'in3jahren' ? IN3J_UNIT_STATE : HEUTE_UNIT_STATE;
-  const units = UNITS_BASE.map(u => ({ ...u, ...state[u.id] }));
+  const units = UNITS_BASE.map(u => ({ ...u, ...state[u.id], rhythm:{ ...RHYTHM[u.id] } }));
   if (scenario === 'in3jahren') {
     const leads = { CK:'LCK', EC:'LEC', XC:'LEC', RD:'LRD' };
     units.forEach(u => { if (leads[u.id]) u.lead = leads[u.id]; });

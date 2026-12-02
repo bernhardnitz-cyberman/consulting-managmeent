@@ -8,6 +8,7 @@ import { FORMAT_META, FORMAT_ORDER, normalizeCadence } from './cadence.js';
 import { DIRECTION_LABELS, kpiStatus } from './kpis.js';
 import { monthsOfQuarter, MONTH_NAMES, CONFIG, getTodayISO, isValidISO } from './config.js';
 import { SegTabs } from './ui.jsx';
+import { unitRhythm, WEEKDAY_LONG, DURATION } from './rhythm.js';
 import { SCENARIOS, getScenario } from './storage.js';
 import { DEFAULT_GATE_CRITERIA, DEFAULT_REVIEWERS, DEFAULT_PIPELINE_SETTINGS } from './pipeline.js';
 import { PipelineAdmin } from './PipelineViews.jsx';
@@ -69,7 +70,7 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
   const idErrors = dOrg.persons.map((p,i)=>!/^[A-Z][A-Z0-9]{1,3}$/.test(p.id)?"2–4 Zeichen, Grossbuchstaben oder Ziffern":ids.indexOf(p.id)!==i?'doppelt':null);
   const hfIds = dOrg.hfs.map(h=>h.id);
   const unitIds = dOrg.units.map(u=>u.id);
-  const unitErrors = dOrg.units.map((u,i)=>!/^[A-Z]{2,4}$/.test(u.id)?'2–4 Grossbuchstaben':unitIds.indexOf(u.id)!==i?'doppelt':null);
+  const unitErrors = dOrg.units.map((u,i)=>!/^[A-Z][A-Z0-9]{1,3}$/.test(u.id)?'2–4 Zeichen':unitIds.indexOf(u.id)!==i?'doppelt':null);
   const valid = idErrors.every(e=>!e) && unitErrors.every(e=>!e) && dOrg.units.some(u=>Number(u.level)===1) && dOrg.persons.length>0 && dOrg.hfs.length>0 && new Set(hfIds).size===hfIds.length;
   const annualCount = dCad.slots.filter(sl=>sl.type==='annual').length;
 
@@ -105,6 +106,18 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
           </div>
         ))}
       </div>
+      <H>Weekly und Monthly je Bereich</H>
+      <Hint>Weekly {DURATION.weekly}, Monthly {DURATION.monthly} am ersten gewählten Wochentag des Monats. Jeder Bereich legt seinen Tag selbst fest.</Hint>
+      <div style={{display:'grid',gridTemplateColumns:'minmax(160px,1.4fr) 120px 90px 120px 90px',gap:6,alignItems:'center',marginBottom:12}}>
+        <span style={{...s.caps,fontSize:9}}>Bereich</span><span style={{...s.caps,fontSize:9}}>Weekly</span><span style={{...s.caps,fontSize:9}}>Zeit</span><span style={{...s.caps,fontSize:9}}>Monthly</span><span style={{...s.caps,fontSize:9}}>Zeit</span>
+        {dOrg.units.map((u,i)=>{ const r = unitRhythm(u); const setR = (patch) => setUnit(i,{ rhythm:{ ...r, ...patch } }); return [
+          <span key={`${u.id}n`} style={{fontSize:12,fontWeight:600}}>{u.name}</span>,
+          <select key={`${u.id}wd`} aria-label={`Weekly ${u.name}`} style={{...inp,padding:'4px 6px'}} value={r.weeklyDay} onChange={e=>setR({weeklyDay:Number(e.target.value)})}>{[1,2,3,4,5].map(d=><option key={d} value={d}>{WEEKDAY_LONG[d]}</option>)}</select>,
+          <input key={`${u.id}wt`} type="time" style={{...inp,padding:'4px 6px'}} value={r.weeklyTime} onChange={e=>setR({weeklyTime:e.target.value})}/>,
+          <select key={`${u.id}md`} aria-label={`Monthly ${u.name}`} style={{...inp,padding:'4px 6px'}} value={r.monthlyDay} onChange={e=>setR({monthlyDay:Number(e.target.value)})}>{[1,2,3,4,5].map(d=><option key={d} value={d}>{WEEKDAY_LONG[d]}</option>)}</select>,
+          <input key={`${u.id}mt`} type="time" style={{...inp,padding:'4px 6px'}} value={r.monthlyTime} onChange={e=>setR({monthlyTime:e.target.value})}/>,
+        ]; })}
+      </div>
       {annualCount!==1&&<div style={{fontSize:11,color:C.coral,marginTop:6}}>Hinweis: {annualCount===0?'Kein':'Mehr als ein'} Strategie-Quartal geplant. Empfohlen ist genau einer.</div>}
       <H>Formate und Gremien</H>
       <Hint>Je Format ein frei benennbares Gremium. Reine Beschriftung: So lässt sich zeigen, dass ein bestehendes Gremium (z. B. «Strategiekreis» oder «Projektboard») einem Format entspricht.</Hint>
@@ -133,7 +146,7 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
           <div style={{width:70}}><input style={{...inp,padding:'5px 6px',fontWeight:700,borderColor:unitErrors[i]?C.coral:C.border}} disabled={used>0} value={u.id} onChange={e=>setUnit(i,{id:e.target.value.toUpperCase()})}/>{unitErrors[i]&&<div style={{fontSize:9,color:C.coral}}>{unitErrors[i]}</div>}</div>
           <input style={{...inp,width:220,padding:'5px 8px'}} value={u.name} onChange={e=>setUnit(i,{name:e.target.value})} placeholder="Name"/>
           <select style={{...inp,width:150,padding:'5px 6px'}} value={u.kind} onChange={e=>setUnit(i,{kind:e.target.value})}>{Object.entries(UNIT_KINDS).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
-          <select style={{...inp,width:70,padding:'5px 6px'}} value={u.level} onChange={e=>setUnit(i,{level:Number(e.target.value)})}><option value={1}>E1</option><option value={2}>E2</option></select>
+          <select style={{...inp,width:70,padding:'5px 6px'}} value={u.level} onChange={e=>setUnit(i,{level:Number(e.target.value)})}><option value={1}>Leitung</option><option value={2}>Bereich</option></select>
           <select style={{...inp,width:90,padding:'5px 6px'}} value={u.lead||''} onChange={e=>setUnit(i,{lead:e.target.value})}>{dOrg.persons.map(p=><option key={p.id} value={p.id}>{p.id}</option>)}</select>
           <input type="number" step="0.5" min="0" title="Kapazität FTE" style={{...inp,width:70,padding:'5px 6px',textAlign:'right'}} value={u.capacityFte??0} onChange={e=>setUnit(i,{capacityFte:Number(e.target.value)||0})}/><span style={{fontSize:10,color:C.textSoft}}>FTE</span>
           <button disabled={used>0} title={used>0?`${used} Verweise`:'entfernen'} onClick={()=>setOrg(o=>({...o,units:o.units.filter((_,j)=>j!==i)}))} style={{background:'none',border:`1px solid ${C.border}`,borderRadius:5,cursor:used>0?'not-allowed':'pointer',color:used>0?C.border:C.textSoft,padding:'2px 8px'}}>×</button>

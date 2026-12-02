@@ -78,7 +78,7 @@ export function daysUntil(today, date) { return Math.round((parseISO(date) - par
 // ══ VORBEREITUNG: PREP_CHECKS ════════════════════════════════════
 // P = { cards, initiatives, goals, teilstrategien, deps, decisions, ressorts, tsReviews, strategy, units, A, today, rules }
 const L2 = (P) => P.units.filter(u => u.level === 2);
-const item = (id, text, done, o = {}) => ({ id, text, status: done ? 'erledigt' : (o.critical ? 'kritisch' : 'offen'), critical: !!o.critical, ownerUnit: o.ownerUnit || 'GL', link: o.link || null, owner: o.owner || null });
+const item = (id, text, done, o = {}) => ({ id, text, status: done ? 'erledigt' : (o.critical ? 'kritisch' : 'offen'), critical: !!o.critical, ownerUnit: o.ownerUnit || 'GL', link: o.link || null, owner: o.owner || null, expert: !!o.expert });
 
 export function flaggedCapabilities(P) {
   const th = P.rules?.capThreshold || 2;
@@ -90,7 +90,12 @@ export function flaggedCapabilities(P) {
   });
 }
 
+// Ohne Expertenmodus entfallen Punkte zu Teilstrategien, Capabilities und Pipeline-Gates.
 export function PREP_CHECKS(format, P, ctx = {}) {
+  const all = prepChecksAll(format, P, ctx);
+  return P.expert === false ? all.filter(c => !c.expert) : all;
+}
+function prepChecksAll(format, P, ctx = {}) {
   const today = P.today;
   const event = ctx.event || {};
   if (format === 'annual') {
@@ -99,14 +104,14 @@ export function PREP_CHECKS(format, P, ctx = {}) {
     const capOpen = flaggedCapabilities(P).filter(c => !(P.strategy.capabilityTopics || []).includes(c.id));
     const as = P.strategy.assumptions || [];
     const env = P.strategy.environment || {};
-    const envFresh = ['regulierung', 'markt', 'technologie', 'eigentuemer'].every(k => (env[k] || '').trim()) && P.strategy.environmentUpdatedAt && P.strategy.environmentUpdatedAt >= addDays(event.date || today, -120);
+    const envFresh = ['markt', 'technologie', 'eigentuemer'].every(k => (env[k] || '').trim()) && P.strategy.environmentUpdatedAt && P.strategy.environmentUpdatedAt >= addDays(event.date || today, -120);
     return [
-      ...L2(P).map(u => item(`ts-${u.id}`, `Teilstrategie-Review ${u.name} abgeschlossen`, P.tsReviews.some(r => r.unitId === u.id && r.cycle === cycle && r.completedAt), { critical:true, ownerUnit:u.id, link:{ action:'tsreview', unitId:u.id, event:{ type:'tsreview', date:addDays(event.date || today, -TS_REVIEW_LEAD_DAYS), unitId:u.id, cycle } } })),
+      ...L2(P).map(u => item(`ts-${u.id}`, `Teilstrategie-Review ${u.name} abgeschlossen`, P.tsReviews.some(r => r.unitId === u.id && r.cycle === cycle && r.completedAt), { critical:true, expert:true, ownerUnit:u.id, link:{ action:'tsreview', unitId:u.id, event:{ type:'tsreview', date:addDays(event.date || today, -TS_REVIEW_LEAD_DAYS), unitId:u.id, cycle } } })),
       item('annahmen', 'Jede Annahme hat Status und Bearbeiter', as.length > 0 && as.every(a => a.status && a.owner), { link:{ view:'ausrichtung' } }),
       item('umfeld', 'Umfeld (Regulierung, Markt, Technologie, Eigentümer) aktualisiert', !!envFresh, { link:{ view:'ausrichtung' } }),
-      item('bilanz', 'Jahresbilanz je Handlungsfeld liegt vor und ist von den HF-Verantwortlichen bestätigt', (P.hfs || []).every(h => (P.strategy.hfConfirmed || {})[h.id]), { link:{ view:'ausrichtung', sub:'bilanz' } }),
+      item('bilanz', 'Jahresbilanz je Handlungsfeld liegt vor und ist von den HF-Verantwortlichen bestätigt', (P.hfs || []).every(h => (P.strategy.hfConfirmed || {})[h.id]), { expert:true, link:{ view:'ausrichtung', sub:'bilanz' } }),
       item('umsetzung', `Beschlüsse der letzten Reviews haben Umsetzungsstatus${overdue.length ? ` (${overdue.length} überfällig)` : ''}`, overdue.length === 0, { link:{ view:'beschluesse' } }),
-      item('capability', `Capability-Heatmap ohne ungeklärte Lücke${capOpen.length ? ` (${capOpen.map(c => c.name).join(', ')})` : ''}`, capOpen.length === 0, { link:{ view:'zusagen', sub:'capabilities' } }),
+      item('capability', `Capability-Heatmap ohne ungeklärte Lücke${capOpen.length ? ` (${capOpen.map(c => c.name).join(', ')})` : ''}`, capOpen.length === 0, { expert:true, link:{ view:'zusagen', sub:'capabilities' } }),
     ];
   }
   if (format === 'halfyear') {
@@ -117,12 +122,12 @@ export function PREP_CHECKS(format, P, ctx = {}) {
     return [
       item('ressorts', 'Bereichsberichte aller Bereiche für die Periode', missingRes.length === 0, { critical:true, link:{ view:'cockpit', sub:'ressorts' } }),
       item('portfolio', `Jedes aktive Vorhaben hat Aufgaben${noMn.length ? ` (${noMn.length} ohne)` : ''}`, noMn.length === 0, { link:{ view:'vorhaben' } }),
-      item('kapazitaet', 'Kapazität aller Bereiche erfasst', L2(P).every(u => u.capacityFte > 0), { link:{ view:'zusagen' } }),
+      item('kapazitaet', 'Kapazität aller Bereiche erfasst', L2(P).every(u => u.capacityFte > 0), { expert:true, link:{ view:'zusagen' } }),
       item('zusagen', 'Zusagen zwischen Bereichen haben Status und Fälligkeit', P.A.list.filter(d => d.active && d.crossUnit).every(d => d.neededBy || d.type === 'wirkt_auf'), { link:{ view:'zusagen' } }),
       item('umsetzung', `Umsetzungsstand der Beschlüsse aktuell${overdue.length ? ` (${overdue.length} überfällig)` : ''}`, overdue.length === 0, { link:{ view:'beschluesse' } }),
       ...pipelinePrep(P, ['G3', 'G5'], addDays(event.date || today, 45)),
-      item('balance', 'Portfolio-Balance der Pipeline berechnet und Explorationsbudget aktuell', (P.ventures || []).length > 0, { link:{ view:'pipeline', sub:'portfolio' } }),
-      item('ts', 'Teilstrategien verabschiedet', L2(P).every(u => P.teilstrategien.some(t => t.unitId === u.id && t.status === 'verabschiedet')), { link:{ view:'ausrichtung' } }),
+      item('balance', 'Portfolio-Balance der Pipeline berechnet und Explorationsbudget aktuell', (P.ventures || []).length > 0, { expert:true, link:{ view:'pipeline', sub:'portfolio' } }),
+      item('ts', 'Teilstrategien verabschiedet', L2(P).every(u => P.teilstrategien.some(t => t.unitId === u.id && t.status === 'verabschiedet')), { expert:true, link:{ view:'ausrichtung' } }),
     ];
   }
   if (format === 'quarterly') {
@@ -168,7 +173,7 @@ export function PREP_CHECKS(format, P, ctx = {}) {
     return [
       item('ressort', `Bereichsbericht ${uid ? 'des Bereichs' : 'aller Bereiche'} für die Periode`, scope.every(u => (P.ressorts[u.id]?.highlights || '').trim()), { critical:true, ownerUnit:uid || 'GL', link:{ view:'cockpit', sub:'ressorts' } }),
       item('abh', 'Abhängigkeiten nach aussen haben Fälligkeit', P.A.list.filter(d => d.active && d.crossUnit && (!uid || d.fromUnit === uid)).every(d => d.neededBy || d.type === 'wirkt_auf'), { ownerUnit:uid || 'GL', link:{ view:'zusagen' } }),
-      item('kapazitaet', 'Kapazität erfasst', scope.every(u => u.capacityFte > 0), { ownerUnit:uid || 'GL', link:{ view:'zusagen' } }),
+      item('kapazitaet', 'Kapazität erfasst', scope.every(u => u.capacityFte > 0), { expert:true, ownerUnit:uid || 'GL', link:{ view:'zusagen' } }),
       item('termine', 'Aufgaben haben Termin und Verantwortung', cards.every(c => c.dueDate && c.owner), { ownerUnit:uid || 'GL', link:{ view:'formate', sub:'monthly' } }),
     ];
   }
@@ -196,7 +201,7 @@ function pipelinePrep(P, gates, horizon) {
   return due.map(v => { const g = gateFor(v); const open = maturityChecks(v, g, pc).filter(c => !c.ok); const miss = missingReviewers(v, g, pc.reviewers);
     const score = Object.keys((v.scoreDraft || {})[g] || {}).length > 0;
     const why = [open.length ? `${open.length} Muss offen${miss.length ? `, Stellungnahme fehlt: ${miss.join(', ')}` : ''}` : '', score ? '' : 'Scorecard leer'].filter(Boolean).join('; ');
-    return item(`gate-${v.id}`, `${gateLabel(g, v)} ${v.title}: Gate-Unterlagen vollständig${why ? ` (${why})` : ''}`, open.length === 0 && score, { ownerUnit:v.ownerUnit, link:{ view:'pipeline', ventureId:v.id } }); });
+    return item(`gate-${v.id}`, `${gateLabel(g, v)} ${v.title}: Gate-Unterlagen vollständig${why ? ` (${why})` : ''}`, open.length === 0 && score, { expert:true, ownerUnit:v.ownerUnit, link:{ view:'pipeline', ventureId:v.id } }); });
 }
 
 // ══ SCHRITTFOLGEN: FORMAT_FLOWS ══════════════════════════════════
@@ -206,24 +211,28 @@ export const FORMAT_FLOWS = {
     S('prep', 'vorbereiten', null, 'Checkliste Gesamtstrategie prüfen', 'prep'),
     S('checkin', 'beurteilen', null, 'Check-in', 'checkin'),
     S('annahmen', 'beurteilen', 'UC3', 'Annahmen und Umfeld gemeinsam bewerten', 'assumptions'),
-    S('bilanz', 'beurteilen', 'UC1', 'Jahresbilanz je Handlungsfeld beurteilen', 'hfBilanz'),
-    S('tsreviews', 'beurteilen', 'UC1', 'Teilstrategie-Reviews der Bereiche würdigen', 'tsAppraisal'),
+    { ...S('bilanz', 'beurteilen', 'UC1', 'Jahresbilanz je Handlungsfeld beurteilen', 'hfBilanz'), expert:true },
+    { ...S('tsreviews', 'beurteilen', 'UC1', 'Teilstrategie-Reviews der Bereiche würdigen', 'tsAppraisal'), expert:true },
     S('abh', 'beurteilen', 'UC4', 'Abhängigkeiten zwischen Handlungsfeldern und Bereiche erkennen', 'deps'),
     S('portfolio', 'beurteilen', 'UC2', 'Portfolio grob priorisieren', 'portfolioPriority'),
     S('beschluesse', 'ableiten', 'UC5', 'Beschlüsse: Handlungsfelder, Ziele, Leitgedanke, Budgetanträge', 'decisions', 'decision'),
-    S('erwartungen', 'ableiten', 'UC6', 'Prüfaufträge und Erwartungen an Bereiche, Start Teilstrategie-Phase', 'expectations'),
+    { ...S('erwartungen', 'ableiten', 'UC6', 'Prüfaufträge und Erwartungen an Bereiche, Start Teilstrategie-Phase', 'expectations'), expert:true },
+    S('ziele', 'ableiten', null, 'Drei Ziele für das nächste Quartal', 'quarterGoals'),
+    S('nein', 'ableiten', null, 'Nein-Liste für das nächste Quartal', 'noList'),
     S('checkout', 'ableiten', null, 'Check-out, Session abschliessen', 'checkout'),
   ],
   halfyear: [
     S('prep', 'vorbereiten', null, 'Checkliste Portfolio, Kapazität, Zusagen, Umsetzungsstand', 'prep'),
     S('checkin', 'beurteilen', null, 'Check-in', 'checkin'),
-    S('ausrichtung', 'beurteilen', 'UC1', 'Ausrichtung prüfen: Lücken in der Zielkette', 'alignment'),
+    { ...S('ausrichtung', 'beurteilen', 'UC1', 'Ausrichtung prüfen: Lücken in der Zielkette', 'alignment'), expert:true },
     S('portfolio', 'beurteilen', 'UC2', 'Portfolio beurteilen: Fortschritt, Gate, Wirkung', 'portfolioReview'),
     S('zusagen', 'beurteilen', 'UC4', 'Zusagen und Kapazitätskonflikte beurteilen', 'capacity'),
-    S('balance', 'beurteilen', 'UC2', 'Portfolio-Balance der Pipeline: Ambition und Explorationsbudget', 'balance'),
-    S('gates', 'ableiten', 'UC5', 'Gates: G3 und G5', 'gates'),
+    { ...S('balance', 'beurteilen', 'UC2', 'Portfolio-Balance der Pipeline: Ambition und Explorationsbudget', 'balance'), expert:true },
+    { ...S('gates', 'ableiten', 'UC5', 'Gates: G3 und G5', 'gates'), expert:true },
     S('beschluesse', 'ableiten', 'UC5', 'Beschlüsse: weiter, beschleunigen, pausieren, stoppen; Kapazität zuteilen', 'decisions', 'decision'),
-    S('auftraege', 'ableiten', 'UC6', 'Aufträge, Zusagen, Bericht an den VR freigeben', 'auftraege'),
+    S('auftraege', 'ableiten', 'UC6', 'Aufträge, Zusagen, Bericht an den Verwaltungsrat freigeben', 'auftraege'),
+    S('ziele', 'ableiten', null, 'Drei Ziele für das nächste Quartal', 'quarterGoals'),
+    S('nein', 'ableiten', null, 'Nein-Liste für das nächste Quartal', 'noList'),
     S('checkout', 'ableiten', null, 'Check-out', 'checkout'),
   ],
   quarterly: [
@@ -231,8 +240,10 @@ export const FORMAT_FLOWS = {
     S('stand', 'beurteilen', 'UC2', 'Stand je Bereich, Guidance-Bedarf', 'unitStatus'),
     S('abh', 'beurteilen', 'UC4', 'Abhängigkeiten des Quartals erkennen', 'deps'),
     S('zusagen', 'ableiten', 'UC6', 'Zusagen vereinbaren, Guidance festhalten', 'agreements'),
-    S('gates', 'ableiten', 'UC5', 'Gates: G2 und G4, leichte Pfade zur Kenntnis', 'gates'),
+    { ...S('gates', 'ableiten', 'UC5', 'Gates: G2 und G4, leichte Pfade zur Kenntnis', 'gates'), expert:true },
     S('beschluesse', 'ableiten', 'UC5', 'Beschlüsse', 'decisions', 'decision'),
+    S('ziele', 'ableiten', null, 'Drei Ziele für das nächste Quartal', 'quarterGoals'),
+    S('nein', 'ableiten', null, 'Nein-Liste für das nächste Quartal', 'noList'),
     S('checkout', 'ableiten', null, 'Check-out', 'checkout'),
   ],
   tsreview: [
@@ -248,7 +259,7 @@ export const FORMAT_FLOWS = {
     S('stand', 'beurteilen', 'UC2', 'Stand der Aufgaben beurteilen', 'unitStatus'),
     S('abh', 'beurteilen', 'UC4', 'Was brauchen wir von anderen?', 'deps'),
     S('zusagen', 'ableiten', 'UC6', 'Zusagen vereinbaren', 'agreements'),
-    { ...S('gates', 'ableiten', 'UC5', 'Pipeline: Wiedervorlagen und Ad-hoc-Gates', 'gates'), glOnly:true },
+    { ...S('gates', 'ableiten', 'UC5', 'Pipeline: Wiedervorlagen und Ad-hoc-Gates', 'gates'), glOnly:true, expert:true },
     S('auftraege', 'ableiten', 'UC6', 'Aufträge festhalten', 'auftraege'),
     S('checkout', 'ableiten', null, 'Check-out', 'checkout'),
   ],

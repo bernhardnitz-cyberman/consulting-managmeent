@@ -13,8 +13,9 @@ import { PipelineView, VentureDetail, GateForm, PostLaunchBlock } from './v11/Pi
 import { applyGateDecision, gateLabel, GATE_DECISIONS, DEFAULT_GATE_CRITERIA, DEFAULT_REVIEWERS, DEFAULT_PIPELINE_SETTINGS } from './v11/pipeline.js';
 import { BoardCtx, parsePerspective, FOREGROUND } from './v11/ctx.js';
 import { DependencyDialog, ItemDepsSection, DepAgendaPanel, UnitView, RessortUnitCard, DecisionRegister, PerspectiveSelect, UnitChip, TierChip, UnitLoadPanel, DependencyMatrix } from './v11/LevelViews.jsx';
-import { nextWeekly, PREP_CHECKS, decisionNeeds, alignment as computeAlignment, normalizeDecision, nextFormat, cycleEvents, sessionKey, DEFAULT_COMPETENCE, hasLever, prepSummary, daysUntil, TS_REVIEW_LEAD_DAYS } from './v11/process.js';
-import { HeuteView, Page, ZieleListe, ZusagenListe, HorizontePage } from './v11/MainViews.jsx';
+import { PREP_CHECKS, decisionNeeds, alignment as computeAlignment, normalizeDecision, nextFormat, cycleEvents, sessionKey, DEFAULT_COMPETENCE, hasLever, prepSummary, daysUntil, TS_REVIEW_LEAD_DAYS } from './v11/process.js';
+import { HeuteView, Page, ZieleListe, ZusagenListe, HorizontePage, RhythmusKalender, QuarterHistory } from './v11/MainViews.jsx';
+import { nextWeeklyFor, nextMonthlyFor } from './v11/rhythm.js';
 import { SteuerungView, AusrichtungView, VorhabenView, ZusagenView, BeschluesseView, FormateView, GuidedRun, VorlageForm, AlignmentNumbers, UCChip } from './v11/ProcessViews.jsx';
 import { normalizeKpis, kpiStatus, kpiDelta, kpiTargetLabel, fmtNum } from './v11/kpis.js';
 import { DEFAULT_CADENCE, FORMAT_META, FORMAT_ORDER, normalizeCadence, formatTitle, replacedBy, nextEvent, planningYear } from './v11/cadence.js';
@@ -1366,7 +1367,8 @@ export default function App() {
   // Abhängigkeiten analysieren (abgeleitete Attribute und Propagation, zur Laufzeit)
   const pipelineSettings = { ...DEFAULT_PIPELINE_SETTINGS, ...(admin.pipeline || {}) };
   const pipeCtx = { deps, criteria: pipelineSettings.criteria || DEFAULT_GATE_CRITERIA, reviewers: pipelineSettings.reviewers || DEFAULT_REVIEWERS };
-  const S = { cards, initiatives, ventures, goals, teilstrategien, deps, units:UNITS, hfs:HFS, today:todayISO, settings:{ riskDays:rules.riskDays, staleWeeks:rules.staleWeeks, capPeriod:rules.capPeriod } };
+  const activeUnits = UNITS.filter(u => u.status !== 'geplant');
+  const S = { cards, initiatives, ventures, goals, teilstrategien, deps, units:activeUnits, hfs:HFS, today:todayISO, settings:{ riskDays:rules.riskDays, staleWeeks:rules.staleWeeks, capPeriod:rules.capPeriod } };
   const A = analyze(S);
 
   // Perspektive (Filter, keine Berechtigung)
@@ -1380,12 +1382,12 @@ export default function App() {
   const setPerspective = (p) => { setPerspectiveRaw(p); const pp = parsePerspective(p); if (pp.unitId) setUnitTab(pp.unitId); setSubNav({}); setView('heute'); };
 
   // ── Prozess-Steuerung (Paket F) ──
-  const P = { cards, initiatives, ventures, pipeline:pipeCtx, goals, teilstrategien, deps, decisions, ressorts, tsReviews, strategy, units:UNITS, hfs:HFS, capabilities:CAPABILITIES, today:todayISO, rules, A, kpis };
+  const P = { expert, cards, initiatives, ventures, pipeline:pipeCtx, goals, teilstrategien, deps, decisions, ressorts, tsReviews, strategy, units:activeUnits, hfs:HFS, capabilities:CAPABILITIES, today:todayISO, rules, A, kpis };
   const prepFor = (format, event, unitId, extra = {}) => PREP_CHECKS(format, P, { event, unitId, ...extra });
   const needs = decisionNeeds({ ...P, capPeriod:rules.capPeriod, agendaItems, competence }).filter(n => expert || !n.id.startsWith('kpi:'));
   const needsForPersp = (persp.mode === 'gl' || (persp.mode === 'person' && persp.isGl)) ? needs.filter(n => ['GL', 'CEO', 'VR'].includes(n.instance)) : persp.mode === 'unit' ? needs.filter(n => n.unitId === persp.unitId || n.context?.unitId === persp.unitId) : [];
   const alignmentData = computeAlignment(P);
-  const unitIdsL2 = unitsL2().map(u => u.id);
+  const unitIdsL2 = expert ? unitsL2().filter(u => u.status !== 'geplant').map(u => u.id) : [];
   const openRun = (e) => {
     if (!e) return;
     const u = e.unitId || ((e.type === 'monthly' || e.type === 'weekly') ? persp.unitId : null);
@@ -1403,14 +1405,24 @@ export default function App() {
   };
   const nextOfType = (type, unitId) => cycleEvents(cadence, todayISO, 13, unitIdsL2).find(e => e.type === type && e.date >= todayISO && (!unitId || !e.unitId || e.unitId === unitId));
   const startModeration = (type) => { const e = nextOfType(type, persp.unitId) || (type === 'weekly' ? nextFormat(cadence, todayISO, { mode:'op', unitId:persp.unitId }, unitIdsL2) : null); if (e) openRun({ ...e, unitId: e.unitId || persp.unitId }); };
-  const navigate = (link) => {
-    if (!link) return;
+  // Verweise aus v10 (Ansicht, Unterseite) auf die fünf Ansichten abbilden
+  const LEGACY = { steuerung:['rhythmus', expert ? 'steuerung' : 'kalender'], ausrichtung:['ziele', expert ? 'ausrichtung' : 'ziele'], vorhaben:['arbeit','vorhaben'], pipeline:['ziele','optionen'],
+    zusagen:['absprachen', expert ? 'matrix' : 'zusagen'], beschluesse:['absprachen','beschluesse'], formate:['rhythmus','kalender'], cockpit:['ziele','kennzahlen'], history:['rhythmus','verlauf'] };
+  const navigate = (raw) => {
+    if (!raw) return;
+    let link = raw;
+    if (LEGACY[raw.view]) {
+      const [v, sub] = LEGACY[raw.view];
+      if (raw.view === 'cockpit' && raw.sub) setSubNav(x => ({ ...x, cockpit: raw.sub }));
+      if (raw.view === 'zusagen' && raw.sub) setSubNav(x => ({ ...x, zusagen: raw.sub }));
+      if (raw.view === 'formate' && raw.sub) { link = { ...raw, view:'arbeit', sub: raw.sub === 'weekly' ? (expert ? 'woche' : 'aufgaben') : (expert ? 'monat' : 'aufgaben') }; }
+      else link = { ...raw, view:v, sub };
+    }
     if (link.action === 'tsreview') { openRun(link.event); return; }
     setRun(null); setModal(null);
     if (link.unitId) setUnitTab(link.unitId);
-    if (link.ventureId) { setView('pipeline'); setModal({ type:'venture', ventureId:link.ventureId }); return; }
+    if (link.ventureId) { setSubNav(x => ({ ...x, ziele:'optionen' })); setView('ziele'); setModal({ type:'venture', ventureId:link.ventureId }); return; }
     if (link.sub) setSubNav(x => ({ ...x, [link.view]: link.sub }));
-    if (link.view === 'ausrichtung' && link.unitId) setSubNav(x => ({ ...x, ausrichtung:'teilstrategien' }));
     setView(link.view);
   };
   const putOnAgenda = (n) => {
@@ -1503,11 +1515,14 @@ export default function App() {
   const qGoals = goals.filter(g => g.quarter === quarterLabel(todayISO));
   const nextMeeting = (() => {
     const uid = persp.unitId || (persp.mode === 'person' && !persp.isGl ? persp.unitId : null);
-    if (persp.mode === 'unit' || (persp.mode === 'person' && !persp.isGl)) {
-      const d = nextWeekly(todayISO); return { type:'weekly', date:d, unitId:uid, title:`${formatTitle('weekly')} ${uid ? unit(uid).name : ''}`.trim() };
+    const own = (u) => { const w = nextWeeklyFor(u, todayISO), m = nextMonthlyFor(u, todayISO); return m < w ? { type:'monthly', date:m } : { type:'weekly', date:w }; };
+    if (uid && (persp.mode === 'unit' || (persp.mode === 'person' && !persp.isGl))) {
+      const e = own(unit(uid)); return { ...e, unitId:uid, title:`${formatTitle(e.type)} ${unit(uid).name}` };
     }
-    const e = cycleEvents(cadence, todayISO, 13, unitIdsL2).find(x => x.date >= todayISO && !x.unitId && ['quarterly','halfyear','annual','monthly'].includes(x.type));
-    return e ? { ...e, title:`${formatTitle(e.type)} der Leitung` } : null;
+    const big = cycleEvents(cadence, todayISO, 13, []).find(x => x.date >= todayISO && ['quarterly','halfyear','annual'].includes(x.type));
+    const gl = own(unit(glUnitId()));
+    const e = big && big.date <= gl.date ? big : { ...gl, unitId:glUnitId() };
+    return { ...e, title:`${formatTitle(e.type)} der Leitung` };
   })();
   const tabs = [
     { id:'heute',      label:'☀️ Heute',      sub:'Was ist für mich dran?' },
@@ -1587,10 +1602,10 @@ export default function App() {
         {subOf('absprachen')==='matrix'&&<ZusagenView key={JSON.stringify(subNav.zusagen||'')}/>}
       </Page>}
       {curView==='rhythmus'&&<Page icon="🗓" title="Rhythmus" question="Wann treffen wir uns, was haben wir beschlossen?" tabs={SUBS.rhythmus} sub={subOf('rhythmus')} setSub={setSubOf('rhythmus')}>
-        {subOf('rhythmus')==='kalender'&&<FormateView key={JSON.stringify(subNav.formate||'')} renderWorkView={renderWorkView}/>}
-        {subOf('rhythmus')==='verlauf'&&<HistoryView cards={visCards} sessions={sessions} scores={scores} initiatives={visInis} reviews={reviews} quarterNo={quarterNo} goals={goals} decisions={decisions}/>}
+        {subOf('rhythmus')==='kalender'&&<RhythmusKalender/>}
+        {subOf('rhythmus')==='verlauf'&&<><QuarterHistory/>{expert&&<HistoryView cards={visCards} sessions={sessions} scores={scores} initiatives={visInis} reviews={reviews}/>}</>}
         {subOf('rhythmus')==='steuerung'&&<SteuerungView/>}
-        {subOf('rhythmus')==='formate'&&<FormateView renderWorkView={renderWorkView}/>}
+        {subOf('rhythmus')==='formate'&&<FormateView key={JSON.stringify(subNav.formate||'')} renderWorkView={renderWorkView}/>}
       </Page>}
 
       {runSession&&<GuidedRun key={runSession.id}/>}

@@ -8,6 +8,7 @@ import { initiativeProgress, hfProgress, goalProgress } from './rollup.js';
 import { unitLoad, periodKey, pruefauftraege, DEP_TYPES } from './deps.js';
 import { USE_CASES, PHASE_LABEL, phaseLabel, FORMAT_FLOWS, prepSummary, cycleEvents, nextFormat, daysUntil, sessionKey, sessionOutputs,
   INSTANCES, INSTANCE_LABEL, DECISION_TYPES, checkCompetence, SESSION_INSTANCE, TSREVIEW_META, TS_PHASE_DAYS } from './process.js';
+import { QuarterGoalsStep, NoListStep } from './MainViews.jsx';
 import { useBoard } from './ctx.js';
 import { Panel, SegTabs, ProgressBar, PersonAvatar, IniStatusBadge } from './ui.jsx';
 import { UnitChip, DependencyMatrix, DepAgendaPanel, UnitLoadPanel, CapacityConflicts, CapabilityHeatmap, DepList, TeilstrategienOverview, UnitView, useOpenItem } from './LevelViews.jsx';
@@ -511,7 +512,7 @@ export function GuidedRun() {
   const B = useBoard();
   const run = B.run;
   const session = B.sessions.find(x => x.id === run.sessionId);
-  const flow = FORMAT_FLOWS[session.type].filter(st => !(st.glOnly && session.unitId));
+  const flow = FORMAT_FLOWS[session.type].filter(st => !(st.glOnly && session.unitId) && !(st.expert && !B.expert));
   const [idx, setIdx] = useState(() => Math.max(0, flow.findIndex(st => !(session.completedSteps || []).includes(st.id))));
   const step = flow[idx];
   const checks = B.prepFor(session.type, { date:session.date, type:session.type, cycle:session.cycle }, session.unitId, { ventureId:session.ventureId, gateId:session.gateId });
@@ -573,6 +574,8 @@ function StepView({ step, session, checks, upS, outputs }) {
   const upAR = (fn) => B.setAnnualReviews(p => p.map(r => r.sessionId === session.id ? { ...r, ...fn(r) } : r));
   const upTR = (fn) => B.setTsReviews(p => p.map(r => r.sessionId === session.id ? { ...r, ...fn(r) } : r));
   const uid = session.unitId;
+  if (v === 'quarterGoals') return <QuarterGoalsStep session={session}/>;
+  if (v === 'noList') return <NoListStep session={session}/>;
   if (v === 'prep') return <Panel title="Vorbereiten" sub="Beurteilt wird nur, was vorbereitet ist. Kritische Punkte sperren die Phase Beurteilen."><PrepChecklist checks={checks} overrides={session.overrides||[]} onOverride={(id)=>upS(x=>({overrides:[...(x.overrides||[]),{checkId:id,text:checks.find(c=>c.id===id)?.text,at:B.todayISO,by:B.persp.mode==='unit'?uid:'GL'}]}))}/></Panel>;
   if (v === 'checkin') return <Panel title="Check-in" sub="Mit welcher Erwartung sind wir hier? Was muss am Ende geklärt sein?"><button onClick={()=>B.setModal({type:'scoreInput',sessionType:session.type})} style={s.btn(C.teal)}>Ziel-Abfrage zum Leitgedanken erfassen</button></Panel>;
   if (v === 'assumptions') return <>
