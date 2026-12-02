@@ -41,7 +41,13 @@ Reihenfolge wie im Briefing. Je Paket ein Commit, `npm run lint`, `npm test`, `n
 
 1. **Branch:** Die Sitzung erlaubt nur den Branch `claude/cool-clarke-qqtm2f`. Er ersetzt `claude/v11-live` aus dem Briefing.
 2. **Tests:** Die Tests in `src/v10` bleiben unverändert und laufen weiter (sie prüfen dieselbe Logik mit der Energie-Demo). `src/v11` erhält eigene Tests mit der Live-Consulting-Demo.
-3. **KPI-Verantwortung:** `kpi.owner` ist in v11 ein Bereich, nicht mehr eine Person.
+3. **KPI-Verantwortung:** `kpi.owner` ist in v11 ein Bereich (oder `alle`), nicht mehr eine Person. `laterOwner` setzt im Szenario «In 3 Jahren» den späteren Bereich (Exclusive Circle, Forschung und Entwicklung).
+4. **Tests (Paket B):** Die aus v10 kopierten Testdateien in `src/v11` prüften die Energie-Demo und sind entfernt. Dieselbe Logik prüfen die unveränderten v10-Tests. v11 hat eigene Tests (`logic-v11-*.test.js`).
+5. **R&D:** Der Bereich heisst in der Oberfläche «Forschung und Entwicklung» (Kurzname «Entwicklung»), weil das Briefing Abkürzungen ausschliesst. Die technische Kennung bleibt `RD`.
+6. **Stichtag:** `CONFIG.today` ist `null`, die Demo läuft relativ zum echten Datum. Ein Demo-Datum im Admin gilt je Szenario.
+7. **Personen ohne Namen:** Personen haben eine technische Kennung (z. B. `B3`), einen Anzeigenamen nach Rolle («Beratung 3») und einen Kurztext für den Kreis. Mehrfachzugehörigkeit (`unitIds` mit Anteil) ist in den Demodaten schon angelegt (heute: Beratung 6 mit 80 % Change und 20 % Umsetzung), die Logik folgt in Paket G.
+8. **Exclusive Circle in drei Jahren:** Keine eigenen Personen. Er wird von Leitung Coaching (40 %) und Coaching 1 (30 %) getragen. So ergeben sich genau 38 Personen.
+9. **Zusage aus dem Blocker:** Der Blocker «Kunde C will nur mit dem CEO sprechen» trägt einen Vorschlag für die Zusage (CEO, «Zweite Bezugsperson bei Kunde C einführen», Monatsende). Die Zusage selbst entsteht erst in der Vorführung durch die Umwandlung, sonst gäbe es sie doppelt.
 
 ## 4. Offene Punkte für den Auftraggeber
 

@@ -8,7 +8,8 @@ import { MONTH_SHORT, fiscalStartMonth, fiscalYearOf, monthOf, formatShort, CONF
 // ══ KLEINE BAUSTEINE ═════════════════════════════════════════════
 export function PersonAvatar({ id, size = 26 }) {
   const p = person(id);
-  return <div title={`${p.id} · ${p.role}`} style={{width:size,height:size,borderRadius:'50%',background:p.color,display:'flex',alignItems:'center',justifyContent:'center',color:'white',fontSize:size*(id&&id.length>2?.3:.38),fontWeight:700,flexShrink:0}}>{id}</div>;
+  const txt = p.short || id;
+  return <div title={p.name || p.role} style={{width:size,height:size,borderRadius:'50%',background:p.color,display:'flex',alignItems:'center',justifyContent:'center',color:'white',fontSize:size*(txt&&txt.length>2?.3:.38),fontWeight:700,flexShrink:0}}>{txt}</div>;
 }
 
 export function PrioTag({ prio }) {

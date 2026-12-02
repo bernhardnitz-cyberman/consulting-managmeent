@@ -51,7 +51,7 @@ const BASE = {
         moderation:'Welche Handlungsfelder bedingen einander? Für jede strategische Abhängigkeit (Typ «wirkt auf» oder «benötigt Ressource») einen Eintrag erfassen. Daraus entstehen Prüfaufträge in den Teilstrategien der betroffenen Einheiten. Danach die hereingetragenen E1-Abhängigkeiten durchgehen.',
         hinweis:'Abhängigkeiten zwischen Handlungsfeldern sind der häufigste Grund, warum Teilstrategien nicht zusammenpassen.', actions:[{ type:'deps' }, { type:'view:deps' }] },
       { id:'a10', tag:'Tag 2', title:'Übergabe an den Budgetprozess', duration:30,
-        moderation:'Liste der strategisch begründeten Budgetanträge je Handlungsfeld festhalten. Hinweis an alle: Die Tarife für das Folgejahr sind bereits publiziert (bis 31. August); diese Strategie wirkt auf das Budget des Folgejahres und auf die Tarife frühestens im übernächsten Jahr.',
+        moderation:'Liste der strategisch begründeten Budgetanträge je Handlungsfeld festhalten.',
         hinweis:'Strategie steuert das Budget, nicht umgekehrt.', actions:[{ type:'view:year' }] },
       { id:'a11', tag:'Tag 2', title:'⭐ Check-out-Score', duration:20,
         moderation:'«Wie zufrieden bin ich mit dem Ergebnis dieser Klausur?» 1 bis 10, kurze Begründung. Erwartungen vom Check-in abgleichen. Abschluss durch {mod}.',

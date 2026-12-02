@@ -1,461 +1,406 @@
 import { addDays, addMonths, monthKey, quarterLabel, makeISO, CONFIG, quarterOf, monthsOfQuarter, monthOf, yearOf } from './config.js';
 import { DEFAULT_CADENCE, lastEvents, nextEvent, periodOfEvent, planningYear, portfolioReviewTypes } from './cadence.js';
-import { normalizeDecision, TS_REVIEW_LEAD_DAYS } from './process.js';
+import { normalizeDecision } from './process.js';
+import { companyOrg } from './company.js';
+import { kpisFor } from './kpis.js';
 
-// ══ BEISPIELDATEN «Energie Musterregion AG» ══════════════════════
-// Fiktiv und anonymisiert. Alle Daten relativ zum Stichtag, keine festen Jahreszahlen.
-// Wird nur beim ersten Laden (oder nach «Demo zurücksetzen») verwendet.
-
-const ALL_TRUE = { understood:true, documented:true, decision:true, delegation:true, nextSteps:true, risks:true, communication:true };
-const qAll = (ids) => Object.fromEntries(ids.map(id => [id, { ...ALL_TRUE }]));
-
-function buildBase(T, cadence = DEFAULT_CADENCE) {
-  const d = (n) => addDays(T, n);
-  const m = (n) => monthKey(addMonths(T, n));
-  const PY = planningYear(cadence, T);
-  const persons = ['CEO', 'NE', 'EP', 'MK', 'FD'];
-
-  // ── Jahresstrategie (Planungsjahr) ──
-  const goals = [
-    { id:'g1',  hf:'HF1', text:'Netzentwicklungsplan 2030 vom Verwaltungsrat verabschiedet', kpiId:'netzinv',    target:'Investitionen 90–105 % vom Plan', status:'auf-kurs' },
-    { id:'g2',  hf:'HF1', text:'Smart-Meter-Quote auf Kurs zur gesetzlichen Vorgabe (80 %)',  kpiId:'smartmeter', target:'≥ 65 % Ende Planungsjahr',      status:'gefaehrdet' },
-    { id:'g3',  hf:'HF1', text:'Versorgungsqualität halten',                                  kpiId:'saidi',      target:'SAIDI ≤ 15 Min.',               status:'auf-kurs' },
-    { id:'g4',  hf:'HF2', text:'Zubau erneuerbare Leistung auf Gemeindeliegenschaften',        kpiId:'zubau',      target:'≥ 5 MW',                       status:'gefaehrdet' },
-    { id:'g5',  hf:'HF2', text:'Grundsatzentscheid Wärmeverbund Zentrum gefällt',              kpiId:'',           target:'Entscheid VR',                 status:'offen' },
-    { id:'g6',  hf:'HF3', text:'LEG-Produkt mit drei Pilotgemeinschaften im Markt',            kpiId:'kunden',     target:'3 Verträge',                   status:'auf-kurs' },
-    { id:'g7',  hf:'HF3', text:'Szenarioplan Marktöffnung liegt GL und VR vor',                kpiId:'',           target:'Bericht an VR',                status:'auf-kurs' },
-    { id:'g8',  hf:'HF4', text:'Effizienzziel für Stromlieferanten erfüllt',                   kpiId:'effizienz',  target:'100 % Jahresziel',             status:'gefaehrdet' },
-    { id:'g9',  hf:'HF4', text:'Beschaffung Grundversorgung Folgejahr abgesichert',            kpiId:'beschaffung',target:'≥ 90 % bis Tarifkalkulation',  status:'auf-kurs' },
-    { id:'g10', hf:'HF5', text:'Cyber-Resilienz der Netzleitstelle nachgewiesen',              kpiId:'cyber',      target:'0 kritische Vorfälle, Übung bestanden', status:'auf-kurs' },
-    { id:'g11', hf:'HF5', text:'Fachkräftelücke Technik verkleinert',                          kpiId:'fachstellen',target:'≤ 2 offene Stellen > 90 Tage', status:'gefaehrdet' },
-  ];
-
-  const initiatives = [
-    { id:'ini1',  hf:'HF1', goalId:'g1',  title:'Netzentwicklungsplan 2030 aktualisieren',               owner:'NE',  status:'aktiv',    from:m(-8),  to:m(4),  budget:180,  desc:'Netzplanung auf dezentrale Einspeisung, Wärmepumpen und E-Mobilität ausrichten.', ergebnis:'Vom VR verabschiedeter Netzentwicklungsplan mit Investitionspfad' },
-    { id:'ini2',  hf:'HF1', goalId:'g2',  title:'Smart-Meter-Rollout Etappe 3',                          owner:'NE',  status:'aktiv',    from:m(-10), to:m(12), budget:2400, desc:'Rollout in den verbleibenden Netzgebieten, Datenqualität sichern.', ergebnis:'Gesetzliche Zielquote erreichbar' },
-    { id:'ini3',  hf:'HF2', goalId:'g4',  title:'PV-Ausbau auf Gemeindeliegenschaften',                  owner:'EP',  status:'aktiv',    from:m(-6),  to:m(10), budget:1200, desc:'Dachflächen der Eigentümergemeinden systematisch erschliessen.', ergebnis:'Ausbauprogramm mit Etappen und Finanzierung' },
-    { id:'ini4',  hf:'HF2', goalId:'g5',  title:'Wärmeverbund Zentrum: Machbarkeit',                     owner:'EP',  status:'geplant',  from:m(1),   to:m(7),  budget:150,  desc:'Wärmebedarf, Quellen und Wirtschaftlichkeit klären.', ergebnis:'Entscheidungsgrundlage für den VR' },
-    { id:'ini5',  hf:'HF3', goalId:'g6',  title:'Produkt für lokale Elektrizitätsgemeinschaften entwickeln', owner:'MK', status:'aktiv', from:m(-4),  to:m(6),  budget:220,  desc:'Angebot für LEG: Messung, Abrechnung, Beratung.', ergebnis:'Marktreifes Produkt mit Pilotkunden' },
-    { id:'ini6',  hf:'HF3', goalId:'g7',  title:'Szenarien Marktöffnung: Auswirkungen auf Grundversorgung', owner:'CEO', status:'aktiv', from:m(-3),  to:m(5),  budget:60,   desc:'Szenarien zum Stromabkommen Schweiz–EU (offen, kein Beschluss) und deren Wirkung auf Kundenbasis und Ertrag.', ergebnis:'Szenarioplan mit Frühindikatoren' },
-    { id:'ini7',  hf:'HF4', goalId:'g8',  title:'Effizienzziel Stromlieferanten erfüllen',               owner:'MK',  status:'aktiv',    from:m(-9),  to:m(3),  budget:350,  desc:'Massnahmenportfolio und Nachweise für das gesetzliche Effizienzziel.', ergebnis:'Zielerreichung mit Nachweisen' },
-    { id:'ini10', hf:'HF4', goalId:'g9',  title:'Beschaffungsstrategie Grundversorgung',                  owner:'EP',  status:'aktiv',    from:m(-7),  to:m(2),  budget:40,   desc:'Tranchenbeschaffung und Risikolimiten für die Grundversorgung.', ergebnis:'Abgesicherte Beschaffung Folgejahr' },
-    { id:'ini11', hf:'HF4', goalId:'',    title:'Eigentümerstrategie weiterentwickeln',                   owner:'CEO', status:'aktiv',    from:m(-2),  to:m(6),  budget:30,   desc:'Erwartungen der Gemeinden und des Kantons klären und dokumentieren.', ergebnis:'Aktualisierte Eigentümerstrategie' },
-    { id:'ini8',  hf:'HF5', goalId:'g10', title:'Cyber-Resilienz Netzleitstelle',                         owner:'FD',  status:'aktiv',    from:m(-8),  to:m(4),  budget:480,  desc:'Segmentierung, Überwachung und Krisenorganisation für die kritische Infrastruktur.', ergebnis:'Geprüfte Resilienz, bestandene Krisenübung' },
-    { id:'ini9',  hf:'HF5', goalId:'g11', title:'Fachkräfte sichern: Arbeitgeberprofil Technik',          owner:'CEO', status:'pausiert', from:m(-5),  to:m(7),  budget:90,   desc:'Arbeitgeberauftritt für Netzelektrikerinnen und Netzelektriker, Lernende und Quereinsteigende.', ergebnis:'Kampagne und Rekrutierungsprozess' },
-  ].map(i => ({ ...i, created: addDays(`${i.from}-01`, 0), completed:null }));
-
-  const akt = (id, title, owner, col, effort = 1) => ({ id, title, owner, col, effort });
-  const card = (o) => ({ qChecks:{}, retro:null, log:[{ date:o.created, action:'Erstellt', by:o.owner }], completed:null, ...o });
-
-  const cards = [
-    card({ id:'c1', title:'Netzentwicklungsplan: Lastflussanalyse PV-Szenarien', hf:'HF1', initiativeId:'ini1', owner:'NE', prio:'wichtig', swimlane:'gemeinsam', col:'bearbeitung', effort:4, created:d(-40),
-      desc:'Drei Ausbauszenarien für PV und Wärmepumpen im Netzmodell rechnen',
-      aktivitaeten:[akt('a1','Szenarien mit EP abstimmen','NE','done',0.5), akt('a2','Lastfluss Netzebene 5 und 7 rechnen','NE','in-arbeit',2), akt('a3','Engpässe priorisieren','NE','offen',1), akt('a4','Investitionsbedarf grob schätzen','FD','offen',0.5)] }),
-    card({ id:'c2', title:'PV-Anschlussgesuche: Bearbeitungsprozess vereinfachen', hf:'HF1', initiativeId:'ini1', owner:'NE', prio:'wichtig', swimlane:'bereichsspezifisch', col:'analyse', effort:3, created:d(-12),
-      desc:'Durchlaufzeit von Anschlussgesuchen halbieren, Netzanschluss-Engpass entschärfen',
-      aktivitaeten:[akt('a5','Rückstau und Durchlaufzeiten auswerten','NE','in-arbeit',1), akt('a6','Standardfälle für Schnellverfahren definieren','NE','offen',1), akt('a7','Online-Formular mit MK abstimmen','MK','offen',0.5)] }),
-    card({ id:'c3', title:'Smart Meter: Ausschreibung Montagepartner Etappe 3', hf:'HF1', initiativeId:'ini2', owner:'NE', prio:'wichtig', swimlane:'bereichsspezifisch', col:'geplant', effort:2, created:d(-20),
-      desc:'Montagekapazität für die Etappe 3 sichern',
-      aktivitaeten:[akt('a8','Leistungsverzeichnis erstellen','NE','offen',1), akt('a9','Beschaffungsrecht prüfen','FD','offen',0.5)] }),
-    card({ id:'c4', title:'Winterversorgung: Notfallkonzept Strommangellage aktualisieren', hf:'HF1', initiativeId:'ini1', owner:'NE', prio:'wichtig', swimlane:'gemeinsam', col:'qualitaet', effort:2, created:d(-50),
-      desc:'Abschaltpläne, Kommunikation und Kontingentierung vor dem Winter überprüfen',
-      aktivitaeten:[akt('a10','Abschaltpläne mit Netzleitstelle prüfen','NE','done',1), akt('a11','Kommunikationsmittel aktualisieren','MK','done',0.5)],
-      qChecks:{ CEO:{ ...ALL_TRUE, communication:false }, NE:{ ...ALL_TRUE }, EP:{ understood:true, documented:true }, MK:{ understood:true }, FD:{} } }),
-    card({ id:'c5', title:'Dachflächenpotenzial Gemeindeliegenschaften erheben', hf:'HF2', initiativeId:'ini3', owner:'EP', prio:'wichtig', swimlane:'bereichsspezifisch', col:'done', effort:3, created:d(-90), completed:d(-30),
-      desc:'Potenzial auf 46 Gemeindedächern bewertet',
-      aktivitaeten:[akt('a12','Solarkataster auswerten','EP','done',1), akt('a13','Statik-Vorabklärung','EP','done',1), akt('a14','Priorisierung mit Gemeinden','CEO','done',1)],
-      qChecks: qAll(persons),
-      retro:{ gut:'Gute Datenbasis aus dem Solarkataster', schlecht:'Statik-Unterlagen der Gemeinden lückenhaft', anders:'Gemeinden früher einbeziehen', beschluesse:'Etappe 1 mit 8 Objekten starten', actions:'Finanzierungsmodell mit FD ausarbeiten', date:d(-30) } }),
-    card({ id:'c17', title:'PV Gemeindeliegenschaften Etappe 1: Anlagen ausschreiben', hf:'HF2', initiativeId:'ini3', owner:'EP', prio:'mittel', swimlane:'bereichsspezifisch', col:'bearbeitung', effort:2, created:d(-22),
-      desc:'Ausschreibung für die ersten acht Dachanlagen',
-      aktivitaeten:[akt('a40','Leistungsbeschrieb erstellen','EP','done',1), akt('a41','Netzanschluss mit NE klären','NE','in-arbeit',0.5)] }),
-    card({ id:'c6', title:'Wärmeverbund: Wärmebedarfsanalyse Zentrum', hf:'HF2', initiativeId:'ini4', owner:'EP', prio:'mittel', swimlane:'bereichsspezifisch', col:'analyse', effort:2, created:d(-5),
-      desc:'Wärmebedarf und mögliche Ankerkunden im Zentrum erheben',
-      aktivitaeten:[akt('a15','Gebäudedaten anfordern','EP','offen',0.5), akt('a16','Ankerkunden ansprechen','MK','offen',1)] }),
-    card({ id:'c7', title:'Beschaffung Folgejahr: letzte Tranche Grundversorgung platzieren', hf:'HF4', initiativeId:'ini10', owner:'EP', prio:'wichtig', swimlane:'ceo', col:'qualitaet', effort:2, created:d(-25),
-      desc:'Restmenge für die Grundversorgung absichern, Entscheid beim CEO',
-      aktivitaeten:[akt('a17','Marktpreise und Risikolimiten prüfen','EP','done',0.5), akt('a18','Antrag an CEO','EP','done',0.5)],
-      qChecks:{ CEO:{ understood:true, decision:true }, EP:{ ...ALL_TRUE }, NE:{}, MK:{}, FD:{ understood:true, risks:true } } }),
-    card({ id:'c8', title:'LEG-Produkt: Pilotgemeinschaften gewinnen', hf:'HF3', initiativeId:'ini5', owner:'MK', prio:'wichtig', swimlane:'gemeinsam', col:'bearbeitung', effort:3, created:d(-30),
-      desc:'Drei Pilotgemeinschaften für das LEG-Angebot gewinnen',
-      aktivitaeten:[akt('a19','Interessenten aus Anfragen auswählen','MK','done',0.5), akt('a20','Informationsanlass durchführen','MK','in-arbeit',1), akt('a21','Messkonzept mit NE klären','NE','offen',1)] }),
-    card({ id:'c9', title:'LEG: Tarif- und Abrechnungsmodell definieren', hf:'HF3', initiativeId:'ini5', owner:'MK', prio:'mittel', swimlane:'bereichsspezifisch', col:'geplant', effort:2, created:d(-15),
-      desc:'Netznutzungsabschlag und interne Verrechnung abbilden',
-      aktivitaeten:[akt('a22','Varianten rechnen','FD','offen',1), akt('a23','Abrechnungssystem prüfen','FD','offen',0.5)] }),
-    card({ id:'c10', title:'Szenarien Marktöffnung: Wirkungsmodell Grundversorgung', hf:'HF3', initiativeId:'ini6', owner:'CEO', prio:'wichtig', swimlane:'gemeinsam', col:'analyse', effort:3, created:d(-18),
-      desc:'Kundenwechsel, Rückkehrrecht und Margen in drei Szenarien modellieren (Szenario, kein Beschluss)',
-      aktivitaeten:[akt('a24','Annahmen je Szenario festlegen','CEO','in-arbeit',1), akt('a25','Ertragswirkung rechnen','FD','offen',1), akt('a26','Kundenwechselraten herleiten','MK','offen',0.5)] }),
-    card({ id:'c11', title:'Effizienzmassnahmen-Portfolio für Effizienzziel aufbauen', hf:'HF4', initiativeId:'ini7', owner:'MK', prio:'wichtig', swimlane:'bereichsspezifisch', col:'bearbeitung', effort:3, created:d(-35),
-      desc:'Programme für Haushalte und Gewerbe, Nachweise sichern',
-      aktivitaeten:[akt('a27','Förderprogramm Umwälzpumpen lancieren','MK','done',1), akt('a28','Gewerbe-Effizienzberatung ausbauen','MK','in-arbeit',1), akt('a29','Nachweiskauf als Rückfalloption prüfen','EP','offen',0.5)] }),
-    card({ id:'c12', title:'Eigentümergespräch Eigentümerstrategie vorbereiten', hf:'HF4', initiativeId:'ini11', owner:'CEO', prio:'wichtig', swimlane:'ceo', col:'geplant', effort:2, created:d(-10),
-      desc:'Gesprächsgrundlage für Gemeinden und Kanton, Endentscheid beim Vorsitz',
-      aktivitaeten:[akt('a30','Erwartungen der Gemeinden zusammenfassen','CEO','offen',0.5), akt('a31','Ablieferung und Investitionsbedarf gegenüberstellen','FD','offen',1)] }),
-    card({ id:'c13', title:'Cyber-Krisenübung mit Netzleitstelle', hf:'HF5', initiativeId:'ini8', owner:'FD', prio:'wichtig', swimlane:'gemeinsam', col:'geplant', effort:2, created:d(-14),
-      desc:'Übung «Ausfall Leitsystem» mit Krisenstab der GL',
-      aktivitaeten:[akt('a32','Szenario und Drehbuch erstellen','FD','in-arbeit',1), akt('a33','Teilnehmende und Beobachtende festlegen','CEO','offen',0.5)] }),
-    card({ id:'c14', title:'OT-Netzwerksegmentierung Unterwerke', hf:'HF5', initiativeId:'ini8', owner:'FD', prio:'wichtig', swimlane:'bereichsspezifisch', col:'done', effort:4, created:d(-120), completed:d(-21),
-      desc:'Betriebsnetz der Unterwerke vom Büronetz getrennt',
-      aktivitaeten:[akt('a34','Netzinventar erstellen','FD','done',1), akt('a35','Segmentierung umsetzen','FD','done',2), akt('a36','Abnahme mit NE','NE','done',1)],
-      qChecks: qAll(persons),
-      retro:{ gut:'Enge Zusammenarbeit FD und NE', schlecht:'Wartungsfenster knapp', anders:'Wartungsfenster früher reservieren', beschluesse:'Jährlicher Penetrationstest', actions:'Monitoring in Etappe 2', date:d(-21) } }),
-    card({ id:'c15', title:'Arbeitgeberprofil: Kampagne Netzelektrikerinnen und Netzelektriker', hf:'HF5', initiativeId:'ini9', owner:'CEO', prio:'mittel', swimlane:'bereichsspezifisch', col:'geplant', effort:2, created:d(-60),
-      desc:'Pausiert durch Halbjahres-Entscheid',
-      aktivitaeten:[akt('a37','Agentur briefen','CEO','offen',0.5)] }),
-    card({ id:'c16', title:'Tarifpublikation Folgejahr: Kundenkommunikation auswerten', hf:'HF4', initiativeId:null, owner:'MK', prio:'mittel', swimlane:'gemeinsam', col:'retro', effort:1, created:d(-80),
-      desc:'Reaktionen auf die Tarifpublikation auswerten',
-      aktivitaeten:[akt('a38','Anfragen im Kundenservice auswerten','MK','done',0.5), akt('a39','Medienecho zusammenfassen','CEO','done',0.5)],
-      qChecks: qAll(persons) }),
-  ];
-
-  // ── Halbjahres-Entscheide: die zwei letzten Reviews vor dem Stichtag ──
-  const past = lastEvents(cadence, T, portfolioReviewTypes(cadence), 2);
-  const halfYearReviews = past.map((e, idx) => {
-    const latest = idx === past.length - 1;
-    const decisions = initiatives.filter(i => i.status !== 'geplant').map(i => {
-      if (latest && i.id === 'ini9') return { initiativeId:i.id, decision:'pausieren', rationale:'Ressourcen auf Cyber-Resilienz bündeln; Wiederaufnahme im nächsten Review prüfen' };
-      if (latest && i.id === 'ini2') return { initiativeId:i.id, decision:'beschleunigen', rationale:'Gesetzliche Zielquote Smart Meter Ende 2027' };
-      return { initiativeId:i.id, decision:'weiter', rationale:'' };
-    });
-    return { id:`hy${idx + 1}`, period: periodOfEvent(e), date: e.date, source: e.type, portfolioDecisions: decisions,
-      resourceNotes: latest ? 'NE ist durch Netzplanung und Smart Meter stark gebunden. Montagekapazität extern sichern.' : '',
-      collaborationNotes: latest ? 'Entscheide schneller treffen; Vorbereitung der Unterlagen bis Freitag vor dem Termin.' : '',
-      boardReportDraft:'' };
-  });
-
-  // ── Sessions und Scores relativ zum Stichtag ──
-  const evAnnual = lastEvents(cadence, T, 'annual', 1)[0];
-  const evHalf = lastEvents(cadence, T, 'halfyear', 1)[0];
-  const evQuarter = lastEvents(cadence, T, 'quarterly', 2);
-  const all = persons;
-  const sessions = [
-    evHalf && { id:'ses1', type:'halfyear', date:evHalf.date, participants:all, highlights:'Portfolio-Review aller Initiativen durchgeführt. Smart-Meter-Rollout beschleunigt.', decisions:'Externe Montagekapazität für Smart Meter beschaffen.', open:'Budget Wärmeverbund klären.', score:6.1 },
-    evQuarter[evQuarter.length - 1] && { id:'ses2', type:'quarterly', date:evQuarter[evQuarter.length - 1].date, participants:all, highlights:'Initiativen für das Folgequartal justiert. LEG-Produkt als Priorität bestätigt.', decisions:'Pilotphase LEG mit drei Gemeinschaften.', open:'Messkonzept LEG mit NE.', score:6.4 },
-    evAnnual && { id:'ses3', type:'annual', date:evAnnual.date, participants:all, highlights:'Handlungsfelder bestätigt, HF3 geschärft (Marktöffnung als Szenario). Neuer Leitgedanke.', decisions:`Jahresziele ${PY} verabschiedet. Initiative Fachkräfte pausiert.`, open:'Budgetanträge in den Budgetprozess übergeben.', score:6.8 },
-    { id:'ses4', type:'monthly', date:d(-20), participants:all, highlights:'Winterversorgung im Qualitätscheck. Beschaffung Folgejahr fast abgeschlossen.', decisions:'Cyber-Krisenübung terminiert.', open:'Engpass PV-Anschlussgesuche.', score:null },
-    { id:'ses5', type:'weekly', date:d(-7), participants:all.filter(p => p !== 'EP'), highlights:'Rückstau PV-Anschlussgesuche wächst. NE an der Kapazitätsgrenze.', decisions:'MK unterstützt beim Online-Formular.', open:'Input EP zu Szenarien bis Freitag.', score:null },
-  ].filter(Boolean).sort((a, b) => a.date.localeCompare(b.date));
-
-  const scoreRow = (id, ev, fmt, vals) => ev && ({ id, date:ev.date, quarter:quarterLabel(ev.date), format:fmt, vals, avg: Object.values(vals).reduce((a, b) => a + b, 0) / Object.values(vals).length, context:'Check-out' });
-  const qEarly = evQuarter[0];
-  const scores = [
-    scoreRow('sc1', qEarly, 'quarterly', { CEO:5, NE:4.5, EP:5, MK:5.5, FD:4.5 }),
-    scoreRow('sc2', evHalf, 'halfyear',  { CEO:6, NE:5.5, EP:6, MK:6.5, FD:5.5 }),
-    scoreRow('sc3', evQuarter[1], 'quarterly', { CEO:6.5, NE:6, EP:6, MK:7, FD:6 }),
-    scoreRow('sc4', evAnnual, 'annual',  { CEO:7, NE:6.5, EP:6.5, MK:7, FD:6.5 }),
-  ].filter(Boolean).sort((a, b) => a.date.localeCompare(b.date));
-
-  const tmpl = {
-    CEO:{ totalDays:20, intern:35, bereichsspezifisch:5,  gemeinsam:45, ceo:15 },
-    NE: { totalDays:20, intern:60, bereichsspezifisch:15, gemeinsam:25, ceo:0 },
-    EP: { totalDays:18, intern:60, bereichsspezifisch:10, gemeinsam:25, ceo:5 },
-    MK: { totalDays:20, intern:55, bereichsspezifisch:15, gemeinsam:30, ceo:0 },
-    FD: { totalDays:20, intern:60, bereichsspezifisch:10, gemeinsam:25, ceo:5 },
-  };
-  const capacity = { [m(0)]: tmpl, [m(1)]: { ...tmpl, CEO:{ ...tmpl.CEO, totalDays:14 }, NE:{ ...tmpl.NE, totalDays:16 } } };
-
-  const ressorts = {
-    CEO:{ status:'green', highlights:'Eigentümergespräch mit Gemeinden terminiert. Szenarioarbeit Marktöffnung gestartet. Leitgedanke in allen Bereichen kommuniziert.', risiken:'Offene Fachstellen in der Technik weiterhin über Ziel. Initiative Arbeitgeberprofil ist pausiert.', entscheid:'Freigabe Mandat Eigentümergespräch (Ablieferung vs. Investitionen)', entscheidUrgent:true },
-    NE: { status:'amber', highlights:'Netzentwicklungsplan: Lastflussanalyse zu 60 % abgeschlossen. SAIDI unter Zielwert.', risiken:'Netzausbau-Engpass bei PV-Anschlussgesuchen: Rückstau wächst, Durchlaufzeit über 10 Wochen. Smart-Meter-Montage unter Plan.', entscheid:'Externe Montagekapazität Smart Meter (CHF 0.4 Mio.) freigeben', entscheidUrgent:true },
-    EP: { status:'green', highlights:'Beschaffung Grundversorgung Folgejahr zu 92 % abgesichert. Etappe 1 PV Gemeindeliegenschaften bereit.', risiken:'Zubau erneuerbare Leistung unter Jahresziel wegen Lieferfristen Wechselrichter.', entscheid:'Zur Kenntnis: Risikolimiten für Restmenge eingehalten', entscheidUrgent:false },
-    MK: { status:'amber', highlights:'Förderprogramm Umwälzpumpen gut angelaufen. Kundenzufriedenheit über Ziel.', risiken:'Effizienzziel bei 71 %: Gewerbe-Programme greifen später als geplant. Nachweiskauf als Rückfalloption prüfen.', entscheid:'Budget Gewerbe-Effizienzberatung +CHF 80k', entscheidUrgent:false },
-    FD: { status:'green', highlights:'OT-Segmentierung Unterwerke abgeschlossen. Keine kritischen Cyber-Vorfälle. Eigenkapitalquote stabil.', risiken:'EBIT-Marge unter Ziel wegen höherer Netzkosten. Cyber-Krisenübung noch nicht durchgeführt.', entscheid:'Zur Kenntnis: Budgetrahmen Folgejahr an den VR', entscheidUrgent:false },
-  };
-
-  const annualStrategy = {
-    year: PY,
-    leitgedanke: 'Versorgung sichern, Wandel gemeinsam gestalten',
-    hfReview: { HF1:{ decision:'bestaetigt', note:'' }, HF2:{ decision:'bestaetigt', note:'' }, HF3:{ decision:'angepasst', note:'Marktöffnung als Szenario statt als Planungsannahme' }, HF4:{ decision:'bestaetigt', note:'' }, HF5:{ decision:'angepasst', note:'Fachkräfte als eigener Schwerpunkt' } },
-    assumptions: [
-      { id:'as1', text:'PV-Anschlussgesuche wachsen weiterhin um rund 20 % pro Jahr', status:'gueltig', note:'Treiber für HF1' },
-      { id:'as2', text:'Marktöffnung für Haushalte frühestens in einigen Jahren (Stromabkommen nicht beschlossen)', status:'wackelt', note:'Parlament und mögliche Volksabstimmung offen' },
-      { id:'as3', text:'Nachweise für das Effizienzziel sind am Markt ausreichend verfügbar', status:'wackelt', note:'Erst wenige Anbieter' },
-      { id:'as4', text:'Eigentümer erwarten eine Gewinnablieferung auf Vorjahresniveau', status:'gueltig', note:'' },
-      { id:'as5', text:'Der Fachkräftemangel im Netzbau entspannt sich von selbst', status:'widerlegt', note:'Deshalb Schwerpunkt Fachkräfte in HF5' },
-    ],
-    environment: {
-      regulierung:'Mantelerlass seit 2025 schrittweise in Kraft: Effizienzziele für Stromlieferanten, Regeln zur Grundversorgung (u. a. Mindestanteil inländischer erneuerbarer Energie), harmonisierte Rückliefervergütung, lokale Elektrizitätsgemeinschaften. ElCom prüft Tarife und Netzkosten. (Fiktive Demo-Zusammenfassung, vor Verwendung prüfen.)',
-      markt:'Stromabkommen Schweiz–EU sieht Marktöffnung für Haushalte und KMU mit Rückkehrrecht in die Grundversorgung vor; Beschluss offen, deshalb als Szenario. Grosshandelspreise volatil.',
-      technologie:'Batteriespeicher werden günstiger, Wärmepumpen und E-Mobilität erhöhen Netzlast, Smart-Meter-Daten ermöglichen neue Netz- und Kundenprozesse.',
-      eigentuemer:'Gemeinden erwarten stabile Ablieferung, sichtbaren Ausbau erneuerbarer Energie und hohe Versorgungssicherheit. Eigentümerstrategie wird überarbeitet.',
-    },
-    goals,
-    budgetRequests: [
-      { id:'br1', hf:'HF1', title:'Netzverstärkung Quartier Nord (PV-Einspeisung)', amount:1800, rationale:'Engpass aus Lastflussanalyse, Ziel g1' },
-      { id:'br2', hf:'HF2', title:'PV-Anlagen Gemeindeliegenschaften Etappe 2',     amount:950,  rationale:'Zubauziel g4' },
-      { id:'br3', hf:'HF3', title:'LEG-Plattform (Abrechnung, Kundenportal)',        amount:260,  rationale:'Produkteinführung g6' },
-      { id:'br4', hf:'HF5', title:'Security Operations Center als Dienstleistung',   amount:320,  rationale:'Cyber-Resilienz g10' },
-    ],
-    portfolioMatrix: { ini1:{ wirkung:5, machbarkeit:4 }, ini2:{ wirkung:4, machbarkeit:3 }, ini3:{ wirkung:4, machbarkeit:4 }, ini4:{ wirkung:3, machbarkeit:2 }, ini5:{ wirkung:3, machbarkeit:4 }, ini6:{ wirkung:4, machbarkeit:5 }, ini7:{ wirkung:4, machbarkeit:3 }, ini8:{ wirkung:5, machbarkeit:4 }, ini9:{ wirkung:3, machbarkeit:2 }, ini10:{ wirkung:4, machbarkeit:5 }, ini11:{ wirkung:3, machbarkeit:4 } },
-  };
-
-  const nextQ = nextEvent(cadence, d(1), ['quarterly', 'halfyear', 'annual']);
-  const termine = [
-    { date:d(6),  title:'Verwaltungsratssitzung (Budget Folgejahr)', tone:'coral' },
-    { date:d(13), title:'Eigentümergespräch Gemeinden',               tone:'amber' },
-    { date:d(20), title:'Cyber-Krisenübung mit Netzleitstelle',       tone:'blue' },
-    nextQ && { date:nextQ.date, title:'Nächstes grosses Format', type:nextQ.type, tone:'teal' },
-  ].filter(Boolean);
-
-  const monthFocus = { [m(0)]: 'PV-Anschlussgesuche entlasten und Beschaffung Folgejahr abschliessen' };
-
-  return { initiatives, cards, sessions, scores, capacity, ressorts, annualStrategy, halfYearReviews, termine, monthFocus };
-}
+// ══ BEISPIELDATEN «Live-Consulting AG» ═══════════════════════════
+// Fiktiv. Zwei Szenarien: «heute» und «in3jahren». Alle Daten liegen relativ zum
+// Stichtag T, keine festen Jahreszahlen. Keine Namen: Personen tragen Rollen,
+// Kunden heissen «Kunde A» bis «Kunde F». Wird nur beim ersten Laden eines
+// Szenarios (oder nach «Demo zurücksetzen») verwendet.
 
 export const DEMO_NOTE = `Alle Daten sind fiktiv (${CONFIG.orgName}).`;
 export { makeISO };
-
-// ══ v10: Einheiten, Teams, Teilstrategien, Abhängigkeiten ════════
-const OWNER_MAP = { CEO:'CEO', NE:'NPL', EP:'PRO', MK:'VTR', FD:'CTR' };
 
 function quarterStart(T, k = 0) {
   const m0 = monthsOfQuarter(quarterOf(T))[0];
   const y = m0 > monthOf(T) ? yearOf(T) - 1 : yearOf(T);
   return addMonths(makeISO(y, m0, 1), 3 * k);
 }
+// Letzter Tag des laufenden Monats
+function monthEnd(T) { return addDays(makeISO(yearOf(addMonths(T, 1)), monthOf(addMonths(T, 1)), 1), -1); }
 
-export function buildDemoData(T, cadence = DEFAULT_CADENCE) {
-  const B = buildBase(T, cadence);
-  const d = (n) => addDays(T, n);
-  const nq = (n) => addDays(quarterStart(T, 1), n);   // Tage ab Beginn des nächsten Quartals
-  const m = (n) => monthKey(addMonths(T, n));
-  const PY = B.annualStrategy.year;
+const akt = (id, title, owner, col, effort = 0.5) => ({ id, title, owner, col, effort });
+const card = (o) => ({ qChecks:{}, closeChecks:{}, retro:null, completed:null, swimlane:'bereichsspezifisch', prio:'mittel', effort:2, fteDemand:0.3, verzoegert:false,
+  nachhaltigkeit:false, nachhaltigkeitBezug:'', log:[{ date:o.created, action:'Erstellt', by:o.owner }], ...o, baselineDue:o.dueDate });
+const dep = (o) => ({ toKind:'item', ownerPerson:null, escalatedTo:null, escalatedAt:null, note:'', fteDemand:null, links:{}, identifiedTier:3, ...o });
+const ini = (o) => ({ participatingUnits:[], kind:'intern', gate:null, outcome:null, postLaunchKpi:null, capabilities:[], nachhaltigkeit:false, nachhaltigkeitBezug:'',
+  verzoegert:false, guidance:[], completed:null, enablerId:null, tsId:null, ...o, created:`${o.from}-01` });
+const venture = (o) => ({ ambition:'angrenzend', pathType:'leicht', plannedDevBudget:30, assumptions:[], capabilities:[], capacityNeeds:[], statements:[], gates:[], funding:[],
+  holdCount:0, postLaunch:{ kpis:[] }, learnings:{}, status:'aktiv', convertedToInitiativeId:null, manualChecks:{}, goalId:'', ...o });
 
-  // ── Jahresziele mit führender Einheit, zwei neue Ziele ──
-  const goalUnit = { g1:'NE', g2:'NE', g3:'NE', g4:'EP', g5:'EP', g6:'MK', g7:'GL', g8:'MK', g9:'EP', g10:'FD', g11:'GL' };
+// ══ HORIZONTE ════════════════════════════════════════════════════
+function horizons(scenario) {
+  const in3 = scenario === 'in3jahren';
+  return [
+    { id:'H1', name:'Fundament', period:'Jahr 1', challenge:'Kunden, Akquise und Entscheide laufen über wenige Personen',
+      ambition:'Jeder Schlüsselkunde hat eine zweite Bezugsperson, alle arbeiten im gemeinsamen Takt', kpiIds:['zweitebezug', 'zusagen', 'entwicklung'], status: in3 ? 'abgeschlossen' : 'laufend' },
+    { id:'H2', name:'Ausbau', period:'Jahr 2 und 3', challenge:'Verdreifachen und vier Bereiche aufbauen, ohne den Kern zu schwächen',
+      ambition:'Sechs Bereiche mit 38 Personen, jeder trägt sich und führt sich mindestens auf Stufe 2', kpiIds:['aufbau', 'umsatzkopf', 'mehrbereich'], status: in3 ? 'laufend' : 'naechster' },
+    { id:'H3', name:'Institution', period:'Jahr 4 bis 6', challenge:'Ohne die erste Führungsgeneration führbar sein, während KI Beratungswissen kopierbar macht',
+      ambition:'Eine Firma autonomer Bereiche, ein spürbarer Teil des Umsatzes kehrt wieder', kpiIds:['wiederkehrend', 'akquise'], status: in3 ? 'naechster' : 'spaeter' },
+  ];
+}
+
+// Enabler: Voraussetzungen, die geschaffen sein müssen, damit ein Horizont tragen kann.
+function enablers(scenario, d) {
+  const in3 = scenario === 'in3jahren';
+  const E = (id, forHorizon, text, owner, status, updatedAt) => ({ id, forHorizon, text, owner, status, updatedAt });
+  const h2 = [
+    E('en1', 'H2', 'Rollen und Entscheidungsrechte schriftlich', 'CEO', 'geschaffen', d(-40)),
+    E('en2', 'H2', 'Management-OS im Betrieb', 'COO', in3 ? 'geschaffen' : 'in Arbeit', d(-6)),
+    E('en3', 'H2', 'Zahlen je Bereich offen', 'COO', in3 ? 'geschaffen' : 'in Arbeit', d(-20)),
+    E('en4', 'H2', 'Tandems an allen Schlüsselkunden', 'LCO', in3 ? 'geschaffen' : 'in Arbeit', d(-9)),
+    E('en5', 'H2', 'KI-Arbeitsweise für alle', 'COO', in3 ? 'geschaffen' : 'offen', in3 ? d(-200) : d(-120)),
+    E('en6', 'H2', 'Aufbauplan für die vier neuen Bereiche', 'CEO', in3 ? 'geschaffen' : 'offen', d(-30)),
+    E('en7', 'H2', 'Finanzierung des Aufbaus geklärt', in3 ? 'CEO' : null, in3 ? 'geschaffen' : 'offen', d(-60)),
+  ];
+  if (!in3) return h2;
+  return [...h2.map(e => ({ ...e, updatedAt: d(-300) })),
+    E('en8',  'H3', 'Zweite Führungsgeneration', 'CEO', 'in Arbeit', d(-14)),
+    E('en9',  'H3', 'Zwei Bereiche auf Stufe 3', 'COO', 'geschaffen', d(-60)),
+    E('en10', 'H3', 'Formate mit Wirkungsdaten', 'LRD', 'in Arbeit', d(-21)),
+    E('en11', 'H3', 'Exclusive Circle mit wiederkehrendem Beitrag', 'LEC', 'geschaffen', d(-45)),
+    E('en12', 'H3', 'Rekrutierung und Nachwuchs als Ablauf', 'LAD', 'in Arbeit', d(-100)),
+    E('en13', 'H3', 'Beteiligungsmodell für Bereichsverantwortliche', null, 'offen', d(-130)),
+  ];
+}
+
+// ══ SZENARIO «HEUTE» ═════════════════════════════════════════════
+function heute(T, cadence, d, m, nq, Q, Qprev, Qprev2) {
   const goals = [
-    ...B.annualStrategy.goals.map(g => ({ ...g, ownerUnit: goalUnit[g.id] || 'GL' })),
-    { id:'g12', hf:'HF3', text:'Neue Produkte für Wärmepumpen und Speicher im Markt', kpiId:'kunden', target:'2 Produkte lanciert', status:'auf-kurs', ownerUnit:'MK' },
-    { id:'g13', hf:'HF2', text:'Speicherangebot für Gewerbekunden geprüft', kpiId:'', target:'Entscheid GL', status:'offen', ownerUnit:'EP' },
+    { id:'g1', hf:'HF1', quarter:Q, text:'Vier von sechs Schlüsselkunden haben eine zweite Bezugsperson', kpiId:'zweitebezug', target:'4 von 6', status:'gefaehrdet', ownerUnit:'CO', owner:'LCO', enablerId:'en4' },
+    { id:'g2', hf:'HF4', quarter:Q, text:'Weekly und Monthly laufen in beiden Bereichen', kpiId:'zusagen', target:'jede Woche, jeden Monat', status:'auf-kurs', ownerUnit:'GL', owner:'COO', enablerId:'en2' },
+    { id:'g3', hf:'HF2', quarter:Q, text:'Aufbauplan für Forschung und Entwicklung liegt vor', kpiId:'entwicklung', target:'Plan in der Leitung beschlossen', status:'offen', ownerUnit:'GL', owner:'CEO', enablerId:'en6' },
+    { id:'gp1', hf:'HF1', quarter:Qprev, text:'Tandems an zwei Schlüsselkunden eingeführt', kpiId:'zweitebezug', target:'2 von 6', status:'erreicht', ownerUnit:'CO', owner:'LCO' },
+    { id:'gp2', hf:'HF3', quarter:Qprev, text:'Zahlen je Bereich monatlich verfügbar', kpiId:'', target:'monatlich', status:'verfehlt', ownerUnit:'GL', owner:'COO' },
+    { id:'gp3', hf:'HF4', quarter:Qprev2, text:'Rollen und Entscheidungsrechte schriftlich festgehalten', kpiId:'', target:'Dokument beschlossen', status:'erreicht', ownerUnit:'GL', owner:'CEO' },
+    { id:'gp4', hf:'HF2', quarter:Qprev2, text:'Angebotsvorlage im Bereich Change vereinheitlicht', kpiId:'', target:'eine Vorlage', status:'erreicht', ownerUnit:'CO', owner:'LCO' },
   ];
 
-  // ── Initiativen: Einheit, Teilstrategie, Art, Gate, Capabilities, Nachhaltigkeit ──
-  const iniX = {
-    ini1:  { unitId:'NE', goalId:'g1',  caps:[['cap1','builds'],['cap2','uses']] },
-    ini2:  { unitId:'NE', goalId:'g2',  caps:[['cap3','builds']] },
-    ini3:  { unitId:'EP', goalId:'g4',  caps:[['cap7','uses'],['cap2','uses']], nachhaltigkeit:true, nachhaltigkeitBezug:'Wesentlichkeitsthema Erneuerbare Energie' },
-    ini4:  { unitId:'EP', goalId:'g5',  kind:'pruefung', outcome:'offen', caps:[['cap7','uses']], nachhaltigkeit:true, nachhaltigkeitBezug:'Dekarbonisierung Wärme' },
-    ini5:  { unitId:'MK', goalId:'g6',  kind:'produkt', gate:'entwicklung', postLaunchKpi:{ label:'LEG-Verträge', target:3, periods:[] }, participatingUnits:['NE'], caps:[['cap4','uses'],['cap3','uses'],['cap2','uses']] },
-    ini6:  { unitId:'GL', goalId:'g7',  kind:'pruefung', outcome:'offen', participatingUnits:['MK','FD'], caps:[['cap8','uses']] },
-    ini7:  { unitId:'MK', goalId:'g8',  caps:[['cap4','uses']], nachhaltigkeit:true, nachhaltigkeitBezug:'Energieeffizienz bei Kunden' },
-    ini10: { unitId:'EP', goalId:'g9',  caps:[['cap8','builds']] },
-    ini11: { unitId:'GL', goalId:'',    caps:[] },
-    ini8:  { unitId:'FD', goalId:'g10', participatingUnits:['NE'], caps:[['cap9','builds']] },
-    ini9:  { unitId:'GL', goalId:'g11', caps:[['cap10','builds']] },
-  };
-  const tsId = (u) => `TS-${u}-${PY}`;
   const initiatives = [
-    ...B.initiatives,
-    { id:'ini12', hf:'HF3', title:'Dynamischer Tarif für Wärmepumpen', owner:'MK', status:'aktiv', from:m(-10), to:m(2), budget:120, desc:'Zeitvariabler Tarif mit Steuerung von Wärmepumpen.', ergebnis:'Produkt im Markt', created:addDays(`${m(-10)}-01`, 0), completed:null },
-    { id:'ini13', hf:'HF2', title:'Batteriespeicher-Angebot für Gewerbe', owner:'EP', status:'geplant', from:m(2), to:m(10), budget:80, desc:'Angebot Speicher plus Optimierung für Gewerbekunden.', ergebnis:'Entscheid über Markteinführung', created:d(-5), completed:null },
-  ].map(i => {
-    const x = { ...iniX[i.id] };
-    if (i.id === 'ini12') Object.assign(x, { unitId:'MK', goalId:'g12', kind:'produkt', gate:'markt', postLaunchKpi:{ label:'Verträge Wärmepumpen-Tarif', target:400, periods:[{ period:quarterLabel(addMonths(T, -3)), value:180 }] }, caps:[['cap4','uses'],['cap5','uses'],['cap6','builds']] });
-    if (i.id === 'ini13') Object.assign(x, { unitId:'EP', goalId:'g13', kind:'produkt', gate:'exploration', postLaunchKpi:{ label:'Pilotkunden', target:5, periods:[] }, caps:[['cap5','uses'],['cap6','builds']], nachhaltigkeit:true, nachhaltigkeitBezug:'Flexibilität für erneuerbare Energie' });
-    const unitId = x.unitId || 'GL';
-    return {
-      ...i, unitId, tsId:tsId(unitId), goalId:x.goalId ?? i.goalId ?? '', participatingUnits:x.participatingUnits || [],
-      kind:x.kind || 'intern', gate:x.gate || null, outcome:x.outcome || null, postLaunchKpi:x.postLaunchKpi || null,
-      capabilities:(x.caps || []).map(([capId, mode]) => ({ capId, mode })),
-      nachhaltigkeit:!!x.nachhaltigkeit, nachhaltigkeitBezug:x.nachhaltigkeitBezug || '', verzoegert:false,
-    };
-  });
-
-  // ── Teilstrategien ──
-  const contrib = (goalId, contributionText, kpiId = null, target = null) => ({ goalId, contributionText, kpiId, target });
-  const teilstrategien = [
-    { id:tsId('GL'), unitId:'GL', year:PY, leitsatz:'Gemeinsame Initiativen der Geschäftsleitung bündeln und Entscheide rechtzeitig fällen.', status:'verabschiedet',
-      contributions:[contrib('g7','Szenarioplan Marktöffnung mit allen Einheiten erarbeiten'), contrib('g11','Arbeitgeberprofil Technik schärfen')],
-      ownPriorities:[{ id:'p1', text:'Eigentümergespräch vorbereiten' }], resourcePlan:{ fteCommitted:1.5, budget:180 }, reviewedAt:null },
-    { id:tsId('NE'), unitId:'NE', year:PY, leitsatz:'Netz vorausschauend für dezentrale Einspeisung ausbauen und Anschlussgesuche schnell bearbeiten.', status:'abgestimmt',
-      contributions:[contrib('g1','Netzentwicklungsplan 2030 erarbeiten und dem VR vorlegen','netzinv','90–105 %'), contrib('g2','Smart-Meter-Rollout Etappe 3 abschliessen','smartmeter','≥ 65 %')],
-      ownPriorities:[{ id:'p1', text:'Durchlaufzeit PV-Anschlussgesuche halbieren' }, { id:'p2', text:'Montagekapazität sichern' }], resourcePlan:{ fteCommitted:10, budget:2580 }, reviewedAt:null },
-    { id:tsId('EP'), unitId:'EP', year:PY, leitsatz:'Eigenproduktion erneuerbar ausbauen und die Grundversorgung sicher beschaffen.', status:'abgestimmt',
-      contributions:[contrib('g4','PV-Ausbau Gemeindeliegenschaften','zubau','≥ 5 MW'), contrib('g5','Machbarkeit Wärmeverbund klären'), contrib('g9','Tranchenbeschaffung umsetzen','beschaffung','≥ 90 %'), contrib('g13','Speicherangebot prüfen')],
-      ownPriorities:[{ id:'p1', text:'Lieferketten Wechselrichter absichern' }], resourcePlan:{ fteCommitted:7, budget:1390 }, reviewedAt:null },
-    { id:tsId('MK'), unitId:'MK', year:PY, leitsatz:'Mit neuen Produkten Kundinnen und Kunden für die Energiewende gewinnen.', status:'entwurf',
-      contributions:[contrib('g6','LEG-Produkt mit drei Pilotgemeinschaften'), contrib('g8','Effizienzprogramme für Haushalte und Gewerbe','effizienz','100 %'), contrib('g12','Wärmepumpen-Tarif skalieren')],
-      ownPriorities:[{ id:'p1', text:'Kundenservice für neue Produkte befähigen' }], resourcePlan:{ fteCommitted:9, budget:690 }, reviewedAt:null },
-    { id:tsId('FD'), unitId:'FD', year:PY, leitsatz:'Kritische Infrastruktur digital absichern und die Organisation datenbasiert steuern.', status:'entwurf',
-      contributions:[contrib('g10','Cyber-Resilienz Netzleitstelle nachweisen','cyber','0'), contrib('g11','Digitale Rekrutierung für Technikberufe')],
-      ownPriorities:[{ id:'p1', text:'Security Operations Center als Dienstleistung' }], resourcePlan:{ fteCommitted:5, budget:480 }, reviewedAt:null },
+    ini({ id:'ini1', hf:'HF1', goalId:'g1', unitId:'CO', owner:'LCO', status:'aktiv', from:m(-4), to:m(5), budget:20, enablerId:'en4', title:'Tandems an Schlüsselkunden', desc:'Jeder Schlüsselkunde erhält eine zweite Bezugsperson aus dem Bereich.', ergebnis:'Sechs Schlüsselkunden mit Tandem' }),
+    ini({ id:'ini2', hf:'HF3', goalId:'g2', unitId:'GL', owner:'COO', status:'aktiv', from:m(-3), to:m(3), budget:25, enablerId:'en2', title:'Management-OS einführen', desc:'Weekly, Monthly und Quartal mit einem gemeinsamen Board.', ergebnis:'Alle Bereiche arbeiten im gleichen Takt' }),
+    ini({ id:'ini3', hf:'HF3', goalId:'', unitId:'GL', owner:'COO', status:'aktiv', from:m(-5), to:m(2), budget:15, enablerId:'en3', title:'Zahlen je Bereich', desc:'Umsatz, Auslastung und Marge je Bereich monatlich.', ergebnis:'Monatlicher Zahlenspiegel je Bereich' }),
+    ini({ id:'ini4', hf:'HF2', goalId:'g3', unitId:'GL', owner:'CEO', status:'aktiv', from:m(-1), to:m(2), budget:10, enablerId:'en6', title:'Aufbauplan Forschung und Entwicklung', desc:'Auftrag, Personen und Finanzierung des ersten neuen Bereichs.', ergebnis:'Beschlossener Aufbauplan' }),
+    ini({ id:'ini5', hf:'HF2', goalId:'', unitId:'UM', owner:'LUM', status:'aktiv', from:m(-2), to:m(4), budget:8, title:'Angebot Umsetzungsbegleitung schärfen', desc:'Klare Pakete für die Begleitung nach dem Beratungsmandat.', ergebnis:'Drei Pakete mit Preisen' }),
+    ini({ id:'ini6', hf:'HF3', goalId:'', unitId:'CO', owner:'B2', status:'aktiv', from:m(-1), to:m(5), budget:30, enablerId:'en5', title:'KI im Beratungsalltag', desc:'Vorbereitung, Auswertung und Berichte mit KI-Werkzeugen.', ergebnis:'Gemeinsame Arbeitsweise mit KI im Bereich Change' }),
+    ini({ id:'ini7', hf:'HF5', goalId:'', unitId:'GL', owner:'CEO', status:'aktiv', from:m(-2), to:m(6), budget:12, title:'Akquise breiter verteilen', desc:'Erstgespräche und Angebote auf mehr Personen verteilen.', ergebnis:'Stärkste Person unter 45 % der Akquise' }),
+    ini({ id:'ini8', hf:'HF4', goalId:'', unitId:'UM', owner:'LUM', status:'aktiv', from:m(-1), to:m(4), budget:18, title:'Zwei Personen für die Umsetzung gewinnen', desc:'Stellenprofil, Ansprache und Einarbeitung.', ergebnis:'Zwei Zusagen unterschrieben' }),
+    ini({ id:'ini9', hf:'HF2', goalId:'', unitId:'GL', owner:'CEO', status:'geplant', from:m(1), to:m(4), budget:5, enablerId:'en7', title:'Finanzierung des Aufbaus klären', desc:'Eigenmittel, Bankrahmen und Takt der Einstellungen.', ergebnis:'Finanzierungsplan für drei Jahre' }),
+    ini({ id:'ini10', hf:'HF3', goalId:'', unitId:'AD', owner:'LAD', status:'aktiv', from:m(-2), to:m(2), budget:6, title:'Leistungsnachweis und Rechnung vereinfachen', desc:'Eine Vorlage für Leistungsnachweise, Rechnung innert fünf Tagen.', ergebnis:'Rechnung fünf Tage nach Monatsende' }),
   ];
 
-  // ── Massnahmen: Einheit, Team-Verantwortung, Termin, FTE-Bedarf ──
-  const cardX = {
-    c1:{ unitId:'NE', owner:'NPL', due:nq(40), fte:3.5 }, c2:{ unitId:'NE', owner:'NPL', due:nq(20), fte:2, nh:'Netzanschluss erneuerbarer Anlagen' },
-    c3:{ unitId:'NE', owner:'MES', due:nq(30), fte:1.5 }, c4:{ unitId:'NE', owner:'NPL', due:d(10), fte:1 },
-    c5:{ unitId:'EP', owner:'PRO', due:d(-30), fte:0.5 }, c6:{ unitId:'EP', owner:'PRO', due:nq(50), fte:0.5 },
-    c7:{ unitId:'EP', owner:'HAN', due:d(20), fte:0.5 }, c8:{ unitId:'MK', owner:'VTR', due:nq(25), fte:1.5 },
-    c9:{ unitId:'MK', owner:'VTR', due:nq(45), fte:1 }, c10:{ unitId:'GL', owner:'CEO', due:nq(30), fte:0.5 },
-    c11:{ unitId:'MK', owner:'EDL', due:d(40), fte:1.5, nh:'Energieeffizienz' }, c12:{ unitId:'GL', owner:'CEO', due:d(15), fte:0.3 },
-    c13:{ unitId:'FD', owner:'ICT', due:d(25), fte:0.8 }, c14:{ unitId:'FD', owner:'ICT', due:d(-21), fte:1 },
-    c15:{ unitId:'GL', owner:'CEO', due:nq(60), fte:0.3 }, c16:{ unitId:'MK', owner:'VTR', due:d(-10), fte:0.2 },
-    c17:{ unitId:'EP', owner:'PRO', due:nq(15), fte:1, nh:'Erneuerbare Eigenproduktion' },
-  };
-  const akt = (id, title, owner, col, effort = 1) => ({ id, title, owner, col, effort });
-  const newCards = [
-    { id:'c18', title:'LEG-Pilotgebiete: Netzanschluss und Messkonzept prüfen', hf:'HF1', initiativeId:'ini1', owner:'NPL', prio:'wichtig', swimlane:'gemeinsam', col:'geplant', effort:3, created:d(-14),
-      desc:'Netzseitige Prüfung für die drei LEG-Pilotgebiete von MK', aktivitaeten:[akt('a50','Netzdaten der Pilotgebiete zusammenstellen','NPL','in-arbeit',1), akt('a51','Messkonzept mit Messwesen abstimmen','MES','offen',1)] },
-    { id:'c19', title:'OT-Monitoring Etappe 2 vorbereiten', hf:'HF5', initiativeId:'ini8', owner:'ICT', prio:'mittel', swimlane:'bereichsspezifisch', col:'analyse', effort:2, created:d(-46),
-      desc:'Überwachung der Betriebsnetze ausweiten', aktivitaeten:[akt('a52','Anforderungen aus Krisenübung übernehmen','ICT','offen',1)] },
-    { id:'c20', title:'LEG-Abrechnung: Messdaten-Schnittstelle spezifizieren', hf:'HF3', initiativeId:'ini5', owner:'VTR', prio:'mittel', swimlane:'bereichsspezifisch', col:'geplant', effort:2, created:d(-16),
-      desc:'Lastgangdaten der LEG-Mitglieder für die interne Verrechnung', aktivitaeten:[akt('a53','Datenformat mit Messwesen klären','VTR','offen',0.5), akt('a54','Abrechnungslogik mit Controlling prüfen','CTR','offen',0.5)] },
-  ].map(c => ({ qChecks:{}, retro:null, log:[{ date:c.created, action:'Erstellt', by:c.owner }], completed:null, ...c }));
-  const newX = { c18:{ unitId:'NE', owner:'NPL', due:nq(20), fte:2 }, c19:{ unitId:'FD', owner:'ICT', due:nq(60), fte:1 }, c20:{ unitId:'MK', owner:'VTR', due:nq(35), fte:0.8 } };
-  const cards = [...B.cards, ...newCards].map(c => {
-    const x = cardX[c.id] || newX[c.id] || { unitId:'GL', owner:c.owner, due:d(30), fte:0.5 };
-    return {
-      ...c, unitId:x.unitId, owner:x.owner, dueDate:x.due, baselineDue:x.due, fteDemand:x.fte, verzoegert:false,
-      nachhaltigkeit:!!x.nh, nachhaltigkeitBezug:x.nh || '',
-      aktivitaeten:(c.aktivitaeten || []).map(a => ({ ...a, owner: OWNER_MAP[a.owner] ? (a.owner === c.owner || x.unitId === a.owner ? x.owner : OWNER_MAP[a.owner]) : a.owner })),
-      log:(c.log || []).map(l => ({ ...l, by: l.by ? x.owner : l.by })),
-    };
-  });
-  // Qualitätscheck-Haken gehören weiter den GL-Mitgliedern (Schlüssel CEO, NE, EP, MK, FD)
+  const cards = [
+    card({ id:'c1', title:'Tandem bei Kunde C einführen', hf:'HF1', initiativeId:'ini1', unitId:'CO', owner:'LCO', prio:'wichtig', col:'bearbeitung', created:d(-20), dueDate:monthEnd(T),
+      desc:'Zweite Bezugsperson bei Kunde C vorstellen und ins Mandat einbinden.',
+      aktivitaeten:[akt('a1','Bezugsperson aus dem Bereich bestimmen','LCO','done'), akt('a2','Übergabegespräch vorbereiten','B3','in-arbeit'), akt('a3','Termin mit Kunde C','LCO','offen')] }),
+    card({ id:'c2', title:'Tandem bei Kunde A festigen', hf:'HF1', initiativeId:'ini1', unitId:'CO', owner:'B1', col:'qualitaet', created:d(-40), dueDate:d(5),
+      desc:'Zweite Bezugsperson übernimmt den Monatsbericht.', aktivitaeten:[akt('a4','Monatsbericht gemeinsam erstellen','B1','done'), akt('a5','Rückmeldung von Kunde A einholen','B1','done')] }),
+    card({ id:'c3', title:'Tandem bei Kunde D planen', hf:'HF1', initiativeId:'ini1', unitId:'CO', owner:'B4', col:'geplant', created:d(-8), dueDate:nq(20),
+      desc:'Passende Person und Einstieg ins Mandat klären.', aktivitaeten:[akt('a6','Mandatslage zusammenfassen','B4','offen'), akt('a7','Vorschlag an Leitung Change','B4','offen')] }),
+    card({ id:'c4', title:'Weekly im Bereich Change einführen', hf:'HF4', initiativeId:'ini2', unitId:'CO', owner:'LCO', col:'done', created:d(-60), dueDate:d(-20), completed:d(-21),
+      desc:'Weekly jeden Mittwoch 30 Minuten.', aktivitaeten:[akt('a8','Termin festlegen','LCO','done'), akt('a9','Erste drei Weekly moderieren','COO','done')],
+      retro:{ gut:'Kurz und verbindlich', schlecht:'Blocker wurden anfangs nicht genannt', anders:'Blocker zuerst', beschluesse:'Weekly bleibt am Mittwoch', actions:'', date:d(-21) } }),
+    card({ id:'c5', title:'Monthly im Bereich Umsetzung einführen', hf:'HF4', initiativeId:'ini2', unitId:'UM', owner:'LUM', col:'bearbeitung', created:d(-25), dueDate:d(12),
+      desc:'Monthly 90 Minuten mit Zahlen und Zusagen.', aktivitaeten:[akt('a10','Ablauf mit COO abstimmen','LUM','done'), akt('a11','Erstes Monthly durchführen','LUM','offen')] }),
+    card({ id:'c6', title:'Board für alle freischalten', hf:'HF3', initiativeId:'ini2', unitId:'GL', owner:'COO', col:'bearbeitung', created:d(-15), dueDate:d(10),
+      desc:'Zugänge, kurze Einführung, Spielregeln.', aktivitaeten:[akt('a12','Spielregeln auf einer Seite','COO','in-arbeit'), akt('a13','Einführung in beiden Bereichen','COO','offen')] }),
+    card({ id:'c7', title:'Zahlenspiegel je Bereich aufbauen', hf:'HF3', initiativeId:'ini3', unitId:'GL', owner:'COO', prio:'wichtig', col:'bearbeitung', created:d(-35), dueDate:d(8),
+      desc:'Umsatz, Auslastung, Marge je Bereich aus der Buchhaltung.', aktivitaeten:[akt('a14','Kostenstellen je Bereich','LAD','done'), akt('a15','Monatsauswertung bauen','COO','in-arbeit'), akt('a16','Erste Auswertung besprechen','COO','offen')] }),
+    card({ id:'c8', title:'Zahlen je Kunde monatlich liefern', hf:'HF3', initiativeId:'ini3', unitId:'AD', owner:'LAD', col:'geplant', created:d(-12), dueDate:d(18),
+      desc:'Stunden und Umsatz je Kunde aus der Zeiterfassung.', aktivitaeten:[akt('a17','Zeiterfassung je Kunde prüfen','LAD','offen'), akt('a18','Vorlage für den Bericht','LAD','offen')] }),
+    card({ id:'c9', title:'Auftrag und Fragen für Forschung und Entwicklung', hf:'HF2', initiativeId:'ini4', unitId:'GL', owner:'CEO', prio:'wichtig', col:'bearbeitung', created:d(-14), dueDate:d(20),
+      desc:'Welche Fragen soll der Bereich beantworten, wem dient er?', aktivitaeten:[akt('a19','Rückmeldungen der Schlüsselkunden sammeln','LCO','offen'), akt('a20','Entwurf Auftrag','CEO','in-arbeit')] }),
+    card({ id:'c10', title:'Personen und Finanzierung für den Aufbau rechnen', hf:'HF2', initiativeId:'ini4', unitId:'GL', owner:'COO', col:'geplant', created:d(-6), dueDate:nq(10),
+      desc:'Zwei Personen, Anlaufkosten, Deckung.', aktivitaeten:[akt('a21','Kostenmodell','COO','offen'), akt('a22','Varianten für die Leitung','COO','offen')] }),
+    card({ id:'c11', title:'Pakete für die Umsetzungsbegleitung beschreiben', hf:'HF2', initiativeId:'ini5', unitId:'UM', owner:'U1', col:'bearbeitung', created:d(-18), dueDate:d(15),
+      desc:'Drei Pakete mit Umfang und Preis.', aktivitaeten:[akt('a23','Bisherige Mandate auswerten','U1','done'), akt('a24','Paketbeschriebe','U1','in-arbeit'), akt('a25','Preise mit COO abstimmen','LUM','offen')] }),
+    card({ id:'c12', title:'Übergabe Beratung an Umsetzung bei Kunde B', hf:'HF1', initiativeId:'ini5', unitId:'UM', owner:'U2', prio:'wichtig', col:'analyse', created:d(-5), dueDate:d(14),
+      desc:'Umsetzungsplan für Kunde B mit dem Bereich Change.', aktivitaeten:[akt('a26','Zielbild von Change übernehmen','U2','offen'), akt('a27','Umsetzungsplan entwerfen','U2','offen')] }),
+    card({ id:'c13', title:'KI-Werkzeuge für Vorbereitung und Berichte testen', hf:'HF3', initiativeId:'ini6', unitId:'CO', owner:'B2', col:'bearbeitung', created:d(-16), dueDate:d(25),
+      desc:'Drei Werkzeuge an echten Mandaten erproben.', aktivitaeten:[akt('a28','Testfälle auswählen','B2','done'), akt('a29','Ergebnisse vergleichen','B5','in-arbeit')] }),
+    card({ id:'c14', title:'Regeln für Kundendaten und KI', hf:'HF3', initiativeId:'ini6', unitId:'AD', owner:'LAD', col:'geplant', created:d(-10), dueDate:nq(15),
+      desc:'Was darf in welche Werkzeuge, was nicht.', aktivitaeten:[akt('a30','Verträge der Kunden prüfen','LAD','offen'), akt('a31','Regeln auf einer Seite','LAD','offen')] }),
+    card({ id:'c15', title:'Erstgespräche auf drei Personen verteilen', hf:'HF5', initiativeId:'ini7', unitId:'GL', owner:'CEO', col:'bearbeitung', created:d(-30), dueDate:d(30),
+      desc:'Leitung Change und Beratung 1 übernehmen Erstgespräche.', aktivitaeten:[akt('a32','Leitfaden Erstgespräch','CEO','done'), akt('a33','Zwei Gespräche begleiten','LCO','in-arbeit')] }),
+    card({ id:'c16', title:'Angebotsbaukasten für alle', hf:'HF5', initiativeId:'ini7', unitId:'CO', owner:'B6', col:'analyse', created:d(-4), dueDate:nq(25),
+      desc:'Bausteine, mit denen alle ein Angebot schreiben können.', aktivitaeten:[akt('a34','Bestehende Angebote sammeln','B6','offen'), akt('a35','Bausteine ableiten','B6','offen')] }),
+    card({ id:'c17', title:'Stellenprofil Umsetzung schreiben', hf:'HF4', initiativeId:'ini8', unitId:'UM', owner:'LUM', col:'done', created:d(-30), dueDate:d(-10), completed:d(-12),
+      desc:'Profil, Aufgaben, Einarbeitung.', aktivitaeten:[akt('a36','Profil entwerfen','LUM','done'), akt('a37','Freigabe Leitung','CEO','done')] }),
+    card({ id:'c18', title:'Gespräche mit Bewerbenden führen', hf:'HF4', initiativeId:'ini8', unitId:'UM', owner:'LUM', col:'bearbeitung', created:d(-9), dueDate:nq(20),
+      desc:'Fünf Gespräche, zwei Zusagen.', aktivitaeten:[akt('a38','Erstgespräche','LUM','in-arbeit'), akt('a39','Fallarbeit','U1','offen')] }),
+    card({ id:'c19', title:'Vorlage Leistungsnachweis', hf:'HF3', initiativeId:'ini10', unitId:'AD', owner:'LAD', col:'qualitaet', created:d(-22), dueDate:d(3),
+      desc:'Eine Vorlage für alle Mandate.', aktivitaeten:[akt('a40','Vorlage entwerfen','LAD','done'), akt('a41','Mit beiden Bereichen testen','LAD','done')] }),
+    card({ id:'c20', title:'Rechnungslauf auf fünf Tage verkürzen', hf:'HF3', initiativeId:'ini10', unitId:'AD', owner:'LAD', col:'geplant', created:d(-7), dueDate:nq(5),
+      desc:'Ablauf vom Monatsende bis zur Rechnung.', aktivitaeten:[akt('a42','Heutigen Ablauf aufzeichnen','LAD','offen'), akt('a43','Engpässe beseitigen','LAD','offen')] }),
+    card({ id:'c21', title:'Kunde D: Rechnungsdaten nachliefern', hf:'HF3', initiativeId:'ini5', unitId:'UM', owner:'U1', col:'bearbeitung', created:d(-11), dueDate:d(4),
+      desc:'Stunden aus dem Oktober für die Rechnung an Kunde D.', aktivitaeten:[akt('a44','Stunden zusammentragen','U1','in-arbeit')] }),
+  ];
 
-  // ── Abhängigkeiten (5.6) ──
-  const annualEv = lastEvents(cadence, T, 'annual', 1)[0];
-  const dep = (o) => ({ toKind:'item', ownerPerson:null, escalatedTo:null, escalatedAt:null, note:'', fteDemand:null, links:{}, ...o });
+  const eom = monthEnd(T);
   const deps = [
-    dep({ id:'DEP-0001', fromId:'c2',  toId:'c1', type:'liefert',   identifiedTier:3, identifiedIn:'weekly', identifiedAt:d(-10), neededBy:nq(10), status:'offen',      ownerUnit:'NE', description:'Engpassliste aus der Lastflussanalyse für das Schnellverfahren' }),
-    dep({ id:'DEP-0002', fromId:'c9',  toId:'c8', type:'liefert',   identifiedTier:3, identifiedIn:'weekly', identifiedAt:d(-6),  neededBy:nq(30), status:'vereinbart', ownerUnit:'MK', description:'Mengengerüst der Pilotgemeinschaften für das Tarifmodell' }),
-    dep({ id:'DEP-0003', fromId:'c19', toId:'c13', type:'blockiert', identifiedTier:3, identifiedIn:'weekly', identifiedAt:d(-45), neededBy:nq(20), status:'offen',      ownerUnit:'FD', description:'Erkenntnisse der Krisenübung bestimmen die Monitoring-Anforderungen' }),
-    dep({ id:'DEP-0004', fromId:'c8',  toId:'c18', type:'liefert',  identifiedTier:3, identifiedIn:'weekly', identifiedAt:d(-12), neededBy:nq(5),  status:'gefaehrdet', ownerUnit:'NE', description:'Netzanschlussprüfung der drei LEG-Pilotgebiete; NE priorisiert nach Netzausbauplan' }),
-    dep({ id:'DEP-0005', fromId:'c20', toId:'c3', type:'liefert',   identifiedTier:3, identifiedIn:'monthly', identifiedAt:d(-15), neededBy:nq(40), status:'offen',     ownerUnit:'NE', description:'Lastgangdaten der Smart Meter für die LEG-Abrechnung' }),
-    dep({ id:'DEP-0006', fromId:'c17', toId:'c2', type:'liefert',   identifiedTier:3, identifiedIn:'weekly', identifiedAt:d(-8),  neededBy:nq(15), status:'offen',      ownerUnit:'NE', description:'Netzanschlusszusagen für acht Dachanlagen' }),
-    dep({ id:'DEP-0007', fromId:'ini5', toId:'NE', toKind:'unit', type:'benoetigt_ressource', identifiedTier:2, identifiedIn:'monthly', identifiedAt:d(-20), neededBy:nq(45), status:'offen', ownerUnit:'NE', fteDemand:4, description:'Netzplanung und Montage für den LEG-Rollout' }),
-    dep({ id:'DEP-0008', fromId:'c11', toId:'GL', toKind:'unit', type:'benoetigt_entscheid', identifiedTier:3, identifiedIn:'monthly', identifiedAt:d(-14), neededBy:d(25), status:'offen', ownerUnit:'GL', description:'Nachweiskauf als Rückfalloption für das Effizienzziel' }),
-    dep({ id:'DEP-0009', fromId:'HF2', toId:'HF4', type:'wirkt_auf', identifiedTier:1, identifiedIn:'annual', identifiedAt:annualEv ? annualEv.date : d(-50), neededBy:null, status:'offen', ownerUnit:'GL', links:{ EP:['ini3'] }, description:'Ausbau der Eigenproduktion verändert Beschaffungsbedarf und Anteil inländischer erneuerbarer Energie in der Grundversorgung' }),
-    dep({ id:'DEP-0010', fromId:'c7',  toId:'FD', toKind:'unit', type:'liefert', identifiedTier:3, identifiedIn:'quarterly', identifiedAt:d(-30), neededBy:d(12), status:'vereinbart', ownerUnit:'FD', description:'Risikobericht Controlling als Grundlage für die letzte Tranche' }),
-    dep({ id:'DEP-0011', fromId:'ini3', toId:'ini1', type:'liefert', identifiedTier:2, identifiedIn:'quarterly', identifiedAt:d(-35), neededBy:nq(60), status:'vereinbart', ownerUnit:'NE', description:'Ausbaupfad Netzebene 7 für die PV-Standorte' }),
+    // Blocker im Weekly des Bereichs Change (Pflicht aus dem Briefing)
+    dep({ id:'DEP-0001', fromId:'c1', toId:'GL', toKind:'unit', type:'blockiert', identifiedIn:'weekly', identifiedAt:d(-2), neededBy:eom, status:'offen', ownerUnit:'GL',
+      description:'Kunde C will nur mit dem CEO sprechen', blocker:true,
+      proposal:{ ownerPerson:'CEO', text:'Zweite Bezugsperson bei Kunde C einführen', neededBy:eom } }),
+    // Blocker im Weekly des Bereichs Umsetzung
+    dep({ id:'DEP-0002', fromId:'c21', toId:'AD', toKind:'unit', type:'blockiert', identifiedIn:'weekly', identifiedAt:d(-3), neededBy:d(4), status:'offen', ownerUnit:'AD',
+      description:'Zeiterfassung für Kunde D ist gesperrt', blocker:true }),
+    // Zusagen zwischen Bereichen
+    dep({ id:'DEP-0003', fromId:'c12', toId:'CO', toKind:'unit', type:'liefert', identifiedIn:'monthly', identifiedAt:d(-12), neededBy:d(6), status:'gefaehrdet', ownerUnit:'CO', ownerPerson:'B3',
+      description:'Zielbild und Übergabe Mandat Kunde B an die Umsetzung' }),
+    dep({ id:'DEP-0004', fromId:'c7', toId:'c8', type:'liefert', identifiedIn:'weekly', identifiedAt:d(-10), neededBy:d(9), status:'gefaehrdet', ownerUnit:'AD', ownerPerson:'LAD',
+      description:'Stunden und Umsatz je Kunde für den Zahlenspiegel' }),
+    dep({ id:'DEP-0005', fromId:'c9', toId:'CO', toKind:'unit', type:'liefert', identifiedIn:'monthly', identifiedAt:d(-14), neededBy:d(16), status:'vereinbart', ownerUnit:'CO', ownerPerson:'LCO',
+      description:'Rückmeldungen der Schlüsselkunden für den Aufbauplan' }),
+    dep({ id:'DEP-0006', fromId:'c11', toId:'c19', type:'liefert', identifiedIn:'weekly', identifiedAt:d(-20), neededBy:d(5), status:'vereinbart', ownerUnit:'AD', ownerPerson:'LAD',
+      description:'Vorlage Leistungsnachweis für die Pakete' }),
+    dep({ id:'DEP-0007', fromId:'c13', toId:'c14', type:'liefert', identifiedIn:'monthly', identifiedAt:d(-9), neededBy:nq(10), status:'offen', ownerUnit:'AD', ownerPerson:'LAD',
+      description:'Regeln für Kundendaten, bevor Werkzeuge an echten Mandaten laufen' }),
+    dep({ id:'DEP-0008', fromId:'c2', toId:'c4', type:'liefert', identifiedIn:'weekly', identifiedAt:d(-50), neededBy:d(-25), status:'erledigt', ownerUnit:'CO', ownerPerson:'LCO',
+      description:'Weekly-Termin für die Tandem-Abstimmung' }),
   ];
 
-  // ── Ressort-Updates je Einheit ──
-  const toUnit = { CEO:'GL', NE:'NE', EP:'EP', MK:'MK', FD:'FD' };
-  const ressorts = Object.fromEntries(Object.entries(B.ressorts).map(([pid, r]) => [toUnit[pid] || pid, {
-    period: monthKey(T), status:r.status, highlights:r.highlights, risiken:r.risiken, dismissed:[],
-    entscheide: r.entscheid ? [{ id:`e-${pid}`, text:r.entscheid, urgent:!!r.entscheidUrgent, itemId:null, dependencyId:null }] : [],
-  }]));
+  // Beschlussbedarfe der Bereiche (Ressort-Updates). Instanz ergibt sich aus Typ und Stufe.
+  const ressorts = {
+    GL:{ period:monthKey(T), status:'amber', highlights:'Management-OS in beiden Bereichen eingeführt. Aufbauplan Forschung und Entwicklung in Arbeit.', risiken:'Akquise hängt weiterhin stark am CEO.', dismissed:[], entscheide:[] },
+    CO:{ period:monthKey(T), status:'amber', highlights:'Tandem bei Kunde A läuft. Weekly jeden Mittwoch.', risiken:'Auslastung über dem Korridor, Kunde C blockiert das Tandem.', dismissed:[], entscheide:[
+      { id:'e-CO-1', text:'Kunde E vor Kunde F besetzen (beide Anfragen für das erste Quartal)', type:'priorisierung', urgent:true, itemId:null, dependencyId:null, since:d(-6) },
+      { id:'e-CO-2', text:'Aufstieg Change auf Stufe 2', type:'autonomie', targetAutonomy:2, urgent:false, itemId:null, dependencyId:null, since:d(-10) },
+    ] },
+    UM:{ period:monthKey(T), status:'green', highlights:'Stellenprofil freigegeben, Gespräche laufen.', risiken:'Übergabe Kunde B verzögert sich.', dismissed:[], entscheide:[
+      { id:'e-UM-1', text:'KI-Werkzeug für Umsetzungsberichte beschaffen', type:'budget', amount:35, urgent:false, itemId:null, dependencyId:null, since:d(-4) },
+    ] },
+    AD:{ period:monthKey(T), status:'green', highlights:'Vorlage Leistungsnachweis fast fertig.', risiken:'', dismissed:[], entscheide:[] },
+  };
 
-  // ── Entscheidungsregister ──
-  const halfEv = lastEvents(cadence, T, ['halfyear', 'annual'], 2)[0];
+  const annualEv = lastEvents(cadence, T, ['annual', 'halfyear', 'quarterly'], 1)[0];
   const decisions = [
-    annualEv && { id:'dec1', date:annualEv.date, format:'annual', tier:1, unitId:'GL', itemId:null, dependencyId:null, text:`Handlungsfelder bestätigt, Jahresziele ${PY} verabschiedet`, kind:'entscheid', owner:'CEO', dueDate:null, status:'umgesetzt' },
-    annualEv && { id:'dec2', date:annualEv.date, format:'annual', tier:1, unitId:'GL', itemId:'ini9', dependencyId:null, text:'Initiative Arbeitgeberprofil Technik pausiert', kind:'entscheid', owner:'CEO', dueDate:null, status:'umgesetzt' },
-    halfEv && { id:'dec3', date:halfEv.date, format:'halfyear', tier:1, unitId:'GL', itemId:'ini2', dependencyId:null, text:'Smart-Meter-Rollout beschleunigen, externe Montage prüfen', kind:'entscheid', owner:'NE', dueDate:addDays(halfEv.date, 60), status:'offen' },
-    { id:'dec4', date:d(-20), format:'monthly', tier:2, unitId:'MK', itemId:'c11', dependencyId:null, text:'Förderprogramm Umwälzpumpen lanciert', kind:'kenntnisnahme', owner:'MK', dueDate:null, status:'umgesetzt' },
-    { id:'dec5', date:d(-50), format:'quarterly', tier:2, unitId:'NE', itemId:'c18', dependencyId:null, text:'Messkonzept LEG mit MK klären', kind:'vertagt', owner:'NE', dueDate:d(-20), status:'offen' },
+    annualEv && { id:'dec1', date:annualEv.date, format:annualEv.type, tier:1, unitId:'GL', itemId:null, text:`Drei Ziele und Nein-Liste für ${Q} beschlossen`, kind:'entscheid', owner:'CEO', type:'ziel', status:'umgesetzt' },
+    annualEv && { id:'dec2', date:annualEv.date, format:annualEv.type, tier:1, unitId:'GL', itemId:'ini1', text:'Jeder Schlüsselkunde erhält ein Tandem', kind:'entscheid', owner:'CEO', type:'priorisierung', status:'offen', dueDate:d(40) },
+    { id:'dec3', date:d(-45), format:'monthly', tier:1, unitId:'GL', itemId:'ini2', text:'Weekly je Bereich am Mittwoch, Monthly am ersten Dienstag', kind:'entscheid', owner:'COO', type:'sonstiges', status:'umgesetzt' },
+    { id:'dec4', date:d(-21), format:'monthly', tier:2, unitId:'CO', itemId:'c4', text:'Blocker werden im Weekly zuerst genannt', kind:'entscheid', owner:'LCO', type:'sonstiges', status:'umgesetzt' },
+    { id:'dec5', date:d(-12), format:'weekly', tier:2, unitId:'UM', itemId:'c17', text:'Stellenprofil Umsetzung freigegeben', kind:'entscheid', owner:'CEO', type:'einstellung', status:'umgesetzt' },
   ].filter(Boolean);
 
-  // ══ Paket F: Prozess-Steuerung ══
-  // Guidance der GL auf Vorhaben (UC2)
-  const guidance = {
-    ini5: [{ date:d(-30), text:'Pilot auf drei Gemeinschaften begrenzen; Netzseite vorab mit NE klären.', by:'GL' }],
-    ini2: [{ date:d(-60), text:'Gesetzliche Quote hat Vorrang vor Komfortfunktionen.', by:'GL' }],
-    ini6: [{ date:d(-45), text:'Szenarien ohne Annahme eines Beschlusses zum Stromabkommen rechnen.', by:'CEO' }],
-  };
-  const initiativesF = initiatives.map(i => ({ ...i, guidance: guidance[i.id] || [] }));
-  // Annahmen mit Bearbeiter, Umfeld mit Datum, Jahresbilanz-Bestätigung (Vorbereitung UC1/UC3)
-  const assumptionOwner = { as1:'NE', as2:'CEO', as3:'MK', as4:'FD', as5:'CEO' };
-  const strategyF = { ...B.annualStrategy, goals,
-    assumptions: B.annualStrategy.assumptions.map(a => ({ ...a, owner: assumptionOwner[a.id] || 'CEO', updatedAt: d(-25) })),
-    environmentUpdatedAt: d(-20),
-    hfConfirmed: { HF1:true, HF2:true, HF3:false, HF4:true, HF5:true },
-    capabilityTopics: [],
-    budgetRequests: [...B.annualStrategy.budgetRequests, { id:'br5', hf:'HF2', title:'Batteriespeicher-Pilot für Gewerbekunden', amount:900, rationale:'Speicherangebot g13' }],
-  };
-  // Ressort-Entscheidungsbedarf mit Alter
-  const ressortsF = Object.fromEntries(Object.entries(ressorts).map(([u, r]) => [u, { ...r, entscheide: r.entscheide.map(e => ({ ...e, since: u === 'NE' ? d(-45) : d(-12), type: u === 'NE' ? 'ressource' : u === 'MK' ? 'budget' : 'sonstiges' })) }]));
-  // Teilstrategie-Reviews der Einheiten für den nächsten Strategiereview (nur wenn bereits vergangen)
-  const nextAnnual = nextEvent(cadence, T, 'annual');
-  const tsReviews = [];
-  if (nextAnnual) {
-    const cycle = yearOf(nextAnnual.date);
-    const doneAt = addDays(nextAnnual.date, -(TS_REVIEW_LEAD_DAYS + 5));
-    if (doneAt <= T) {
-      const rv = (unitId, ratings, inis, segmentChange, proposals) => ({ id:`tsr-${unitId}-${cycle}`, unitId, year:PY, cycle, sessionId:`demo-tsr-${unitId}`,
-        contributionRatings: ratings, initiativeRatings: inis, segmentChange, proposals, completedAt: doneAt });
-      tsReviews.push(
-        rv('NE', [{ goalId:'g1', wirkung:3, relevanz:4, kommentar:'Plan in Erarbeitung, Lastfluss zeigt Engpässe' }, { goalId:'g2', wirkung:2, relevanz:4, kommentar:'Montage hinter Plan' }],
-          [{ initiativeId:'ini1', einschaetzung:'wirkt', kommentar:'' }, { initiativeId:'ini2', einschaetzung:'unklar', kommentar:'Kapazität Montage' }],
-          'PV-Anschlussgesuche und Anfragen von LEG nehmen stark zu.',
-          [{ id:'pr-NE-1', kind:'ressource', text:'Externe Montagekapazität Smart Meter beschaffen', status:'offen', glNote:'' }]),
-        rv('EP', [{ goalId:'g4', wirkung:3, relevanz:4, kommentar:'Lieferfristen Wechselrichter' }, { goalId:'g9', wirkung:4, relevanz:4, kommentar:'' }],
-          [{ initiativeId:'ini3', einschaetzung:'wirkt', kommentar:'' }, { initiativeId:'ini4', einschaetzung:'unklar', kommentar:'Ankerkunden fehlen' }],
-          'Speicher werden für Gewerbekunden wirtschaftlich.',
-          [{ id:'pr-EP-1', kind:'initiative', text:'Batteriespeicher-Angebot als Initiative freigeben', status:'offen', glNote:'' }]),
-        rv('FD', [{ goalId:'g10', wirkung:4, relevanz:4, kommentar:'Segmentierung umgesetzt' }],
-          [{ initiativeId:'ini8', einschaetzung:'wirkt', kommentar:'' }],
-          'Anforderungen an OT-Sicherheit steigen.',
-          [{ id:'pr-FD-1', kind:'beitrag', text:'Beitrag zu g11 (Fachkräfte) an die GL zurückgeben', status:'offen', glNote:'' }]),
-      );
-    }
-  }
-  const decisionsF = decisions.map(x => normalizeDecision({ ...x, type: x.itemId === 'ini9' ? 'stopp' : x.itemId === 'ini2' ? 'priorisierung' : x.format === 'annual' ? 'ziel' : 'sonstiges' }));
-  // Kapazität je Person: Vorlage für Teammitglieder ergänzt capacityFor() automatisch
-  // ══ Paket G: Innovationspipeline ══
-  // Batteriespeicher und Wärmepumpen-Tarif laufen jetzt über die Pipeline; LEG-Initiative ist der Pilotbetrieb.
-  const initiativesG = initiativesF.filter(i => i.id !== 'ini13').map(i =>
-    i.id === 'ini5' ? { ...i, title:'LEG-Pilotbetrieb mit drei Gemeinschaften', kind:'intern', gate:null, postLaunchKpi:null } :
-    i.id === 'ini12' ? { ...i, kind:'intern', gate:null, postLaunchKpi:null, ventureId:'v7' } : i);
-  const hy = nextEvent(cadence, T, portfolioReviewTypes(cadence));
-  const A = (id, text, dimension, critical, evidenceLevel, status, lastTestedAt, evidenceNote = '') => ({ id, text, dimension, critical, evidenceLevel, status, lastTestedAt, evidenceNote });
-  const st = (gateId, fn, person, verdict, note = '') => ({ gateId, function:fn, person, verdict, note, date:d(-12) });
   const ventures = [
-    { id:'v1', title:'Produkt für lokale Elektrizitätsgemeinschaften', hf:'HF3', goalId:'g6', ownerUnit:'MK', sponsor:'CEO', lead:'VTR', ambition:'angrenzend', phase:'P3', pathType:'voll', phaseSince:d(-100), plannedDevBudget:400,
-      problem:'Lokale Elektrizitätsgemeinschaften brauchen Messung, Abrechnung und Beratung aus einer Hand.', solutionHypothesis:'Paket aus Messkonzept, Abrechnung und Kundenportal für Gemeinschaften ab 10 Mitgliedern.',
-      assumptions:[A('a1','Gemeinschaften wollen die Abrechnung auslagern','desirability',true,3,'bestaetigt',d(-30),'3 Pilotgemeinschaften'), A('a2','Bereitschaft für eine Servicegebühr pro Messpunkt','desirability',true,3,'bestaetigt',d(-25)),
-        A('a3','Viertelstunden-Messdaten sind für alle Mitglieder verfügbar','feasibility',true,3,'offen',d(-40),'Test in Pilotgebiet 1'), A('a4','Deckungsbeitrag positiv ab 40 Gemeinschaften','viability',true,1,'offen',d(-60),'nur Sekundärdaten')],
-      capabilities:[{ capabilityId:'cap4', builds:false, uses:true }, { capabilityId:'cap3', builds:false, uses:true }, { capabilityId:'cap6', builds:true, uses:false }],
-      capacityNeeds:[{ unitId:'NE', fte:1.5 }, { unitId:'FD', fte:0.5 }], economics:{ db:'ca. 150 kCHF pro Jahr ab Jahr 3', investment:400, payback:'4 Jahre' },
-      statements:[st('G3','Betrieb','EDL','ok'), st('G3','Recht','CEO','ok_mit_auflagen','Datenschutz bei Messdaten regeln'), st('G3','Informationssicherheit','ICT','ok'), st('G3','Finanzen','CTR','ok')],
-      gates:[{ gateId:'G1', date:d(-260), decision:'weiter', decisionId:null, score:{}, reviewerStatements:[], note:'' }, { gateId:'G2', date:d(-100), decision:'weiter', decisionId:null, score:{ fit:5, nutzen:4, markt:3, machbarkeit:3, risiko:3 }, reviewerStatements:[], note:'' }],
-      funding:[{ phase:'P2', approved:20, spent:12, at:d(-260) }, { phase:'P3', approved:40, spent:25, at:d(-100) }], nextGateDue: hy ? hy.date : d(60), holdCount:0,
-      postLaunch:{ kpis:[] }, learnings:{ confirmed:'', refuted:'', wouldDoDifferently:'' }, status:'aktiv', convertedToInitiativeId:null, manualChecks:{} },
-    { id:'v2', title:'Rechnungsansicht im Kundenportal', hf:'HF3', goalId:'', ownerUnit:'MK', sponsor:'MK', lead:'EDL', ambition:'kern', phase:'P2', pathType:'leicht', phaseSince:d(-40), plannedDevBudget:60,
-      problem:'Kundinnen und Kunden verstehen ihre Rechnung nicht und rufen deshalb den Kundenservice an.', solutionHypothesis:'Interaktive Rechnung mit Erklärungen im Kundenportal.',
-      assumptions:[A('b1','Ein Drittel der Anrufe betrifft Rechnungsfragen','desirability',true,2,'bestaetigt',d(-20)), A('b2','Portal kann Rechnungsdaten anzeigen','feasibility',true,2,'offen',d(-15)), A('b3','Weniger Anrufe sparen 0.5 FTE','viability',false,1,'offen',d(-15))],
-      capabilities:[{ capabilityId:'cap4', builds:false, uses:true }], capacityNeeds:[{ unitId:'FD', fte:0.3 }], statements:[], gates:[],
-      funding:[{ phase:'P2', approved:15, spent:14, at:d(-40) }], nextGateDue:d(20), holdCount:0, postLaunch:{ kpis:[] }, learnings:{}, status:'aktiv', manualChecks:{} },
-    { id:'v3', title:'Verbrauchsalarm aus Smart-Meter-Daten', hf:'HF1', goalId:'', ownerUnit:'NE', sponsor:'NE', lead:'MES', ambition:'kern', phase:'P4', pathType:'leicht', phaseSince:d(-70), plannedDevBudget:90,
-      problem:'Ungewöhnlicher Verbrauch (Leck, Defekt) fällt erst mit der Jahresrechnung auf.', solutionHypothesis:'Push-Hinweis bei Abweichung vom üblichen Lastprofil.',
-      assumptions:[A('c1','Kunden wollen Hinweise per App','desirability',true,3,'bestaetigt',d(-90)), A('c2','Lastprofile erkennen Abweichungen zuverlässig','feasibility',true,3,'bestaetigt',d(-80)), A('c3','Weniger Reklamationen decken Betriebskosten','viability',true,3,'bestaetigt',d(-75))],
-      capabilities:[{ capabilityId:'cap3', builds:true, uses:false }], capacityNeeds:[{ unitId:'NE', fte:0.4 }], statements:[], gates:[{ gateId:'G2', date:d(-500), decision:'weiter', score:{}, reviewerStatements:[], note:'' }, { gateId:'G3', date:d(-70), decision:'weiter', score:{}, reviewerStatements:[], note:'' }],
-      funding:[{ phase:'P2', approved:10, spent:10, at:d(-500) }, { phase:'P3', approved:30, spent:30, at:d(-400) }, { phase:'P4', approved:60, spent:40, at:d(-70) }], nextGateDue:d(120), holdCount:0, postLaunch:{ kpis:[] }, learnings:{}, status:'aktiv', manualChecks:{} },
-    { id:'v4', title:'Quartierspeicher für Gemeinden', hf:'HF2', goalId:'', ownerUnit:'EP', sponsor:'EP', lead:'PRO', ambition:'transformativ', phase:'P2', pathType:'voll', phaseSince:d(-40), plannedDevBudget:1500,
-      problem:'Dezentrale Einspeisung belastet das Netz in Quartieren mit vielen PV-Anlagen.', solutionHypothesis:'Gemeinschaftsbatterie im Quartier, finanziert über Nutzungsgebühren der Gemeinde.',
-      assumptions:[A('d1','Netzentlastung im Quartier messbar','feasibility',true,2,'offen',d(-20)), A('d2','Gemeinden zahlen eine Nutzungsgebühr für Quartierspeicher','viability',true,2,'widerlegt',d(-10),'4 von 5 Gemeinden lehnen ab'), A('d3','Bevölkerung akzeptiert Speicher im Quartier','desirability',true,1,'offen',d(-30))],
-      capabilities:[{ capabilityId:'cap5', builds:false, uses:true }], capacityNeeds:[], statements:[], gates:[{ gateId:'G1', date:d(-40), decision:'weiter', score:{}, reviewerStatements:[], note:'' }],
-      funding:[{ phase:'P2', approved:1, spent:1, at:d(-40) }], nextGateDue:d(50), holdCount:0, postLaunch:{ kpis:[] }, learnings:{}, status:'aktiv', manualChecks:{} },
-    { id:'v5', title:'Öffentliche Ladestationen in Gemeinden', hf:'HF3', goalId:'', ownerUnit:'MK', sponsor:'MK', lead:'VTR', ambition:'kern', phase:'P5', pathType:'voll', phaseSince:d(-200), plannedDevBudget:170,
-      problem:'Gemeinden ohne öffentliche Ladeinfrastruktur verlieren Besucher und Gewerbe.', solutionHypothesis:'Ladestationen im Contracting mit Abrechnung über das EVU.',
-      assumptions:[A('e1','Gemeinden wollen Ladeinfrastruktur im Contracting','desirability',true,4,'bestaetigt',d(-300)), A('e2','Auslastung von 6 Ladungen pro Tag erreichbar','viability',true,4,'offen',d(-30),'Ist 2.6')],
-      capabilities:[{ capabilityId:'cap7', builds:false, uses:true }], capacityNeeds:[{ unitId:'NE', fte:0.3 }], statements:[], gates:[{ gateId:'G4', date:d(-200), decision:'weiter', score:{}, reviewerStatements:[], note:'' }],
-      funding:[{ phase:'P2', approved:15, spent:15, at:d(-800) }, { phase:'P3', approved:40, spent:40, at:d(-650) }, { phase:'P4', approved:170, spent:170, at:d(-400) }],
-      nextGateDue: hy ? hy.date : d(90), holdCount:0, postLaunch:{ kpis:[{ label:'Ladevorgänge pro Station und Tag', target:6, actual:2.1, period:quarterLabel(addMonths(T, -6)) }, { label:'Ladevorgänge pro Station und Tag', target:6, actual:2.6, period:quarterLabel(addMonths(T, -3)) }] },
-      learnings:{}, status:'aktiv', manualChecks:{} },
-    { id:'v6', title:'Wärmepumpen-Contracting für Einfamilienhäuser', hf:'HF2', goalId:'', ownerUnit:'EP', sponsor:'EP', lead:'PRO', ambition:'angrenzend', phase:'P2', pathType:'voll', phaseSince:d(-200), plannedDevBudget:300,
-      problem:'Hausbesitzer scheuen die Investition in eine Wärmepumpe.', solutionHypothesis:'Contracting mit Monatsrate inklusive Wartung.',
-      assumptions:[A('f1','Hausbesitzer bevorzugen eine Monatsrate','desirability',true,2,'widerlegt',d(-130),'Förderprogramme decken den Bedarf')],
-      capabilities:[], capacityNeeds:[], statements:[], gates:[{ gateId:'G1', date:d(-200), decision:'weiter', score:{}, reviewerStatements:[], note:'' }, { gateId:'G2', date:d(-120), decision:'beenden', score:{}, reviewerStatements:[], note:'Kein Bedarf neben kantonalen Förderprogrammen' }],
-      funding:[{ phase:'P2', approved:8, spent:8, at:d(-200) }], nextGateDue:null, holdCount:0, postLaunch:{ kpis:[] }, status:'beendet', endedAt:d(-120), endedInPhase:'P2',
-      learnings:{ confirmed:'Interesse an Wärmepumpen ist hoch, Beratung wird geschätzt.', refuted:'Contracting-Rate ist nicht attraktiv, solange Förderprogramme die Investition decken.', wouldDoDifferently:'Förderlandschaft vor den Interviews analysieren; Beratung als eigenes Angebot prüfen.' } },
-    { id:'v7', title:'Dynamischer Tarif für Wärmepumpen', hf:'HF3', goalId:'g12', ownerUnit:'MK', sponsor:'MK', lead:'VTR', ambition:'angrenzend', phase:'P5', pathType:'voll', phaseSince:d(-400), plannedDevBudget:120,
-      problem:'Wärmepumpen laufen zu Spitzenzeiten und belasten Netz und Beschaffung.', solutionHypothesis:'Zeitvariabler Tarif mit Steuersignal.',
-      assumptions:[A('g1','Kunden lassen ihre Wärmepumpe steuern','desirability',true,4,'bestaetigt',d(-250))], capabilities:[{ capabilityId:'cap5', builds:true, uses:false }], capacityNeeds:[], statements:[],
-      gates:[{ gateId:'G5', date:d(-200), decision:'umwandeln', score:{}, reviewerStatements:[], note:'In die Umsetzungskaskade übernommen' }], funding:[{ phase:'P4', approved:120, spent:118, at:d(-500) }], nextGateDue:null, holdCount:0,
-      postLaunch:{ kpis:[{ label:'Verträge', target:400, actual:180, period:quarterLabel(addMonths(T, -3)) }] }, status:'umgewandelt', convertedToInitiativeId:'ini12', convertedAt:d(-200),
-      learnings:{ confirmed:'Steuerbarkeit wird akzeptiert, wenn Komfort garantiert ist.', refuted:'Preissignal allein reicht nicht, es braucht die Steuerung.', wouldDoDifferently:'Früher mit Herstellern der Wärmepumpen kooperieren.' } },
-    { id:'v8', title:'Batteriespeicher-Angebot für Gewerbe', hf:'HF2', goalId:'g13', ownerUnit:'EP', sponsor:'EP', lead:'HAN', ambition:'angrenzend', phase:'P1', pathType:'voll', phaseSince:d(-14), plannedDevBudget:900,
-      problem:'Gewerbekunden mit PV wollen Eigenverbrauch und Lastspitzen optimieren.', solutionHypothesis:'',
-      assumptions:[A('h1','Gewerbe zahlt für Lastspitzenkappung','viability',true,0,'offen',null)], capabilities:[{ capabilityId:'cap5', builds:false, uses:true }], capacityNeeds:[], statements:[], gates:[],
-      funding:[], nextGateDue:d(30), holdCount:0, postLaunch:{ kpis:[] }, learnings:{}, status:'aktiv', manualChecks:{} },
-    { id:'v9', title:'Flexibilitätsvermarktung für Kundenanlagen', hf:'HF2', goalId:'', ownerUnit:'EP', sponsor:'CEO', lead:'HAN', ambition:'transformativ', phase:'P1', pathType:'voll', phaseSince:d(-20), plannedDevBudget:800,
-      problem:'Flexibilität von Speichern und Wärmepumpen bleibt ungenutzt.', solutionHypothesis:'',
-      assumptions:[], capabilities:[{ capabilityId:'cap5', builds:false, uses:true }], capacityNeeds:[], statements:[], gates:[], funding:[], nextGateDue:d(70), holdCount:0, postLaunch:{ kpis:[] }, learnings:{}, status:'aktiv', manualChecks:{} },
+    venture({ id:'v1', title:'Forschung und Entwicklung', targetUnitId:'RD', hf:'HF2', ownerUnit:'GL', sponsor:'CEO', lead:'B5', phase:'P3', phaseSince:d(-60), nextGateDue:d(80),
+      problem:'Beratungswissen wird durch KI kopierbar, eigene Methoden fehlen.', solutionHypothesis:'Ein kleiner Bereich entwickelt Formate mit Wirkungsdaten für alle Bereiche.' }),
+    venture({ id:'v2', title:'Executive Coaching', targetUnitId:'EC', hf:'HF2', ownerUnit:'GL', sponsor:'CEO', lead:'LCO', phase:'P1', phaseSince:d(-30), nextGateDue:d(90),
+      problem:'Führungskräfte der Kunden fragen nach persönlicher Begleitung.', solutionHypothesis:'Coaching als eigener Bereich mit eigenem Angebot.' }),
+    venture({ id:'v3', title:'Exclusive Circle', targetUnitId:'XC', hf:'HF1', ownerUnit:'GL', sponsor:'CEO', lead:'CEO', phase:'P1', phaseSince:d(-20), nextGateDue:d(100),
+      problem:'Wiederkehrender Umsatz fehlt fast ganz.', solutionHypothesis:'Ein Kreis von Geschäftsleitungen mit Jahresbeitrag, getragen vom Coaching.' }),
+    venture({ id:'v4', title:'Change Kommunikation', targetUnitId:'CK', hf:'HF2', ownerUnit:'GL', sponsor:'COO', lead:'B1', phase:'P2', phaseSince:d(-40), nextGateDue:d(110),
+      problem:'Kommunikation in Veränderungen wird heute extern eingekauft.', solutionHypothesis:'Kommunikation als Bereich, der Mandate aus Change ergänzt.' }),
+    venture({ id:'v5', title:'Nachwuchsprogramm', hf:'HF4', ownerUnit:'GL', sponsor:'COO', lead:'LUM', phase:'P1', phaseSince:d(-10), nextGateDue:d(120),
+      problem:'Erfahrene Beratende sind schwer zu finden.', solutionHypothesis:'Eigene Nachwuchsleute über zwei Jahre ausbilden.' }),
   ];
-  const depsG = [...deps, { id:'DEP-0012', fromId:'v1', toId:'NE', toKind:'unit', type:'liefert', identifiedTier:2, identifiedIn:'monthly', identifiedAt:d(-25), neededBy:hy ? hy.date : d(60), status:'offen', ownerUnit:'NE', ownerPerson:null, escalatedTo:null, escalatedAt:null, note:'', fteDemand:null, links:{}, description:'Stellungnahme und Messkonzept Netz für die LEG-Abrechnung' }];
-  return { ...B, initiatives:initiativesG, cards, ressorts:ressortsF, annualStrategy:strategyF, teilstrategien, deps:depsG, decisions:decisionsF,
-    tsReviews, annualReviews:[], agendaItems:[], ventures };
+
+  const quarterNo = {
+    [Q]: [
+      { id:'no1', text:'Keine neuen Bereiche starten' },
+      { id:'no2', text:'Keine Einstellungen ausserhalb der Umsetzung' },
+      { id:'no3', text:'Kein neues Angebot ohne Pilotkunden' },
+    ],
+    [Qprev]: [
+      { id:'no4', text:'Keine Mandate unter 20 Beratungstagen' },
+      { id:'no5', text:'Keine neuen Werkzeuge ausser dem Board' },
+    ],
+  };
+
+  const capacity = {
+    [m(0)]: { CEO:{ totalDays:20 }, COO:{ totalDays:20 }, LCO:{ totalDays:18 }, LUM:{ totalDays:20 }, LAD:{ totalDays:16 } },
+    [m(1)]: { CEO:{ totalDays:14 }, COO:{ totalDays:18 }, LCO:{ totalDays:15 }, LUM:{ totalDays:20 }, LAD:{ totalDays:16 } },
+  };
+
+  const termine = [
+    { date:d(8),  title:'Verwaltungsrat: Budget und Aufbauplan', tone:'coral' },
+    { date:d(15), title:'Rückmeldegespräch Kunde A', tone:'amber' },
+  ];
+  const monthFocus = { [m(0)]: 'Tandem bei Kunde C einführen und Zahlen je Bereich liefern' };
+  const strategy = {
+    leitgedanke:'Breiter tragen, gemeinsam takten',
+    assumptions:[
+      { id:'as1', text:'Schlüsselkunden akzeptieren eine zweite Bezugsperson', status:'wackelt', note:'Kunde C zögert', owner:'LCO' },
+      { id:'as2', text:'Die Nachfrage nach Umsetzungsbegleitung wächst weiter', status:'gueltig', note:'', owner:'LUM' },
+      { id:'as3', text:'KI senkt den Aufwand für Vorbereitung um einen Viertel', status:'wackelt', note:'Test läuft', owner:'B2' },
+      { id:'as4', text:'Der Aufbau lässt sich aus dem laufenden Gewinn finanzieren', status:'wackelt', note:'Finanzierung offen', owner:'CEO' },
+    ],
+    environment:{
+      markt:'Unternehmen kaufen Beratung kürzer und verlangen Umsetzung aus einer Hand.',
+      technologie:'KI-Werkzeuge erledigen Recherche, Auswertung und Berichte in Minuten.',
+      eigentuemer:'Die Eigentümer wollen wachsen, ohne die Marge unter zehn Prozent fallen zu lassen.',
+    },
+    budgetRequests:[
+      { id:'br1', hf:'HF2', title:'Anlauf Forschung und Entwicklung', amount:180, rationale:'Aufbauplan' },
+      { id:'br2', hf:'HF3', title:'KI-Werkzeuge für alle', amount:40, rationale:'KI im Beratungsalltag' },
+    ],
+  };
+  return { goals, initiatives, cards, deps, ressorts, decisions, ventures, quarterNo, capacity, termine, monthFocus, strategy,
+    sessionsText:{ weekly:'Blocker Kunde C aufgenommen. Übergabe Kunde B gefährdet.', monthly:'Zahlen je Bereich noch nicht vollständig. Auslastung Change zu hoch.', quarter:'Drei Ziele und Nein-Liste beschlossen.' } };
 }
+
+// ══ SZENARIO «IN 3 JAHREN» ═══════════════════════════════════════
+function in3jahren(T, cadence, d, m, nq, Q, Qprev, Qprev2) {
+  const goals = [
+    { id:'g1', hf:'HF1', quarter:Q, text:'Exclusive Circle mit zwölf zahlenden Mitgliedern', kpiId:'wiederkehrend', target:'12 Mitglieder', status:'auf-kurs', ownerUnit:'XC', owner:'LEC', enablerId:'en11' },
+    { id:'g2', hf:'HF4', quarter:Q, text:'Zweite Führungsgeneration: drei Personen übernehmen Bereichsaufgaben', kpiId:'', target:'3 Personen', status:'auf-kurs', ownerUnit:'GL', owner:'CEO', enablerId:'en8' },
+    { id:'g3', hf:'HF3', quarter:Q, text:'Zwei Formate mit Wirkungsdaten im Markt', kpiId:'entwicklung', target:'2 Formate', status:'gefaehrdet', ownerUnit:'RD', owner:'LRD', enablerId:'en10' },
+    { id:'gp1', hf:'HF2', quarter:Qprev, text:'Bereich Kommunikation trägt sich selbst', kpiId:'umsatzkopf', target:'Deckung erreicht', status:'erreicht', ownerUnit:'CK', owner:'LCK' },
+    { id:'gp2', hf:'HF1', quarter:Qprev, text:'Wiederbeauftragung über 70 Prozent', kpiId:'wiederauftrag', target:'≥ 70 %', status:'erreicht', ownerUnit:'CO', owner:'LCO' },
+    { id:'gp3', hf:'HF4', quarter:Qprev2, text:'Umsetzung in drei Teams organisiert', kpiId:'', target:'3 Teams', status:'erreicht', ownerUnit:'UM', owner:'LUM' },
+  ];
+  const initiatives = [
+    ini({ id:'ini1', hf:'HF1', goalId:'g1', unitId:'XC', owner:'LEC', status:'aktiv', from:m(-3), to:m(4), budget:40, enablerId:'en11', title:'Exclusive Circle ausbauen', desc:'Vier weitere Mitglieder gewinnen.', ergebnis:'Zwölf Mitglieder' }),
+    ini({ id:'ini2', hf:'HF4', goalId:'g2', unitId:'GL', owner:'CEO', status:'aktiv', from:m(-4), to:m(5), budget:60, enablerId:'en8', title:'Zweite Führungsgeneration', desc:'Drei Personen übernehmen Aufgaben der Bereichsleitungen.', ergebnis:'Drei Stellvertretungen im Einsatz' }),
+    ini({ id:'ini3', hf:'HF3', goalId:'g3', unitId:'RD', owner:'LRD', status:'aktiv', from:m(-5), to:m(3), budget:90, enablerId:'en10', title:'Formate mit Wirkungsdaten', desc:'Wirkung von Workshops und Begleitungen messbar machen.', ergebnis:'Zwei Formate mit Wirkungsbericht' }),
+    ini({ id:'ini4', hf:'HF2', goalId:'', unitId:'CK', owner:'LCK', status:'aktiv', from:m(-2), to:m(4), budget:20, title:'Kommunikation in jedem Change-Mandat', desc:'Kommunikation als fester Baustein in Change-Angeboten.', ergebnis:'Jedes zweite Change-Mandat mit Kommunikation' }),
+    ini({ id:'ini5', hf:'HF4', goalId:'', unitId:'UM', owner:'LUM', status:'aktiv', from:m(-2), to:m(3), budget:15, title:'Einarbeitung in drei Teams vereinheitlichen', desc:'Gleiche Einarbeitung für alle Teams.', ergebnis:'Einarbeitung in vier Wochen' }),
+    ini({ id:'ini6', hf:'HF1', goalId:'', unitId:'CO', owner:'LCO', status:'aktiv', from:m(-1), to:m(5), budget:25, title:'Mandate über mehrere Bereiche', desc:'Change, Umsetzung und Kommunikation gemeinsam anbieten.', ergebnis:'Zehn Mandate über mehrere Bereiche' }),
+    ini({ id:'ini7', hf:'HF4', goalId:'', unitId:'GL', owner:'COO', status:'geplant', from:m(1), to:m(6), budget:30, enablerId:'en13', title:'Beteiligungsmodell für Bereichsverantwortliche', desc:'Beteiligung am Ergebnis des eigenen Bereichs.', ergebnis:'Modell beschlossen' }),
+    ini({ id:'ini8', hf:'HF4', goalId:'', unitId:'AD', owner:'LAD', status:'aktiv', from:m(-3), to:m(3), budget:20, enablerId:'en12', title:'Rekrutierung als fester Ablauf', desc:'Von der Ansprache bis zur Einarbeitung.', ergebnis:'Ablauf in allen Bereichen genutzt' }),
+    ini({ id:'ini9', hf:'HF3', goalId:'', unitId:'EC', owner:'LEC', status:'aktiv', from:m(-2), to:m(4), budget:12, title:'Coaching-Angebot für zweite Führungsebene', desc:'Paket für neue Führungskräfte der Kunden.', ergebnis:'Paket mit drei Pilotkunden' }),
+  ];
+  const cards = [
+    card({ id:'c1', title:'Vier Kandidaten für den Circle ansprechen', hf:'HF1', initiativeId:'ini1', unitId:'XC', owner:'LEC', col:'bearbeitung', created:d(-20), dueDate:d(20), aktivitaeten:[akt('a1','Liste abstimmen','LEC','done'), akt('a2','Gespräche führen','C1','in-arbeit')] }),
+    card({ id:'c2', title:'Jahresprogramm des Circle', hf:'HF1', initiativeId:'ini1', unitId:'XC', owner:'C1', col:'geplant', created:d(-8), dueDate:nq(10), aktivitaeten:[akt('a3','Themen sammeln','C1','offen'), akt('a4','Gäste anfragen','LEC','offen')] }),
+    card({ id:'c3', title:'Stellvertretung Change einarbeiten', hf:'HF4', initiativeId:'ini2', unitId:'CO', owner:'LCO', col:'bearbeitung', created:d(-30), dueDate:d(25), aktivitaeten:[akt('a5','Aufgaben übergeben','LCO','in-arbeit'), akt('a6','Monthly moderieren','B1','offen')] }),
+    card({ id:'c4', title:'Stellvertretung Umsetzung einarbeiten', hf:'HF4', initiativeId:'ini2', unitId:'UM', owner:'LUM', col:'bearbeitung', created:d(-25), dueDate:d(30), aktivitaeten:[akt('a7','Aufgaben übergeben','LUM','in-arbeit'), akt('a8','Weekly Team 1 übernehmen','T1','done')] }),
+    card({ id:'c5', title:'Wirkungsmessung Workshop-Format', hf:'HF3', initiativeId:'ini3', unitId:'RD', owner:'F1', col:'qualitaet', created:d(-40), dueDate:d(6), aktivitaeten:[akt('a9','Messpunkte festlegen','F1','done'), akt('a10','Erste Auswertung','LRD','done')] }),
+    card({ id:'c6', title:'Wirkungsbericht für Kunden', hf:'HF3', initiativeId:'ini3', unitId:'RD', owner:'LRD', col:'bearbeitung', created:d(-15), dueDate:d(18), aktivitaeten:[akt('a11','Vorlage','LRD','in-arbeit'), akt('a12','Test mit Kunde A','B2','offen')] }),
+    card({ id:'c7', title:'Kommunikationsbaustein im Change-Angebot', hf:'HF2', initiativeId:'ini4', unitId:'CK', owner:'K1', col:'done', created:d(-35), dueDate:d(-5), completed:d(-6), aktivitaeten:[akt('a13','Baustein schreiben','K1','done')] }),
+    card({ id:'c8', title:'Drei Mandate gemeinsam mit Change', hf:'HF2', initiativeId:'ini4', unitId:'CK', owner:'LCK', col:'bearbeitung', created:d(-12), dueDate:nq(15), aktivitaeten:[akt('a14','Mandate auswählen','LCK','done'), akt('a15','Kickoff mit Change','K2','offen')] }),
+    card({ id:'c9', title:'Einarbeitungsplan für alle Teams', hf:'HF4', initiativeId:'ini5', unitId:'UM', owner:'T2', col:'geplant', created:d(-9), dueDate:d(28), aktivitaeten:[akt('a16','Pläne der Teams vergleichen','T2','offen'), akt('a17','Gemeinsamer Plan','T3','offen')] }),
+    card({ id:'c10', title:'Angebot über drei Bereiche für Kunde E', hf:'HF1', initiativeId:'ini6', unitId:'CO', owner:'B4', prio:'wichtig', col:'bearbeitung', created:d(-10), dueDate:d(12), aktivitaeten:[akt('a18','Angebot Change','B4','done'), akt('a19','Teil Umsetzung','T1','in-arbeit'), akt('a20','Teil Kommunikation','K3','offen')] }),
+    card({ id:'c11', title:'Varianten Beteiligungsmodell', hf:'HF4', initiativeId:'ini7', unitId:'GL', owner:'COO', col:'analyse', created:d(-5), dueDate:nq(30), aktivitaeten:[akt('a21','Modelle anderer Firmen','COO','offen'), akt('a22','Steuerliche Fragen','LAD','offen')] }),
+    card({ id:'c12', title:'Rekrutierungsablauf in allen Bereichen', hf:'HF4', initiativeId:'ini8', unitId:'AD', owner:'LAD', col:'bearbeitung', created:d(-28), dueDate:d(15), aktivitaeten:[akt('a23','Ablauf beschreiben','LAD','done'), akt('a24','Mit allen Bereichen testen','LAD','in-arbeit')] }),
+    card({ id:'c13', title:'Coaching-Paket für neue Führungskräfte', hf:'HF3', initiativeId:'ini9', unitId:'EC', owner:'C2', col:'bearbeitung', created:d(-14), dueDate:d(22), aktivitaeten:[akt('a25','Paket beschreiben','C2','in-arbeit'), akt('a26','Drei Pilotkunden','LEC','offen')] }),
+    card({ id:'c14', title:'Team 3: Mandat Kunde F übernehmen', hf:'HF1', initiativeId:'ini5', unitId:'UM', owner:'T3', col:'bearbeitung', created:d(-6), dueDate:d(9), aktivitaeten:[akt('a27','Übergabe von Change','T3','in-arbeit')] }),
+  ];
+  const deps = [
+    dep({ id:'DEP-0001', fromId:'c10', toId:'CK', toKind:'unit', type:'blockiert', identifiedIn:'weekly', identifiedAt:d(-2), neededBy:d(7), status:'offen', ownerUnit:'CK', description:'Teil Kommunikation für Kunde E fehlt', blocker:true }),
+    dep({ id:'DEP-0002', fromId:'c14', toId:'CO', toKind:'unit', type:'blockiert', identifiedIn:'weekly', identifiedAt:d(-1), neededBy:d(5), status:'offen', ownerUnit:'CO', description:'Zielbild Kunde F nicht übergeben', blocker:true }),
+    dep({ id:'DEP-0003', fromId:'c6', toId:'CO', toKind:'unit', type:'liefert', identifiedIn:'monthly', identifiedAt:d(-15), neededBy:d(10), status:'gefaehrdet', ownerUnit:'CO', ownerPerson:'B2', description:'Testkunde für den Wirkungsbericht' }),
+    dep({ id:'DEP-0004', fromId:'c2', toId:'RD', toKind:'unit', type:'liefert', identifiedIn:'monthly', identifiedAt:d(-8), neededBy:d(20), status:'gefaehrdet', ownerUnit:'RD', ownerPerson:'LRD', description:'Wirkungsdaten für das Jahresprogramm des Circle' }),
+    dep({ id:'DEP-0005', fromId:'c8', toId:'c7', type:'liefert', identifiedIn:'weekly', identifiedAt:d(-30), neededBy:d(-6), status:'erledigt', ownerUnit:'CK', ownerPerson:'K1', description:'Kommunikationsbaustein' }),
+    dep({ id:'DEP-0006', fromId:'c9', toId:'AD', toKind:'unit', type:'liefert', identifiedIn:'monthly', identifiedAt:d(-9), neededBy:d(25), status:'vereinbart', ownerUnit:'AD', ownerPerson:'LAD', description:'Einarbeitungsunterlagen aus dem Rekrutierungsablauf' }),
+    dep({ id:'DEP-0007', fromId:'c3', toId:'EC', toKind:'unit', type:'liefert', identifiedIn:'monthly', identifiedAt:d(-20), neededBy:d(30), status:'vereinbart', ownerUnit:'EC', ownerPerson:'LEC', description:'Coaching für die Stellvertretung Change' }),
+  ];
+  const ressorts = {
+    GL:{ period:monthKey(T), status:'green', highlights:'Sechs Bereiche aktiv, 38 Personen.', risiken:'Zweite Führungsgeneration noch dünn.', dismissed:[], entscheide:[
+      { id:'e-GL-1', text:'Beteiligungsmodell für Bereichsverantwortliche ausarbeiten lassen', type:'sonstiges', urgent:false, itemId:'ini7', dependencyId:null, since:d(-5) },
+    ] },
+    CO:{ period:monthKey(T), status:'green', highlights:'Wiederbeauftragung bei 72 Prozent.', risiken:'', dismissed:[], entscheide:[
+      { id:'e-CO-1', text:'Kunde E vor Kunde B besetzen', type:'priorisierung', urgent:true, itemId:null, dependencyId:null, since:d(-3) },
+    ] },
+    UM:{ period:monthKey(T), status:'green', highlights:'Drei Teams arbeiten selbständig.', risiken:'Einarbeitung uneinheitlich.', dismissed:[], entscheide:[
+      { id:'e-UM-1', text:'Weiterbildung Moderation für Team 2', type:'budget', amount:15, urgent:false, itemId:null, dependencyId:null, since:d(-6) },
+    ] },
+    CK:{ period:monthKey(T), status:'green', highlights:'Bereich trägt sich.', risiken:'', dismissed:[], entscheide:[] },
+    EC:{ period:monthKey(T), status:'green', highlights:'Coaching ausgelastet.', risiken:'', dismissed:[], entscheide:[] },
+    XC:{ period:monthKey(T), status:'amber', highlights:'Acht Mitglieder.', risiken:'Gewinnung langsamer als geplant.', dismissed:[], entscheide:[] },
+    RD:{ period:monthKey(T), status:'amber', highlights:'Erstes Format gemessen.', risiken:'Testkunde fehlt.', dismissed:[], entscheide:[] },
+    AD:{ period:monthKey(T), status:'green', highlights:'Rekrutierungsablauf im Test.', risiken:'', dismissed:[], entscheide:[] },
+  };
+  const ev = lastEvents(cadence, T, ['annual', 'halfyear', 'quarterly'], 1)[0];
+  const decisions = [
+    ev && { id:'dec1', date:ev.date, format:ev.type, tier:1, unitId:'GL', itemId:null, text:`Drei Ziele und Nein-Liste für ${Q} beschlossen`, kind:'entscheid', owner:'CEO', type:'ziel', status:'umgesetzt' },
+    { id:'dec2', date:d(-60), format:'quarterly', tier:1, unitId:'GL', itemId:null, text:'Aufstieg Umsetzung auf Stufe 2', kind:'entscheid', owner:'CEO', type:'autonomie', status:'umgesetzt' },
+    { id:'dec3', date:d(-40), format:'monthly', tier:2, unitId:'CO', itemId:null, text:'Kunde A erhält ein Mandat über drei Bereiche', kind:'entscheid', owner:'LCO', type:'priorisierung', status:'umgesetzt' },
+    { id:'dec4', date:d(-20), format:'monthly', tier:2, unitId:'CK', itemId:'c7', text:'Kommunikationsbaustein fest im Change-Angebot', kind:'entscheid', owner:'LCK', type:'freigabe', status:'umgesetzt' },
+    { id:'dec5', date:d(-10), format:'weekly', tier:2, unitId:'UM', itemId:'c9', text:'Einarbeitung in allen Teams gleich', kind:'entscheid', owner:'LUM', type:'sonstiges', status:'offen', dueDate:d(28) },
+  ].filter(Boolean);
+  const ventures = [
+    venture({ id:'v1', title:'Forschung und Entwicklung', targetUnitId:'RD', hf:'HF2', ownerUnit:'GL', sponsor:'CEO', lead:'LRD', phase:'P5', status:'umgewandelt', phaseSince:d(-700), nextGateDue:null, convertedAt:d(-700) }),
+    venture({ id:'v2', title:'Executive Coaching', targetUnitId:'EC', hf:'HF2', ownerUnit:'GL', sponsor:'CEO', lead:'LEC', phase:'P5', status:'umgewandelt', phaseSince:d(-600), nextGateDue:null, convertedAt:d(-600) }),
+    venture({ id:'v3', title:'Exclusive Circle', targetUnitId:'XC', hf:'HF1', ownerUnit:'GL', sponsor:'CEO', lead:'LEC', phase:'P5', status:'umgewandelt', phaseSince:d(-400), nextGateDue:null, convertedAt:d(-400) }),
+    venture({ id:'v4', title:'Change Kommunikation', targetUnitId:'CK', hf:'HF2', ownerUnit:'GL', sponsor:'COO', lead:'LCK', phase:'P5', status:'umgewandelt', phaseSince:d(-500), nextGateDue:null, convertedAt:d(-500) }),
+    venture({ id:'v5', title:'Nachwuchsprogramm', hf:'HF4', ownerUnit:'AD', sponsor:'COO', lead:'LAD', phase:'P3', phaseSince:d(-90), nextGateDue:d(90),
+      problem:'Erfahrene Beratende sind schwer zu finden.', solutionHypothesis:'Eigene Nachwuchsleute über zwei Jahre ausbilden.' }),
+    venture({ id:'v6', title:'Wirkungsdaten als Abonnement', hf:'HF1', ownerUnit:'RD', sponsor:'COO', lead:'F1', phase:'P1', phaseSince:d(-15), nextGateDue:d(100),
+      problem:'Kunden wollen die Wirkung laufend sehen.', solutionHypothesis:'Quartalsbericht zur Wirkung als Abonnement.' }),
+    venture({ id:'v7', title:'Format für Verwaltungsräte', hf:'HF5', ownerUnit:'EC', sponsor:'CEO', lead:'LEC', phase:'P2', phaseSince:d(-45), nextGateDue:d(110),
+      problem:'Verwaltungsräte der Kunden fragen nach Begleitung.', solutionHypothesis:'Halbtägiges Format für Verwaltungsräte.' }),
+  ];
+  const quarterNo = {
+    [Q]: [
+      { id:'no1', text:'Kein siebter Bereich' },
+      { id:'no2', text:'Keine Mandate ohne Wirkungsmessung' },
+      { id:'no3', text:'Keine Einstellung ohne Einarbeitungsplan' },
+    ],
+    [Qprev]: [{ id:'no4', text:'Keine neuen Kunden im grössten Segment' }],
+  };
+  const capacity = { [m(0)]: { CEO:{ totalDays:18 }, COO:{ totalDays:20 } } };
+  const termine = [{ date:d(9), title:'Verwaltungsrat: Beteiligungsmodell und Horizont-Abgleich', tone:'coral' }];
+  const monthFocus = { [m(0)]: 'Zweite Führungsgeneration einarbeiten' };
+  const strategy = {
+    leitgedanke:'Autonome Bereiche, gemeinsame Firma',
+    assumptions:[
+      { id:'as1', text:'Bereiche auf Stufe 3 brauchen kaum Leitung', status:'gueltig', note:'', owner:'COO' },
+      { id:'as2', text:'Wiederkehrende Beiträge wachsen ohne zusätzliche Personen', status:'wackelt', note:'Circle wächst langsamer', owner:'LEC' },
+    ],
+    environment:{
+      markt:'Kunden kaufen Wirkung statt Tage.',
+      technologie:'KI liefert Standardberatung fast kostenlos.',
+      eigentuemer:'Die Eigentümer wollen die Firma unabhängig von der Gründergeneration.',
+    },
+    budgetRequests:[{ id:'br1', hf:'HF4', title:'Beteiligungsmodell', amount:300, rationale:'Bereichsverantwortliche halten' }],
+  };
+  return { goals, initiatives, cards, deps, ressorts, decisions, ventures, quarterNo, capacity, termine, monthFocus, strategy,
+    sessionsText:{ weekly:'Zwei Blocker zwischen Bereichen aufgenommen.', monthly:'Alle Bereiche im Korridor.', quarter:'Horizont-Abgleich vorbereitet.' } };
+}
+
+// ══ AUFBAU ═══════════════════════════════════════════════════════
+export function buildDemo(T, cadence = DEFAULT_CADENCE, scenario = 'heute') {
+  const d = (n) => addDays(T, n);
+  const m = (n) => monthKey(addMonths(T, n));
+  const nq = (n) => addDays(quarterStart(T, 1), n);
+  const Q = quarterLabel(T), Qprev = quarterLabel(addMonths(T, -3)), Qprev2 = quarterLabel(addMonths(T, -6));
+  const S = (scenario === 'in3jahren' ? in3jahren : heute)(T, cadence, d, m, nq, Q, Qprev, Qprev2);
+  const org = companyOrg(scenario);
+  const kpis = kpisFor(scenario);
+  const PY = planningYear(cadence, T);
+  const gl = org.persons.filter(p => p.gl).map(p => p.id);
+
+  // Sitzungen und Check-out-Werte relativ zum Stichtag
+  const evQ = lastEvents(cadence, T, ['quarterly', 'halfyear', 'annual'], 2);
+  const sessions = [
+    ...evQ.map((e, i) => ({ id:`ses-q${i}`, type:e.type, date:e.date, participants:gl, highlights: i === evQ.length - 1 ? S.sessionsText.quarter : 'Ziele des Quartals beurteilt.', decisions:'', open:'', score: 6 + i * 0.4 })),
+    { id:'ses-m', type:'monthly', date:d(-20), participants:gl, highlights:S.sessionsText.monthly, decisions:'', open:'', score:null },
+    { id:'ses-w', type:'weekly', date:d(-7), participants:gl, highlights:S.sessionsText.weekly, decisions:'', open:'', score:null },
+  ].sort((a, b) => a.date.localeCompare(b.date));
+  const scores = evQ.map((e, i) => {
+    const vals = Object.fromEntries(gl.map((p, j) => [p, 6 + i * 0.5 + j * 0.5]));
+    return { id:`sc${i}`, date:e.date, quarter:quarterLabel(e.date), format:e.type, vals, avg:Object.values(vals).reduce((a, b) => a + b, 0) / gl.length, context:'Check-out' };
+  });
+
+  const past = lastEvents(cadence, T, portfolioReviewTypes(cadence), 2);
+  const halfYearReviews = past.map((e, idx) => ({ id:`hy${idx + 1}`, period:periodOfEvent(e), date:e.date, source:e.type,
+    portfolioDecisions:S.initiatives.filter(i => i.status === 'aktiv').map(i => ({ initiativeId:i.id, decision:'weiter', rationale:'' })),
+    resourceNotes:'', collaborationNotes:'', boardReportDraft:'' }));
+
+  const nextQ = nextEvent(cadence, d(1), ['quarterly', 'halfyear', 'annual']);
+  const termine = [...S.termine, nextQ && { date:nextQ.date, title:'Nächstes Quartal', type:nextQ.type, tone:'teal' }].filter(Boolean);
+
+  const annualStrategy = {
+    year:PY, leitgedanke:S.strategy.leitgedanke, hfReview:{},
+    assumptions:S.strategy.assumptions.map(a => ({ ...a, updatedAt:d(-25) })),
+    environment:S.strategy.environment, environmentUpdatedAt:d(-20),
+    goals:S.goals, budgetRequests:S.strategy.budgetRequests, portfolioMatrix:{},
+    hfConfirmed:Object.fromEntries(org.hfs.map(h => [h.id, true])), capabilityTopics:[],
+    horizons:horizons(scenario), enablers:enablers(scenario, d),
+  };
+
+  return {
+    scenario, org, kpis,
+    initiatives:S.initiatives, cards:S.cards, sessions, scores, capacity:S.capacity, ressorts:S.ressorts,
+    annualStrategy, halfYearReviews, termine, monthFocus:S.monthFocus,
+    teilstrategien:[], deps:S.deps, decisions:S.decisions.map(normalizeDecision),
+    tsReviews:[], annualReviews:[], agendaItems:[], ventures:S.ventures, quarterNo:S.quarterNo,
+  };
+}
+
+// Kompatibel zum Aufruf aus v10: Szenario aus dem Speicher.
+export function buildDemoData(T, cadence = DEFAULT_CADENCE, scenario = 'heute') { return buildDemo(T, cadence, scenario); }

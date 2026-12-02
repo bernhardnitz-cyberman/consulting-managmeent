@@ -1,4 +1,5 @@
 import { C } from './theme.js';
+import { companyOrg, COMPANY_HFS, COMPANY_CAPABILITIES } from './company.js';
 
 // ══ ORGANISATION: Rollen, Handlungsfelder, Swimlanes, Spalten ════
 // PERSONS und HFS sind im Admin änderbar. Die App ruft applyOrg() bei jedem Render
@@ -11,58 +12,20 @@ export const HF_COLORS = [
   [C.coral, C.coralP], [C.slate, C.slateP], [C.navy, C.navyP],
 ];
 
-// ══ EINHEITEN (UNITS) ════════════════════════════════════════════
-// Einheiten sind eigene Stammdaten. Personen gehören zu Einheiten (unitId).
-// level 1 = Gremium der Gesamtstrategie (GL), level 2 = Einheit mit Teilstrategie.
-export const UNIT_KINDS = { gremium:'Gremium', ressort:'Ressort', segment:'Segment', querschnitt:'Querschnittsfunktion' };
-export const DEFAULT_UNITS = [
-  { id:'GL', name:'Geschäftsleitung',              kind:'gremium',     level:1, lead:'CEO', capacityFte:3 },
-  { id:'NE', name:'Netze & Infrastruktur',         kind:'ressort',     level:2, lead:'NE',  capacityFte:12 },
-  { id:'EP', name:'Energie, Produktion & Handel',  kind:'ressort',     level:2, lead:'EP',  capacityFte:8 },
-  { id:'MK', name:'Markt & Kunden',                kind:'segment',     level:2, lead:'MK',  capacityFte:10 },
-  { id:'FD', name:'Finanzen & Digital',            kind:'querschnitt', level:2, lead:'FD',  capacityFte:6 },
-];
-export const UNIT_COLORS = { GL:C.navy, NE:C.teal, EP:C.green, MK:C.blue, FD:C.violet };
+// ══ BEREICHE (UNITS) ═════════════════════════════════════════════
+// Bereiche sind eigene Stammdaten. Personen gehören über unitIds (mit Anteil) zu Bereichen.
+// level 1 = Leitung (Gesamtstrategie), level 2 = Bereich.
+// status: aktiv | geplant · autonomy: Stufe 1–3 (nur aktive Bereiche der Ebene 2).
+export const UNIT_KINDS = { gremium:'Gremium', bereich:'Bereich', ressort:'Bereich', segment:'Bereich', querschnitt:'Querschnitt' };
+export const UNIT_STATUS = { aktiv:'aktiv', geplant:'geplant' };
+export const DEFAULT_UNITS = companyOrg('heute').units;
+export const UNIT_COLORS = { GL:C.navy, CO:C.teal, UM:C.blue, CK:C.violet, EC:C.amber, XC:C.coral, RD:C.green, AD:C.slate };
 const UNIT_PALETTE = [C.navy, C.teal, C.green, C.blue, C.violet, C.amber, C.coral, C.slate];
 
-// GL-Mitglieder (gl:true) bilden das Gremium: Qualitätscheck, Ziel-Abfrage, Moderation.
-// Teammitglieder (gl:false) tragen Massnahmen und Aktivitäten auf Ebene 3.
-export const DEFAULT_PERSONS = [
-  { id:'CEO', unitId:'GL', gl:true, role:'Vorsitz der Geschäftsleitung',   area:'Strategie · Eigentümer & VR · Regulierung · Kommunikation · Personal', mod:true },
-  { id:'NE',  unitId:'NE', gl:true, role:'Leitung Netze & Infrastruktur',  area:'Verteilnetz · Netzplanung · Messwesen/Smart Meter · Versorgungssicherheit' },
-  { id:'EP',  unitId:'EP', gl:true, role:'Leitung Energie, Produktion & Handel', area:'Eigenproduktion · Beschaffung · Portfolio- und Risikomanagement' },
-  { id:'MK',  unitId:'MK', gl:true, role:'Leitung Markt & Kunden',         area:'Vertrieb · Grundversorgung · Energiedienstleistungen · Kundenservice' },
-  { id:'FD',  unitId:'FD', gl:true, role:'Leitung Finanzen & Digital',     area:'Finanzen · Controlling · ICT · Cyber-Sicherheit · Datenmanagement' },
-  { id:'NPL', unitId:'NE', gl:false, role:'Leitung Netzplanung',            area:'Netzplanung, Anschlussgesuche' },
-  { id:'MES', unitId:'NE', gl:false, role:'Leitung Messwesen',              area:'Smart Meter, Messdaten' },
-  { id:'PRO', unitId:'EP', gl:false, role:'Leitung Produktion',             area:'Wasserkraft, PV-Anlagen' },
-  { id:'HAN', unitId:'EP', gl:false, role:'Leitung Beschaffung & Handel',   area:'Beschaffung, Risikomanagement' },
-  { id:'VTR', unitId:'MK', gl:false, role:'Leitung Vertrieb',               area:'Produkte, LEG, Grundversorgung' },
-  { id:'EDL', unitId:'MK', gl:false, role:'Leitung Energiedienstleistungen',area:'Effizienzprogramme, Wärme' },
-  { id:'ICT', unitId:'FD', gl:false, role:'Leitung ICT & Cyber',            area:'Informatik, OT-Sicherheit' },
-  { id:'CTR', unitId:'FD', gl:false, role:'Leitung Controlling',            area:'Finanzplanung, Abrechnung' },
-];
-
-export const DEFAULT_HFS = [
-  { id:'HF1', name:'Versorgungssicherheit & Netz',          focus:'Netzausbau für dezentrale Einspeisung, Resilienz, Winterversorgung, Smart-Meter-Rollout' },
-  { id:'HF2', name:'Dekarbonisierung & Produktion',         focus:'Ausbau erneuerbare Eigenproduktion, Speicher, Wärmeverbünde' },
-  { id:'HF3', name:'Markt & Kunden',                        focus:'Vorbereitung auf mögliche Marktöffnung, Produkte, lokale Elektrizitätsgemeinschaften (LEG), Kundenbindung' },
-  { id:'HF4', name:'Regulierung & Effizienz',               focus:'Umsetzung Stromversorgungsgesetz/Mantelerlass: Effizienzziele, Grundversorgung, Tarife, Kosteneffizienz' },
-  { id:'HF5', name:'Digitalisierung, Cyber & Organisation', focus:'Daten und Prozesse, Cyber-Resilienz kritischer Infrastruktur, Fachkräfte und Führung' },
-];
-
-export const DEFAULT_CAPABILITIES = [
-  { id:'cap1', name:'Netzplanung und -ausbau' },
-  { id:'cap2', name:'Netzanschluss dezentraler Anlagen' },
-  { id:'cap3', name:'Mess- und Smart-Meter-Daten' },
-  { id:'cap4', name:'Kundendaten und Abrechnung' },
-  { id:'cap5', name:'Flexibilitätsmanagement' },
-  { id:'cap6', name:'Produktentwicklung' },
-  { id:'cap7', name:'Projektabwicklung Anlagenbau' },
-  { id:'cap8', name:'Portfolio- und Risikomanagement' },
-  { id:'cap9', name:'Cyber-Resilienz' },
-  { id:'cap10', name:'Fachkräftegewinnung' },
-];
+// Leitungsmitglieder (gl:true) bilden das Gremium der Ebene 1.
+export const DEFAULT_PERSONS = companyOrg('heute').persons;
+export const DEFAULT_HFS = COMPANY_HFS;
+export const DEFAULT_CAPABILITIES = COMPANY_CAPABILITIES;
 
 export const DEFAULT_ORG = { units: DEFAULT_UNITS, persons: DEFAULT_PERSONS, hfs: DEFAULT_HFS, capabilities: DEFAULT_CAPABILITIES };
 
@@ -72,16 +35,24 @@ export const HFS = [];
 export const CAPABILITIES = [];
 
 function decorateUnits(list) {
-  return list.map((u, i) => ({ capacityFte:0, ...u, level:Number(u.level) === 1 ? 1 : 2, color: UNIT_COLORS[u.id] || UNIT_PALETTE[i % UNIT_PALETTE.length] }));
+  return list.map((u, i) => ({ capacityFte:0, status:'aktiv', short:u.name, ...u, level:Number(u.level) === 1 ? 1 : 2, autonomy: Number(u.level) === 1 ? null : (u.autonomy == null ? null : Number(u.autonomy)), color: UNIT_COLORS[u.id] || UNIT_PALETTE[i % UNIT_PALETTE.length] }));
 }
 function decoratePersons(list) {
-  return list.map((p, i) => ({ unitId:'GL', gl:false, ...p, color: PERSON_COLORS[i % PERSON_COLORS.length] }));
+  return list.map((p, i) => {
+    const unitIds = normalizeShares(p);
+    return { gl:false, name:p.id, short:p.id, ...p, unitIds, unitId: unitIds[0]?.unitId || p.unitId || 'GL', color: PERSON_COLORS[i % PERSON_COLORS.length] };
+  });
+}
+// Zugehörigkeit mit Anteilen; ältere Datensätze mit nur unitId erhalten 100 % dort.
+export function normalizeShares(p) {
+  const list = Array.isArray(p.unitIds) && p.unitIds.length ? p.unitIds : [{ unitId: p.unitId || 'GL', share: 100 }];
+  return list.filter(x => x && x.unitId).map(x => ({ unitId: x.unitId, share: Number(x.share) || 0 }));
 }
 function decorateHfs(list) {
   return list.map((h, i) => {
     const [color, pale] = HF_COLORS[i % HF_COLORS.length];
     const num = (h.id.match(/\d+/) || [String(i + 1)])[0];
-    return { ...h, color, pale, short:`HF ${num}`, label:`HF ${num} · ${h.name}` };
+    return { ...h, color, pale, short:h.name, label:h.name, num };
   });
 }
 
@@ -99,6 +70,7 @@ applyOrg(DEFAULT_ORG);
 
 export function glMembers() { return PERSONS.filter(p => p.gl); }
 export function unitsL2() { return UNITS.filter(u => u.level === 2); }
+export function activeUnitsL2() { return UNITS.filter(u => u.level === 2 && u.status !== 'geplant'); }
 export function glUnitId() { return (UNITS.find(u => u.level === 1) || UNITS[0])?.id; }
 export function unit(id) { return UNITS.find(u => u.id === id) || { id: id || '?', name: id || 'Unbekannt', kind:'ressort', level:2, capacityFte:0, color:C.slate }; }
 export function personsOfUnit(uid) { return PERSONS.filter(p => p.unitId === uid); }
@@ -112,19 +84,19 @@ export function applyRuntime(next) { Object.assign(RT, next); }
 
 // ══ KASKADE ══════════════════════════════════════════════════════
 export const KASKADE_META = {
-  hf:            { ebene:1, tier:1, label:'Handlungsfeld', color:C.teal,   horizon:'>1 Jahr',     ort:'Jahres-Strategiereview', icon:'🎯' },
-  ziel:          { ebene:1, tier:1, label:'Jahresziel',    color:C.navy,   horizon:'1 Jahr',      ort:'Jahres-Strategiereview', icon:'🏁' },
+  hf:            { ebene:1, tier:1, label:'Handlungsfeld', color:C.teal,   horizon:'>1 Jahr',     ort:'Strategie-Quartal', icon:'🎯' },
+  ziel:          { ebene:1, tier:1, label:'Ziel',    color:C.navy,   horizon:'1 Jahr',      ort:'Strategie-Quartal', icon:'🏁' },
   teilstrategie: { ebene:2, tier:2, label:'Teilstrategie', color:C.green,  horizon:'1 Jahr',      ort:'Teilstrategie-Phase',    icon:'🧩' },
-  initiative:    { ebene:2, tier:2, label:'Initiative',    color:C.blue,   horizon:'3–12 Monate', ort:'Halbjahr / Quartal',     icon:'🚀' },
-  massnahme:     { ebene:3, tier:3, label:'Massnahme',     color:C.amber,  horizon:'5–20 Tage',   ort:'Monatstreffen',          icon:'🔧' },
-  aktivitaet:    { ebene:4, tier:3, label:'Aktivität',     color:C.violet, horizon:'1–10 Tage',   ort:'Wochenrunde',            icon:'✅' },
+  initiative:    { ebene:2, tier:2, label:'Vorhaben',    color:C.blue,   horizon:'3–12 Monate', ort:'Quartal',     icon:'🚀' },
+  massnahme:     { ebene:3, tier:3, label:'Aufgabe',     color:C.amber,  horizon:'5–20 Tage',   ort:'Monthly',          icon:'🔧' },
+  aktivitaet:    { ebene:4, tier:3, label:'Checkliste',     color:C.violet, horizon:'1–10 Tage',   ort:'Weekly',            icon:'✅' },
 };
 
 // Führungsebenen
 export const TIER_META = {
-  1: { short:'E1', label:'Gesamtstrategie',        who:'Geschäftsleitung',        color:C.navy },
-  2: { short:'E2', label:'Steuerung je Einheit',   who:'Einheitsleitung',         color:C.green },
-  3: { short:'E3', label:'Operative Umsetzung',    who:'Teams',                   color:C.amber },
+  1: { short:'Leitung', label:'Gesamtstrategie',        who:'Leitung',        color:C.navy },
+  2: { short:'Bereich', label:'Steuerung je Bereich',   who:'Bereichsleitung',         color:C.green },
+  3: { short:'Team', label:'Umsetzung',    who:'Teams',                   color:C.amber },
 };
 
 // Initiativen-Arten (8.3)
@@ -137,9 +109,9 @@ export const OUTCOMES = { offen:'offen', weiterverfolgen:'weiterverfolgen', been
 
 // ══ SWIMLANES ════════════════════════════════════════════════════
 export const SWIMLANES = [
-  { id:'gemeinsam',          label:'Gemeinsame Themen', sublabel:'Gesamt-GL · Geteilte Verantwortung · Gemeinsame Entscheidung', color:C.teal,  pale:C.tealP,  icon:'🤝', capacityKey:'gemeinsam' },
-  { id:'ceo',                label:'CEO-Entscheidungen', sublabel:'Endentscheid beim Vorsitz der Geschäftsleitung',              color:C.amber, pale:C.amberP, icon:'⭐', capacityKey:'ceo' },
-  { id:'bereichsspezifisch', label:'Bereichsthemen',    sublabel:'Fachverantwortung im Bereich · GL informiert',                 color:C.blue,  pale:C.blueP,  icon:'ℹ️', capacityKey:'bereichsspezifisch' },
+  { id:'gemeinsam',          label:'Gemeinsame Themen', sublabel:'Ganze Leitung · Geteilte Verantwortung · Gemeinsame Entscheidung', color:C.teal,  pale:C.tealP,  icon:'🤝', capacityKey:'gemeinsam' },
+  { id:'ceo',                label:'CEO-Entscheidungen', sublabel:'Endentscheid beim CEO',              color:C.amber, pale:C.amberP, icon:'⭐', capacityKey:'ceo' },
+  { id:'bereichsspezifisch', label:'Bereichsthemen',    sublabel:'Fachverantwortung im Bereich · Leitung informiert',                 color:C.blue,  pale:C.blueP,  icon:'ℹ️', capacityKey:'bereichsspezifisch' },
 ];
 
 // Kapazitätskategorien und Grenzwerte (aus v8 unverändert)
@@ -190,12 +162,14 @@ export const PORTFOLIO_DECISIONS = [
 ];
 
 // ══ HELFER ═══════════════════════════════════════════════════════
-const FALLBACK_PERSON = { id:'?', role:'Unbekannt', area:'', color:C.slate };
+const FALLBACK_PERSON = { id:'?', name:'Unbekannt', short:'?', role:'Unbekannt', area:'', color:C.slate };
 const FALLBACK_HF = { id:'–', name:'Ohne Handlungsfeld', short:'–', label:'Ohne Handlungsfeld', color:C.slate, pale:C.slateP };
 
 export function genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 export function hf(id)        { return HFS.find(h => h.id === id) || FALLBACK_HF; }
-export function person(id)    { return PERSONS.find(p => p.id === id) || { ...FALLBACK_PERSON, id: id || '?' }; }
+export function person(id)    { return PERSONS.find(p => p.id === id) || { ...FALLBACK_PERSON, id: id || '?', name: id || 'Unbekannt', short: id || '?' }; }
+export function personName(id) { return person(id).name; }
+export function unitName(id) { return unit(id).short; }
 export function colDef(id)    { return COLS.find(c => c.id === id) || COLS[0]; }
 export function swimDef(id)   { return SWIMLANES.find(sl => sl.id === id) || SWIMLANES[0]; }
 export function iniStatusDef(id) { return INI_STATUS.find(st => st.id === id) || INI_STATUS[2]; }

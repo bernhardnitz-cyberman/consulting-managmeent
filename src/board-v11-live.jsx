@@ -3,10 +3,10 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine } 
 
 import { CONFIG, getTodayISO, setTodayOverride, hasTodayOverride, isoWeek, quarterOf, quarterLabel, monthName, monthKey, formatDate, formatShort, formatMonthYear, mondayOf, addDays, addMonths, MONTH_SHORT, MONTH_NAMES, weekdayShort, monthOf, isValidISO } from './v11/config.js';
 import { C, s, AMPEL } from './v11/theme.js';
-import { load, save, usePersisted, resetAll, ensureSchema } from './v11/storage.js';
+import { load, save, usePersisted, resetAll, ensureSchema, getScenario, setScenario, SCENARIOS } from './v11/storage.js';
 import {
   PERSONS, HFS, UNITS, CAPABILITIES, SWIMLANES, COLS, COL_NEXT, AKT_STATUS, Q_ITEMS, INI_STATUS, KASKADE_META, CAPACITY_LIMITS, HIDDEN_INI_STATUS, PORTFOLIO_DECISIONS,
-  RT, DEFAULT_ORG, INI_KINDS, GATES, applyOrg, applyRuntime, genId, hf, person, unit, glMembers, personsOfUnit, unitsL2, colDef, swimDef, allAktDone, allMassnahmenDone, capacityFor, capacityDays, usedDays,
+  RT, DEFAULT_ORG, glUnitId, INI_KINDS, GATES, applyOrg, applyRuntime, genId, hf, unit, glMembers, personsOfUnit, unitsL2, colDef, swimDef, allAktDone, allMassnahmenDone, capacityFor, capacityDays, usedDays,
 } from './v11/org.js';
 import { analyze, VIEW_FORMAT, nextDepId } from './v11/deps.js';
 import { PipelineView, VentureDetail, GateForm, PostLaunchBlock } from './v11/PipelineViews.jsx';
@@ -15,7 +15,7 @@ import { BoardCtx, parsePerspective, FOREGROUND } from './v11/ctx.js';
 import { DependencyDialog, ItemDepsSection, DepAgendaPanel, UnitView, RessortUnitCard, DecisionRegister, PerspectiveSelect, UnitChip, TierChip, UnitLoadPanel, DependencyMatrix } from './v11/LevelViews.jsx';
 import { PREP_CHECKS, decisionNeeds, alignment as computeAlignment, normalizeDecision, nextFormat, cycleEvents, sessionKey, DEFAULT_COMPETENCE, hasLever, prepSummary, daysUntil, TS_REVIEW_LEAD_DAYS } from './v11/process.js';
 import { SteuerungView, AusrichtungView, VorhabenView, ZusagenView, BeschluesseView, FormateView, GuidedRun, VorlageForm, AlignmentNumbers, UCChip } from './v11/ProcessViews.jsx';
-import { DEFAULT_KPIS, normalizeKpis, kpiStatus, kpiDelta, kpiTargetLabel, fmtNum } from './v11/kpis.js';
+import { normalizeKpis, kpiStatus, kpiDelta, kpiTargetLabel, fmtNum } from './v11/kpis.js';
 import { DEFAULT_CADENCE, FORMAT_META, FORMAT_ORDER, normalizeCadence, formatTitle, replacedBy, nextEvent, planningYear } from './v11/cadence.js';
 import { agendaFor, withTimes, totalMinutes } from './v11/agendas.js';
 import { initiativeProgress, hfProgress } from './v11/rollup.js';
@@ -1120,7 +1120,7 @@ function KpiCard({ kpi, mini=false, noLever }) {
       <div style={{position:'absolute',top:0,left:0,right:0,height:3,background:tc.color}}/>
       <div style={{display:'flex',alignItems:'center',gap:6,marginBottom:4,marginTop:2}}>
         <div style={{fontSize:11,color:C.textSoft,flex:1,lineHeight:1.3}}>{kpi.label}</div>
-        <span title={person(kpi.owner).role} style={{fontSize:9,fontWeight:700,color:person(kpi.owner).color}}>{kpi.owner}</span>
+        <span title={kpi.owner==='alle'?'alle Bereiche':unit(kpi.owner).name} style={{fontSize:9,fontWeight:700,color:kpi.owner==='alle'?C.textMid:unit(kpi.owner).color}}>{kpi.owner==='alle'?'alle':unit(kpi.owner).short}</span>
       </div>
       <div style={{fontSize:mini?17:22,fontWeight:500,color:C.text,lineHeight:1}}>{fmtNum(kpi.actual,kpi.decimals)}<span style={{fontSize:12,color:C.textSoft,marginLeft:3}}>{kpi.unit}</span></div>
       <div style={{display:'flex',alignItems:'center',gap:6,marginTop:8}}>
@@ -1174,7 +1174,7 @@ function CockpitView({ ressorts, cards, setView, kpis, cadence, todayISO, initia
             {kpis.filter(noLever).map(k=>(
               <div key={k.id} style={{display:'flex',gap:8,alignItems:'center',fontSize:12,marginBottom:3}}>
                 <span style={{flex:1}}>{k.label}: {fmtNum(k.actual,k.decimals)} {k.unit} ({AMPEL[kpiStatus(k)].label})</span>
-                <button onClick={()=>B.setModal({type:'newInitiative',defaultUnit:person(k.owner).unitId})} style={{...s.btn(C.bg,C.blue,`1px solid ${C.blue}55`),padding:'2px 8px',fontSize:10}}>Vorhaben anlegen</button>
+                <button onClick={()=>B.setModal({type:'newInitiative',defaultUnit:k.owner==='alle'?glUnitId():k.owner})} style={{...s.btn(C.bg,C.blue,`1px solid ${C.blue}55`),padding:'2px 8px',fontSize:10}}>Vorhaben anlegen</button>
                 <button onClick={()=>{const n=B.needs.find(x=>x.id===`kpi:${k.id}`); B.setModal({type:'vorlage',need:n||{id:`kpi:${k.id}`,title:`${k.label} ausserhalb Ziel`,source:'Cockpit',age:0,instance:'GL',type:'sonstiges',context:{},useCase:'UC2'}});}} style={{...s.btn(C.navy),padding:'2px 8px',fontSize:10}}>Beschluss anfordern</button>
               </div>
             ))}
@@ -1259,6 +1259,19 @@ function CockpitView({ ressorts, cards, setView, kpis, cadence, todayISO, initia
 }
 
 // ══ TOPBAR ═══════════════════════════════════════════════════════
+// Szenario wechseln: eigener Speicherbereich je Szenario, deshalb Neuladen.
+export function switchScenario(sc) { if (sc === getScenario()) return; setScenario(sc); window.location.reload(); }
+function ScenarioSwitch() {
+  const cur = getScenario();
+  return (
+    <div role="group" aria-label="Demo-Szenario" style={{display:'flex',border:`1px solid ${C.border}`,borderRadius:20,overflow:'hidden'}}>
+      {Object.entries(SCENARIOS).map(([id,label])=>(
+        <button key={id} onClick={()=>switchScenario(id)} aria-pressed={cur===id}
+          style={{border:'none',padding:'5px 10px',fontSize:10,fontWeight:700,cursor:'pointer',fontFamily:'inherit',background:cur===id?C.navy:C.surface,color:cur===id?'white':C.textMid,whiteSpace:'nowrap'}}>{label}</button>
+      ))}
+    </div>
+  );
+}
 function TopBar({ view, setView, tabs, openSession, openAdmin, todayISO, perspective, setPerspective, showPerspective, foreground, onHome }) {
   return (
     <div style={{background:C.surface,borderBottom:`2px solid ${C.teal}`,padding:'0 16px',display:'flex',alignItems:'center',justifyContent:'space-between',height:56,position:'sticky',top:0,zIndex:200,boxShadow:'0 1px 5px rgba(0,0,0,.07)',gap:12}}>
@@ -1267,7 +1280,7 @@ function TopBar({ view, setView, tabs, openSession, openAdmin, todayISO, perspec
         <div style={{width:34,height:28,borderRadius:5,background:C.teal,display:'flex',alignItems:'center',justifyContent:'center',color:'white',fontWeight:800,fontSize:11,flexShrink:0}}>{CONFIG.orgShort}</div>
         <div style={{minWidth:0}}>
           <div title={CONFIG.boardTitle} style={{fontWeight:700,fontSize:12,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{CONFIG.boardTitle}</div>
-          <div style={{fontSize:9,color:C.textSoft,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{CONFIG.orgName} · fiktiv · E1 · E2 · E3</div>
+          <div style={{fontSize:9,color:C.textSoft,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{CONFIG.orgName} · fiktiv · {SCENARIOS[getScenario()]}</div>
         </div>
       </button>
       <div style={{display:'flex',gap:2,background:C.bg,padding:3,borderRadius:8,border:`1px solid ${C.border}`}}>
@@ -1279,6 +1292,7 @@ function TopBar({ view, setView, tabs, openSession, openAdmin, todayISO, perspec
         ))}
       </div>
       <div style={{display:'flex',gap:8,alignItems:'center'}}>
+        <ScenarioSwitch/>
         {showPerspective&&<PerspectiveSelect value={perspective} onChange={setPerspective}/>}
         <button onClick={openSession} style={{...s.btn(C.tealP,C.tealD,`1px solid ${C.tealM}`),whiteSpace:'nowrap',padding:'7px 10px'}}>+ Treffen</button>
         <button onClick={openAdmin} style={{...s.btn(C.bg,C.textMid,`1px solid ${C.border}`),padding:'7px 10px'}} title="Admin">⚙</button>
@@ -1291,11 +1305,11 @@ function TopBar({ view, setView, tabs, openSession, openAdmin, todayISO, perspec
 // ══ APP ══════════════════════════════════════════════════════════
 export default function App() {
   const todayISO = today();
-  const [demo] = useState(() => buildDemoData(todayISO, normalizeCadence(load('cadence', DEFAULT_CADENCE))));
+  const [demo] = useState(() => buildDemoData(todayISO, normalizeCadence(load('cadence', DEFAULT_CADENCE)), getScenario()));
 
   const [view,        setView]        = usePersisted('view', 'steuerung');
-  const [org,         setOrg]         = usePersisted('org', DEFAULT_ORG);
-  const [kpisRaw,     setKpis]        = usePersisted('kpis', DEFAULT_KPIS);
+  const [org,         setOrg]         = usePersisted('org', demo.org);
+  const [kpisRaw,     setKpis]        = usePersisted('kpis', demo.kpis);
   const [cadenceRaw,  setCadence]     = usePersisted('cadence', DEFAULT_CADENCE);
   const [adminRaw,    setAdmin]       = usePersisted('admin', INIT_ADMIN);
   const [cards,       setCards]       = usePersisted('cards', demo.cards);
@@ -1544,8 +1558,8 @@ export default function App() {
               {modal.type==='admin'        && <AdminModal admin={admin} cadence={cadence} org={org} kpis={kpis} usage={usage} demoToday={load('demoToday', null)}
                                                 onSave={(x)=>{setAdmin(x.admin);setCadence(x.cadence);setOrg(x.org);setKpis(x.kpis);setModal(null);}}
                                                 onDemoToday={(iso)=>{save('demoToday', isValidISO(iso)?iso:null); window.location.reload();}}
-                                                onReset={()=>{const keepDate=load('demoToday', null);resetAll();save('demoToday',keepDate);save('noMigration',true);window.location.reload();}}
-                                                onScenario={loadScenario}
+                                                onReset={()=>{const keepDate=load('demoToday', null);resetAll();save('demoToday',keepDate);window.location.reload();}}
+                                                onScenario={loadScenario} onSwitchScenario={switchScenario}
                                                 onClose={()=>setModal(null)}/>}
               {(modal.type==='newInitiative'||modal.type==='editInitiative') && <InitiativeModal ini={modal.type==='editInitiative'?initiatives.find(i=>i.id===modal.iniId):null} defaultHf={modal.defaultHf} defaultUnit={modal.defaultUnit||persp.unitId} goals={goals} teilstrategien={teilstrategien} year={strategyYear}
                                                 onSave={(ini)=>{setInitiatives(p=>p.some(x=>x.id===ini.id)?p.map(x=>x.id===ini.id?ini:x):[...p,ini]);setModal(null);}} onClose={()=>setModal(null)}/>}

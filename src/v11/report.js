@@ -1,5 +1,5 @@
 import { CONFIG, formatDate } from './config.js';
-import { HFS, UNITS, decisionDef } from './org.js';
+import { HFS, UNITS, decisionDef, unit } from './org.js';
 import { kpiStatus, fmtNum } from './kpis.js';
 import { hfProgress } from './rollup.js';
 
@@ -44,7 +44,7 @@ export function buildBoardReport({ period, todayISO, annualStrategy, initiatives
   L.push('3. Kennzahlen mit Abweichung');
   const off = (kpis || []).filter(k => kpiStatus(k) !== 'green');
   if (!off.length) L.push('- Alle Kennzahlen im Zielbereich.');
-  off.forEach(k => L.push(`- ${k.label}: ${fmtNum(k.actual, k.decimals)} ${k.unit} (${kpiStatus(k) === 'red' ? 'kritisch' : 'im Blick'}), verantwortlich ${k.owner}.`));
+  off.forEach(k => L.push(`- ${k.label}: ${fmtNum(k.actual, k.decimals)} ${k.unit} (${kpiStatus(k) === 'red' ? 'kritisch' : 'im Blick'}), verantwortlich ${k.owner === 'alle' ? 'alle Bereiche' : unit(k.owner).name}.`));
   L.push('');
 
   L.push('4. Ressourcen');

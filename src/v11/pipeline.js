@@ -60,7 +60,7 @@ export const VALUE_CRITERIA = {
   fit:'Strategischer Fit zum Handlungsfeld', nutzen:'Kundennutzen', markt:'Marktpotenzial', machbarkeit:'Machbarkeit mit eigenen Capabilities',
   wirtschaft:'Wirtschaftlichkeit', risiko:'Risiko (5 = gering)', nachhaltigkeit:'Nachhaltigkeitsbeitrag', balance:'Beitrag zur Portfolio-Balance',
 };
-export const DEFAULT_REVIEWERS = { G1:[], G2:[], G3:['Betrieb', 'Recht', 'Informationssicherheit', 'Netz', 'Finanzen'], G4:['Betrieb', 'Kundenservice', 'Kommunikation'], G5:[] };
+export const DEFAULT_REVIEWERS = { G1:[], G2:[], G3:['Betrieb', 'Recht', 'Finanzen'], G4:['Betrieb', 'Kommunikation'], G5:[] };
 export const DEFAULT_PIPELINE_SETTINGS = { target:{ kern:70, angrenzend:20, transformativ:10 }, tolerance:10, reserve:200, lightThreshold:150 };
 
 // ── Pfad und nächstes Gate ──

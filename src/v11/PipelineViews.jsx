@@ -411,7 +411,7 @@ export function PipelineAdmin({ draft, setDraft }) {
         <div><label style={s.label}>Explorationsreserve kCHF</label><input type="number" style={inp} value={p.reserve} onChange={e=>set({reserve:Number(e.target.value)||0})}/></div>
         <div><label style={s.label}>Leichter Pfad unter kCHF</label><input type="number" style={inp} value={p.lightThreshold} onChange={e=>set({lightThreshold:Number(e.target.value)||0})}/></div>
       </div>
-      <div style={{fontSize:10,color:C.textSoft,marginBottom:12}}>Referenz 70-20-10 nach Nagji und Tuff (HBR 2012), Stichprobe grosser US-Unternehmen. Für ein regionales EVU ist ein höherer Kernanteil plausibel; die GL setzt die Verteilung bewusst und prüft sie halbjährlich.</div>
+      <div style={{fontSize:10,color:C.textSoft,marginBottom:12}}>Referenz 70-20-10 nach Nagji und Tuff (HBR 2012), Stichprobe grosser US-Unternehmen. Die Leitung setzt die Verteilung bewusst und prüft sie halbjährlich.</div>
       {Object.keys(GATE_META).map(g=>(
         <div key={g} style={{border:`1px solid ${C.border}`,borderRadius:8,padding:8,marginBottom:8}}>
           <div style={{fontSize:12,fontWeight:700,marginBottom:4}}>{g} {GATE_META[g].label}</div>

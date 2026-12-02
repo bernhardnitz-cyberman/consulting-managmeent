@@ -8,6 +8,7 @@ import { FORMAT_META, FORMAT_ORDER, normalizeCadence } from './cadence.js';
 import { DIRECTION_LABELS, kpiStatus } from './kpis.js';
 import { monthsOfQuarter, MONTH_NAMES, CONFIG, getTodayISO, isValidISO } from './config.js';
 import { SegTabs } from './ui.jsx';
+import { SCENARIOS, getScenario } from './storage.js';
 import { DEFAULT_GATE_CRITERIA, DEFAULT_REVIEWERS, DEFAULT_PIPELINE_SETTINGS } from './pipeline.js';
 import { PipelineAdmin } from './PipelineViews.jsx';
 
@@ -26,7 +27,7 @@ export const INIT_ADMIN = {
   scoreDefaults: { ziel:7.0, skala_max:10 },
   expertMode: false,
   rules: DEFAULT_RULES,
-  // EMR setzt bewusst mehr Kern als der Referenzwert 70-20-10 (regionales EVU, Versorgungsauftrag)
+  // Verteilung der Optionen nach Ambition, Referenzwert 70-20-10
   pipeline: { ...DEFAULT_PIPELINE_SETTINGS, target:{ kern:75, angrenzend:20, transformativ:5 }, criteria:DEFAULT_GATE_CRITERIA, reviewers:DEFAULT_REVIEWERS },
 };
 const SWIM_MODE_LABELS = { entscheid:'Entscheidungsmodus', einheit:'Einheit', hf:'Handlungsfeld' };
@@ -45,7 +46,7 @@ export function normalizeAdmin(a) {
 function Hint({ children }) { return <div style={{fontSize:12,color:C.textMid,marginBottom:14,lineHeight:1.5}}>{children}</div>; }
 function H({ children }) { return <div style={{fontSize:11,fontWeight:700,color:C.textSoft,textTransform:'uppercase',letterSpacing:'.06em',margin:'14px 0 8px'}}>{children}</div>; }
 
-export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave, onDemoToday, onReset, onScenario, onClose }) {
+export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave, onDemoToday, onReset, onScenario, onSwitchScenario, onClose }) {
   const [tab, setTab] = useState('rhythmus');
   const [wipMode, setWipMode] = useState('entscheid');
   const [dAdmin, setAdmin] = useState(clone(admin));
@@ -65,7 +66,7 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
   const setKpi = (i, patch) => setKpis(p=>p.map((k,j)=>j===i?{...k,...patch}:k));
 
   const ids = dOrg.persons.map(p=>p.id);
-  const idErrors = dOrg.persons.map((p,i)=>!/^[A-Z]{2,4}$/.test(p.id)?'2–4 Grossbuchstaben':ids.indexOf(p.id)!==i?'doppelt':null);
+  const idErrors = dOrg.persons.map((p,i)=>!/^[A-Z][A-Z0-9]{1,3}$/.test(p.id)?"2–4 Zeichen, Grossbuchstaben oder Ziffern":ids.indexOf(p.id)!==i?'doppelt':null);
   const hfIds = dOrg.hfs.map(h=>h.id);
   const unitIds = dOrg.units.map(u=>u.id);
   const unitErrors = dOrg.units.map((u,i)=>!/^[A-Z]{2,4}$/.test(u.id)?'2–4 Grossbuchstaben':unitIds.indexOf(u.id)!==i?'doppelt':null);
@@ -229,7 +230,7 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
                 <td style={cell}><div style={{width:10,height:10,borderRadius:'50%',background:dot}}/></td>
                 <td style={cell}><input style={{...small,width:230}} value={k.label} onChange={e=>setKpi(i,{label:e.target.value})}/></td>
                 <td style={cell}><input style={{...small,width:90}} value={k.unit} onChange={e=>setKpi(i,{unit:e.target.value})}/></td>
-                <td style={cell}><select style={{...small,width:70}} value={k.owner} onChange={e=>setKpi(i,{owner:e.target.value})}>{dOrg.persons.map(p=><option key={p.id} value={p.id}>{p.id}</option>)}</select></td>
+                <td style={cell}><select style={{...small,width:110}} value={k.owner} onChange={e=>setKpi(i,{owner:e.target.value})}><option value="alle">alle Bereiche</option>{dOrg.units.map(u=><option key={u.id} value={u.id}>{u.short||u.name}</option>)}</select></td>
                 <td style={cell}><select style={{...small,width:120}} value={k.direction} onChange={e=>setKpi(i,{direction:e.target.value})}>{Object.entries(DIRECTION_LABELS).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></td>
                 {['actual','target','targetMax','warn'].map(f=>(
                   <td key={f} style={cell}><input type="number" step="any" disabled={f==='targetMax'&&k.direction!=='corridor'} style={{...small,width:64,textAlign:'right'}} value={k[f]??''} onChange={e=>setKpi(i,{[f]:e.target.value})}/></td>
@@ -271,25 +272,32 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
     </>)}
 
     {tab==='demo'&&(<>
-      <Hint>Stichtag im Code: <strong>{CONFIG.today||'heute'}</strong>. Aktiv: <strong>{getTodayISO()}</strong>. Mit einem Demo-Datum lassen sich z. B. März (Halbjahres-Review) oder September (Strategiereview) vorführen. Die gespeicherten Daten bleiben erhalten.</Hint>
+      <Hint>Stichtag im Code: <strong>{CONFIG.today||'heute'}</strong>. Aktiv: <strong>{getTodayISO()}</strong>. Mit einem Demo-Datum lässt sich ein anderer Zeitpunkt im Jahr vorführen. Die gespeicherten Daten bleiben erhalten.</Hint>
       <div style={row}>
         <span style={{flex:1,fontSize:12}}>Demo-Datum</span>
         <input type="date" style={{...inp,width:170}} value={dDate} onChange={e=>setDate(e.target.value)}/>
         <button onClick={()=>onDemoToday(isValidISO(dDate)?dDate:null)} style={s.btn(C.teal)}>Übernehmen</button>
         <button onClick={()=>onDemoToday(null)} style={s.btn(C.bg,C.textMid,`1px solid ${C.border}`)}>Zurück zum Stichtag</button>
       </div>
-      <H>Demo-Szenario «Strategie-Review»</H>
-      <Hint>Setzt das Demo-Datum 18 Tage vor den nächsten Jahres-Strategiereview und lädt die Beispieldaten neu: Teilstrategie-Reviews NE, EP und FD liegen vor, Markt & Kunden fehlt. Für die 15-Minuten-Storyline.</Hint>
-      <button onClick={onScenario} style={{...s.btn(C.navy),marginBottom:8}}>Demo-Szenario laden</button>
+      <H>Demo-Szenario</H>
+      <Hint>Zwei getrennte Datenstände: <strong>Heute</strong> (13 Personen, zwei Bereiche plus Administration) und <strong>In 3 Jahren</strong> (38 Personen, sechs Bereiche). Änderungen bleiben je Szenario erhalten.</Hint>
+      <div style={{display:'flex',gap:8,marginBottom:12}}>
+        {Object.entries(SCENARIOS).map(([id,label])=>(
+          <button key={id} onClick={()=>onSwitchScenario?.(id)} style={getScenario()===id?s.btn(C.navy):s.btn(C.bg,C.textMid,`1px solid ${C.border}`)}>{getScenario()===id?'✓ ':''}{label}</button>
+        ))}
+      </div>
+      <H>Vorführung Strategie-Quartal</H>
+      <Hint>Setzt das Demo-Datum 18 Tage vor das nächste Strategie-Quartal und lädt die Beispieldaten des gewählten Szenarios neu.</Hint>
+      <button onClick={onScenario} style={{...s.btn(C.navy),marginBottom:8}}>Vorführung laden</button>
       <H>Demo zurücksetzen</H>
-      <Hint>Löscht alle gespeicherten v9-Daten in diesem Browser und erzeugt die Beispieldaten neu, relativ zum aktiven Datum. v8-Daten sind nicht betroffen.</Hint>
+      <Hint>Löscht die gespeicherten Daten des Szenarios «{SCENARIOS[getScenario()]}» in diesem Browser und erzeugt die Beispieldaten neu, relativ zum aktiven Datum. Das andere Szenario bleibt unberührt.</Hint>
       {!confirmReset
         ? <button onClick={()=>setConfirmReset(true)} style={s.btn(C.coralP,C.coral,`1px solid ${C.coral}55`)}>Demo zurücksetzen …</button>
         : <div style={{display:'flex',gap:8,alignItems:'center'}}><span style={{fontSize:12,color:C.coral}}>Alle Änderungen gehen verloren.</span><button onClick={onReset} style={s.btn(C.coral)}>Ja, zurücksetzen</button><button onClick={()=>setConfirmReset(false)} style={s.btn(C.bg,C.textMid,`1px solid ${C.border}`)}>Abbrechen</button></div>}
     </>)}
 
     <div style={{display:'flex',justifyContent:'flex-end',gap:8,marginTop:20,paddingTop:14,borderTop:`1px solid ${C.border}`,alignItems:'center'}}>
-      {!valid&&<span style={{fontSize:11,color:C.coral,marginRight:'auto'}}>Bitte Kürzel prüfen (eindeutig, 2–4 Grossbuchstaben).</span>}
+      {!valid&&<span style={{fontSize:11,color:C.coral,marginRight:'auto'}}>Bitte Kennungen prüfen (eindeutig, 2–4 Zeichen).</span>}
       <button onClick={onClose} style={s.btn(C.bg,C.textMid,`1px solid ${C.border}`)}>Abbrechen</button>
       <button onClick={save} disabled={!valid} style={{...s.btn(valid?C.teal:C.border),opacity:valid?1:.5}}>Speichern →</button>
     </div>

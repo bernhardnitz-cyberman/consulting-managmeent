@@ -23,7 +23,7 @@ export function TierChip({ tier, small }) {
 }
 export function UnitChip({ id, small }) {
   const u = unit(id);
-  return <span title={`${u.name} (${UNIT_KINDS[u.kind]||u.kind})`} style={{...s.tag(u.color,`${u.color}18`),fontSize:small?8:9}}>{u.id}</span>;
+  return <span title={`${u.name} (${UNIT_KINDS[u.kind]||u.kind})`} style={{...s.tag(u.color,`${u.color}18`),fontSize:small?8:9}}>{u.short||u.name}</span>;
 }
 function ItemLabel({ side, onOpen }) {
   return (

@@ -298,9 +298,6 @@ export function YearView({ strategy, setStrategy, initiatives, cards, scores, kp
 
       {tab==='budget'&&(
         <Panel title="Übergabe an den Budgetprozess" sub="Strategisch begründete Budgetanträge je Handlungsfeld (kCHF)" right={<button onClick={()=>up({budgetRequests:[...br,{id:genId(),hf:HFS[0]?.id,title:'',amount:0,rationale:''}]})} style={{...s.btn(C.bg,C.textMid,`1px solid ${C.border}`),padding:'4px 10px',fontSize:11}}>+ Antrag</button>}>
-          <div style={{background:C.amberP,border:`1px solid ${C.amber}40`,borderRadius:8,padding:'8px 12px',fontSize:11,color:C.textMid,marginBottom:12}}>
-            Hinweis: Die Tarife für das Folgejahr sind bis 31. August publiziert. Diese Anträge wirken auf das Budget {year}, auf die Tarife frühestens im übernächsten Jahr.
-          </div>
           {br.map(b=>(
             <div key={b.id} style={{display:'grid',gridTemplateColumns:'150px 1fr 110px 1fr 26px',gap:6,marginBottom:6}}>
               <select style={{...sel,fontSize:11,padding:'5px 6px'}} value={b.hf} onChange={e=>setBr(b.id,{hf:e.target.value})}>{HFS.map(h=><option key={h.id} value={h.id}>{h.label}</option>)}</select>
