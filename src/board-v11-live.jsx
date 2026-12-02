@@ -1201,6 +1201,79 @@ function HistoryView({ cards, sessions, scores, initiatives, reviews }) {
 }
 
 // ══ COCKPIT ══════════════════════════════════════════════════════
+// ══ KENNZAHLEN ALS LISTE (ohne Expertenmodus) ════════════════════
+// Eine Zeile je Kennzahl: Bereich, Ist (direkt änderbar), Ziel, Ampel, Verlauf.
+function KpiRow({ kpi }) {
+  const Bx = useBoardCtx();
+  const [edit, setEdit] = useState(false);
+  const [val, setVal] = useState('');
+  const canEdit = !!Bx?.setKpis && Bx?.persp?.mode !== 'vr' && (Bx?.persp?.mode === 'gl' || kpi.owner === 'alle' || kpi.owner === Bx?.persp?.unitId || Bx?.persp?.isGl);
+  const commit = () => { const n = Number(String(val).replace(',', '.')); setEdit(false); if (val === '' || Number.isNaN(n) || n === kpi.actual) return;
+    Bx.setKpis(p => p.map(k => k.id === kpi.id ? { ...k, actual:n, trend:[...(k.trend || []).slice(-5), n], updatedAt:Bx.todayISO } : k)); };
+  const st = AMPEL[kpiStatus(kpi)]; const delta = kpiDelta(kpi);
+  const dc = delta.better==null?C.textSoft:delta.better?'#3B6D11':'#A32D2D';
+  const td = { padding:'8px 10px', verticalAlign:'middle' };
+  return (
+    <tr data-kpi-row={kpi.id} style={{borderTop:`1px solid ${C.border}`}}>
+      <td style={{...td,fontWeight:600}}>{kpi.label}</td>
+      <td style={{...td,color:C.textMid}}>{kpi.owner==='alle'?'alle Bereiche':unit(kpi.owner).name}</td>
+      <td style={{...td,whiteSpace:'nowrap'}}>{edit
+        ? <input autoFocus aria-label={`Ist-Wert ${kpi.label}`} type="number" step="any" value={val} onChange={e=>setVal(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')commit();if(e.key==='Escape')setEdit(false);}} onBlur={commit} style={{...s.input,width:80,marginBottom:0,padding:'3px 6px'}}/>
+        : <span data-kpi-value={kpi.id} onClick={canEdit?()=>{setVal(String(kpi.actual));setEdit(true);}:undefined} title={canEdit?'Klicken, um den Ist-Wert zu ändern':undefined} style={{fontWeight:700,fontSize:14,cursor:canEdit?'text':'default'}}>{fmtNum(kpi.actual,kpi.decimals)} <span style={{fontSize:11,fontWeight:400,color:C.textSoft}}>{kpi.unit}</span>{canEdit&&<span style={{fontSize:10,color:C.textSoft,marginLeft:3}}>✎</span>}</span>}</td>
+      <td style={{...td,color:C.textMid,whiteSpace:'nowrap'}}>{kpiTargetLabel(kpi).replace(/^Ziel: /,'')}</td>
+      <td style={td}><span style={{fontSize:10,fontWeight:600,background:st.bg,color:st.color,padding:'2px 8px',borderRadius:10,whiteSpace:'nowrap'}}>{st.label}</span></td>
+      <td style={{...td,width:150}}><div style={{display:'flex',alignItems:'center',gap:6}}><span style={{fontSize:10,color:dc,fontWeight:600,minWidth:34}}>{delta.text}</span><Sparkline data={kpi.trend} color={st.color}/></div></td>
+    </tr>
+  );
+}
+
+// Bericht des Bereichs an die Leitung: Lage, Erreicht, Risiken (erscheint im Cockpit der Leitung)
+function BereichsBericht({ unitId }) {
+  const Bx = useBoardCtx();
+  const [edit, setEdit] = useState(false);
+  const r = Bx.ressorts?.[unitId] || {};
+  const up = (patch) => Bx.setRessorts(prev => ({ ...prev, [unitId]: { period:Bx.todayISO.slice(0,7), entscheide:[], dismissed:[], ...(prev[unitId] || {}), ...patch } }));
+  const lg = AMPEL[r.status] || AMPEL.amber;
+  const ta = { ...s.input, fontSize:12, minHeight:44, resize:'vertical', marginBottom:6 };
+  return (
+    <div data-report-edit={unitId} style={{...s.section,padding:'10px 14px',marginTop:14}}>
+      <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:6}}>
+        <strong style={{fontSize:13,flex:1}}>Bericht an die Leitung · {unit(unitId).name}</strong>
+        {edit ? <select aria-label="Lage" value={r.status||'amber'} onChange={e=>up({status:e.target.value})} style={{...s.input,width:'auto',marginBottom:0,padding:'3px 6px',fontSize:11}}>{['green','amber','red'].map(k=><option key={k} value={k}>{AMPEL[k].label}</option>)}</select>
+          : <span style={{fontSize:10,background:lg.bg,color:lg.color,padding:'2px 8px',borderRadius:10}}>{lg.label}</span>}
+        <button onClick={()=>setEdit(!edit)} style={{...s.btn(edit?C.teal:C.bg,edit?'#fff':C.textMid,`1px solid ${edit?C.teal:C.border}`),padding:'3px 10px',fontSize:11}}>{edit?'Fertig':'Bearbeiten'}</button>
+      </div>
+      {[['highlights','Erreicht'],['risiken','Risiken']].map(([k,l])=>(
+        <div key={k} style={{fontSize:12,marginBottom:4}}>
+          <span style={{color:C.textSoft}}>{l}: </span>
+          {edit ? <textarea aria-label={l} style={ta} value={r[k]||''} onChange={e=>up({[k]:e.target.value})}/> : (r[k]||'–')}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function KennzahlenListe({ kpis }) {
+  const Bx = useBoardCtx();
+  const mine = Bx?.persp?.unitId;
+  // Kennzahlen des eigenen Bereichs zuerst, sonst in der festgelegten Reihenfolge
+  const list = mine ? [...kpis.filter(k=>k.owner===mine||k.owner==='alle'), ...kpis.filter(k=>k.owner!==mine&&k.owner!=='alle')] : kpis;
+  const counts = { green:0, amber:0, red:0 }; kpis.forEach(k => { counts[kpiStatus(k)]++; });
+  return (
+    <div data-kpi-list style={{maxWidth:1180,margin:'0 auto'}}>
+      <div style={{display:'flex',gap:6,fontSize:11,marginBottom:10,flexWrap:'wrap'}}>{Object.entries(counts).map(([k,n])=><span key={k} style={{background:AMPEL[k].bg,color:AMPEL[k].color,padding:'3px 10px',borderRadius:20,fontWeight:600}}>{AMPEL[k].label}: {n}</span>)}</div>
+      <div style={{...s.section,padding:0,overflow:'auto'}}>
+        <table style={{width:'100%',borderCollapse:'collapse',fontSize:12}}>
+          <thead><tr style={{background:C.bg}}>{['Kennzahl','Bereich','Ist','Ziel','Ampel','Verlauf'].map(h=><th key={h} style={{textAlign:'left',padding:'7px 10px',fontSize:10,color:C.textSoft,fontWeight:700}}>{h}</th>)}</tr></thead>
+          <tbody>{list.map(k=><KpiRow key={k.id} kpi={k}/>)}</tbody>
+        </table>
+      </div>
+      {mine&&Bx?.persp?.mode!=='vr'&&<BereichsBericht unitId={mine}/>}
+      <div style={{fontSize:10,color:C.textSoft,marginTop:8}}>Alle Werte fiktiv (Demo). Den Ist-Wert ändert, wer für die Kennzahl verantwortlich ist: Klick auf die Zahl. Ziele und Schwellen unter ⚙ Admin › Kennzahlen.</div>
+    </div>
+  );
+}
+
 function KpiCard({ kpi, mini=false, noLever }) {
   const Bx = useBoardCtx();
   const [edit, setEdit] = useState(false);
@@ -1770,7 +1843,8 @@ export default function App() {
         {subOf('ziele')==='cockpit'&&<CockpitLeitung kpis={kpis} ressorts={ressorts} todayISO={todayISO}/>}
         {subOf('ziele')==='horizonte'&&<HorizontePage/>}
         {subOf('ziele')==='ziele'&&<ZieleListe quarterNo={quarterNo}/>}
-        {subOf('ziele')==='kennzahlen'&&<CockpitView key={JSON.stringify(subNav.cockpit||'')} initialTab={subNav.cockpit} ressorts={ressorts} cards={visCards} setView={setView} kpis={kpis} cadence={cadence} todayISO={todayISO} embedded/>}
+        {subOf('ziele')==='kennzahlen'&&!expert&&<KennzahlenListe kpis={kpis}/>}
+        {subOf('ziele')==='kennzahlen'&&expert&&<CockpitView key={JSON.stringify(subNav.cockpit||'')} initialTab={subNav.cockpit} ressorts={ressorts} cards={visCards} setView={setView} kpis={kpis} cadence={cadence} todayISO={todayISO} embedded/>}
         {subOf('ziele')==='optionen'&&(expert?<PipelineView key={JSON.stringify(subNav.pipeline||'')}/>:<OptionenSimple/>)}
         {subOf('ziele')==='ausrichtung'&&<AusrichtungView key={JSON.stringify(subNav.ausrichtung||'')}/>}
       </Page>}
