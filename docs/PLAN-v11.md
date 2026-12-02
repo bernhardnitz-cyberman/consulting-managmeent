@@ -1,0 +1,49 @@
+# v11 «Live-Consulting»: Inventar und Umsetzungsplan
+
+Grundlage: Briefing «Management-OS v11 Live-Consulting» und Konzept vom 2.12.2026 (beide nicht im Repository, siehe Abschnitt 4).
+Ausgangspunkt: v10 «Führungsebenen» mit Prozess-Steuerung (F) und Innovationspipeline (G), Commit `a3a3e50`.
+
+## 1. Inventar v10 (was das Briefing berührt)
+
+| Baustein | Stand v10 | Ort |
+| --- | --- | --- |
+| Navigation | 9 Tabs: Steuerung, Ausrichtung, Vorhaben, Pipeline, Zusagen, Beschlüsse, Formate, Cockpit, Verlauf. Perspektive `gl`, `op`, `unit:<id>` | `board-v10-ebenen.jsx` (App, TopBar), `ctx.js` |
+| Speicher | `usePersisted` mit Präfix `cm1:v1:`, ein Datensatz | `storage.js` |
+| Demo | Energie Musterregion AG, 5 Einheiten, 13 Rollen, 13 KPIs, alles relativ zum Stichtag | `demoData.js`, `org.js`, `kpis.js` |
+| Einheiten | `units`: `id, name, kind, level (1/2), lead, capacityFte` | `org.js` |
+| Personen | `persons`: genau eine `unitId`, `gl` | `org.js` |
+| Kompetenz | `requiredInstance(competence, type, amount)`: feste Tabelle je Typ, VR über Betrag | `process.js` |
+| Beschlussbedarfe | `decisionNeeds()` aus Ressort-Updates, Abhängigkeiten, Kapazität, KPIs, Umsetzung, Vorschlägen, Vorlagen, Gates; Instanz fest | `process.js` |
+| Formate | Jahr, Halbjahr, Quartal, Monat, Woche, Teilstrategie-Review; Durchführungsmodus Vorbereiten, Beurteilen, Ableiten | `cadence.js`, `process.js` (`FORMAT_FLOWS`), `ProcessViews.jsx` (`GuidedRun`) |
+| Board | 6 Spalten, 3 Swimlanes, Qualitätscheck mit 7 Punkten je GL-Mitglied, Retro, WIP-Limits | `board-v10-ebenen.jsx` |
+| Kapazität | je Person und Monat in 4 Kategorien (Prozent), je Einheit in FTE | `org.js`, `deps.js` |
+| Abhängigkeiten | `deps`: `fromId` braucht von `toId` (Objekt oder Einheit), Typen liefert, blockiert, benötigt Entscheid, benötigt Ressource, wirkt auf | `deps.js`, `LevelViews.jsx` |
+| Pipeline | 5 Phasen, 5 Gates, Evidenz, Pflichtprüfer, Balance | `pipeline.js`, `PipelineViews.jsx` |
+| Strategie | `annualStrategy`: Leitgedanke, Ziele, Annahmen, Umfeld, Budgetanträge | `StrategyViews.jsx` |
+
+## 2. Umsetzungsplan
+
+| Paket | Inhalt | Kernentscheide |
+| --- | --- | --- |
+| A | Kopie `board-v10-ebenen.jsx` → `board-v11-live.jsx`, `src/v10` → `src/v11`, Präfix `lc1:`, Schalter `expertMode`, `App.jsx` auf v11 | Keine Migration aus `cm1:`. Migrationscode aus v9 entfällt in v11 |
+| B | Demo «Live-Consulting AG», `buildDemo(T, cadence, scenario)` für `heute` und `in3jahren` | Jedes Szenario hat einen eigenen Speicherbereich `lc1:v1:<szenario>:`. Der Umschalter speichert nur `lc1:scenario` und lädt neu. «Demo zurücksetzen» löscht nur das gewählte Szenario |
+| C | Fünf Ansichten Heute, Ziele, Arbeit, Absprachen, Rhythmus mit Unterseiten | Bestehende Views werden als Unterseiten eingehängt. «Heute» ist neu (höchstens fünf Punkte) |
+| D | Rhythmus: Quartal, Monthly, Weekly sichtbar; Portfolio- und Strategie-Quartal als Sonderausgaben; Nein-Liste je Quartal | `quarterNo` als eigener Speicherschlüssel, Schritt «Nein-Liste» im Ableiten aller Quartalsformate |
+| E | `units.status`, `units.autonomy`, `requiredInstance(competence, type, amount, unit)` nach Stufe, Typ `autonomie`, Aufstiegshinweis, Regler im Admin | Instanz eines Beschlussbedarfs wird zur Laufzeit aus Typ, Betrag und Stufe des Bereichs berechnet |
+| F | `annualStrategy.horizons`, `annualStrategy.enablers`, `enablerId` an Zielen und Vorhaben, Unterseite Horizonte, Schritt «Horizont-Abgleich» | Horizontstatus erhält zusätzlich `abgeschlossen` (für den Wechsel) |
+| G | `persons.unitIds` mit Anteil, `personsOfUnit` über Anteile, Kapazität anteilig | `unitId` bleibt erster Bereich. Kapazität eines Bereichs = Summe der Anteile |
+| H | Board mit 4 Spalten und 3 Abschlussfragen, Anlegen mit 3 Feldern, Blocker in zwei Klicks mit Umwandlung in Zusage, Optionen mit 3 Phasen, Kapazität als eine Zahl, Lesemodus Verwaltungsrat | Alles Weggelassene hängt an `expertMode` |
+| I | Abnahme: User Stories, Storyline, Rückmeldung | Prüfung mit Playwright |
+
+Reihenfolge wie im Briefing. Je Paket ein Commit, `npm run lint`, `npm test`, `npm run build` grün.
+
+## 3. Annahmen beim Bauen (laufend ergänzt)
+
+1. **Branch:** Die Sitzung erlaubt nur den Branch `claude/cool-clarke-qqtm2f`. Er ersetzt `claude/v11-live` aus dem Briefing.
+2. **Tests:** Die Tests in `src/v10` bleiben unverändert und laufen weiter (sie prüfen dieselbe Logik mit der Energie-Demo). `src/v11` erhält eigene Tests mit der Live-Consulting-Demo.
+3. **KPI-Verantwortung:** `kpi.owner` ist in v11 ein Bereich, nicht mehr eine Person.
+
+## 4. Offene Punkte für den Auftraggeber
+
+- Das Repository ist öffentlich. Konzept und Briefing liegen deshalb nicht im Repository, bis entschieden ist, ob das Briefing hinein darf (Konzept, Checkliste Punkt 2).
+- Die Personenzahlen 7, 3 und 1 sind aus dem Briefing übernommen. Ob sie der Vorlage entsprechen und verschoben werden müssen, ist offen (Konzept, Checkliste Punkt 1).
