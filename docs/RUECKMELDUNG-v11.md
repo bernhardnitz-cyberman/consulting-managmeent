@@ -70,7 +70,7 @@ Stand: Abschluss Paket I. Grundlage sind das Umsetzungsbriefing v11 und das Konz
 
 Ohne Expertenmodus ausgeblendet, nicht gelöscht:
 
-- **Navigation:** Unterseiten Teilstrategien, Ausrichtung, Bilanz, Capabilities, Matrix der Abhängigkeiten, Pipeline mit Gates (ohne Expertenmodus: Optionen mit drei Phasen).
+- **Navigation:** Kennzahlen als Cockpit aus v10 mit Gesamtübersicht, Bereichsberichten, Trends und Steuerungsrhythmus (ohne Expertenmodus: Liste der Kennzahlen). Unterseiten Teilstrategien, Ausrichtung, Bilanz, Capabilities, Matrix der Abhängigkeiten, Pipeline mit Gates (ohne Expertenmodus: Optionen mit drei Phasen).
 - **Board:** sechs Spalten statt vier, Swimlanes, WIP-Grenzen, Qualitätscheck mit sieben Punkten (sonst drei Abschlussfragen), Retrospektive, vier Kapazitätskategorien (sonst eine Zahl je Person).
 - **Dialoge:** Aufgabe mit Swimlane und Zusatzfeldern, Vorhaben mit Teilstrategie, Abhängigkeit mit fünf Typen und Objekt der Zielkette (sonst Zusage mit drei Feldern), Detail einer Option.
 - **Beschlüsse:** Typen Ressource, Teilstrategie und Gate (`EXPERT_DECISION_TYPES`). Abschnitt Capability in der Vorlage. Felder der Teilstrategie in den Zahlen der Ausrichtung.
@@ -101,3 +101,5 @@ Auf Wunsch des Auftraggebers (Persona CEO): «Ziele › Cockpit» für die Leitu
 | Berichte der Bereiche | Erreicht und Risiken je aktivem Bereich |
 
 Dabei behoben: Das Banner zeigte für die Perspektive einer Person «Bereich Unbekannt». Im Kennzahlen-Cockpit stand unter «Dringend» das Kürzel des Bereichs statt seines Namens.
+
+**Kennzahlen als Liste (Nachtrag):** Ohne Expertenmodus zeigt «Ziele › Kennzahlen» eine schlichte Liste: eine Zeile je Kennzahl mit Bereich, Ist (direkt änderbar), Ziel, Ampel und Verlauf. In der Perspektive eines Bereichs stehen seine Kennzahlen zuerst, darunter sein Bericht an die Leitung (Lage, Erreicht, Risiken). Bisher konnte ein Bereich ihn nur im Reiter «Bereichsberichte» des alten Cockpits schreiben. Das allgemeine Cockpit aus v10 hängt jetzt am Expertenmodus.
