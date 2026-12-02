@@ -61,8 +61,10 @@ export function applyOrg(org) {
   const persons = org?.persons?.length ? org.persons : DEFAULT_PERSONS;
   const hfs = org?.hfs?.length ? org.hfs : DEFAULT_HFS;
   const caps = Array.isArray(org?.capabilities) ? org.capabilities : DEFAULT_CAPABILITIES;
-  UNITS.splice(0, UNITS.length, ...decorateUnits(units));
-  PERSONS.splice(0, PERSONS.length, ...decoratePersons(persons));
+  const ps = decoratePersons(persons);
+  // Kapazität eines Bereichs = Summe der Anteile seiner Personen (Pensum 1,0 je Person, wenn nicht anders erfasst)
+  UNITS.splice(0, UNITS.length, ...decorateUnits(units).map(u => ({ ...u, capacityFte: unitCapacityFrom(ps, u.id) })));
+  PERSONS.splice(0, PERSONS.length, ...ps);
   HFS.splice(0, HFS.length, ...decorateHfs(hfs));
   CAPABILITIES.splice(0, CAPABILITIES.length, ...caps);
 }
@@ -73,7 +75,24 @@ export function unitsL2() { return UNITS.filter(u => u.level === 2); }
 export function activeUnitsL2() { return UNITS.filter(u => u.level === 2 && u.status !== 'geplant'); }
 export function glUnitId() { return (UNITS.find(u => u.level === 1) || UNITS[0])?.id; }
 export function unit(id) { return UNITS.find(u => u.id === id) || { id: id || '?', name: id || 'Unbekannt', kind:'ressort', level:2, capacityFte:0, color:C.slate }; }
-export function personsOfUnit(uid) { return PERSONS.filter(p => p.unitId === uid); }
+// Alle Personen mit einem Anteil im Bereich (Paket G)
+export function personsOfUnit(uid) { return PERSONS.filter(p => shareOf(p, uid) > 0); }
+// Anteil einer Person an einem Bereich, 0 bis 1
+export function shareOf(p, uid) {
+  const x = (p?.unitIds || normalizeShares(p || {})).find(s => s.unitId === uid);
+  return x ? (Number(x.share) || 0) / 100 : 0;
+}
+export function personFte(p) { return p?.fte == null || p.fte === '' ? 1 : Number(p.fte) || 0; }
+export function unitCapacityFrom(persons, uid) {
+  const sum = persons.reduce((acc, p) => acc + personFte(p) * shareOf(p, uid), 0);
+  return Math.round(sum * 100) / 100;
+}
+// Anteile einer Person ergeben zusammen 100 Prozent
+export function sharesValid(p) {
+  const list = normalizeShares(p);
+  const ids = list.map(x => x.unitId);
+  return list.length > 0 && new Set(ids).size === ids.length && list.every(x => x.share > 0) && list.reduce((a, x) => a + x.share, 0) === 100;
+}
 export function unitOfPerson(pid) { return PERSONS.find(p => p.id === pid)?.unitId || null; }
 
 export function moderatorId() { return (PERSONS.find(p => p.mod) || glMembers()[0] || PERSONS[0])?.id; }

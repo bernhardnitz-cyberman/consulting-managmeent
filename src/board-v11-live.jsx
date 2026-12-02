@@ -6,7 +6,7 @@ import { C, s, AMPEL } from './v11/theme.js';
 import { load, save, usePersisted, resetAll, ensureSchema, getScenario, setScenario, SCENARIOS } from './v11/storage.js';
 import {
   PERSONS, HFS, UNITS, CAPABILITIES, SWIMLANES, COLS, COL_NEXT, AKT_STATUS, Q_ITEMS, INI_STATUS, KASKADE_META, CAPACITY_LIMITS, HIDDEN_INI_STATUS, PORTFOLIO_DECISIONS,
-  RT, DEFAULT_ORG, glUnitId, INI_KINDS, GATES, applyOrg, applyRuntime, genId, hf, unit, glMembers, personsOfUnit, unitsL2, colDef, swimDef, allAktDone, allMassnahmenDone, capacityFor, capacityDays, usedDays,
+  RT, DEFAULT_ORG, glUnitId, INI_KINDS, GATES, applyOrg, applyRuntime, genId, hf, unit, glMembers, personsOfUnit, shareOf, unitsL2, colDef, swimDef, allAktDone, allMassnahmenDone, capacityFor, capacityDays, usedDays,
 } from './v11/org.js';
 import { analyze, VIEW_FORMAT, nextDepId } from './v11/deps.js';
 import { PipelineView, VentureDetail, GateForm, PostLaunchBlock } from './v11/PipelineViews.jsx';
@@ -952,7 +952,7 @@ function WeeklyView({ cards, initiatives, setModal, onUpdateAkt, startModeration
           {weekAkt.length===0&&<div style={{padding:20,textAlign:'center',fontSize:11,color:C.textSoft,fontStyle:'italic'}}>Keine offenen Checklistenpunkte.</div>}
           {weekAkt.length>0&&(
             <div style={{padding:'12px 16px'}}>
-              {PERSONS.filter(p=>!uid||p.unitId===uid||weekAkt.some(a=>a.owner===p.id)).map(p=>{
+              {PERSONS.filter(p=>!uid||shareOf(p,uid)>0||weekAkt.some(a=>a.owner===p.id)).map(p=>{
                 const pAkt=weekAkt.filter(a=>a.owner===p.id);
                 if(pAkt.length===0)return null;
                 return (
@@ -1512,7 +1512,7 @@ export default function App() {
   const usage = {
     persons: Object.fromEntries(PERSONS.map(p=>[p.id, cards.filter(c=>c.owner===p.id||(c.aktivitaeten||[]).some(a=>a.owner===p.id)).length + initiatives.filter(i=>i.owner===p.id).length + kpis.filter(k=>k.owner===p.id).length + UNITS.filter(u=>u.lead===p.id).length])),
     hfs: Object.fromEntries(HFS.map(h=>[h.id, cards.filter(c=>c.hf===h.id).length + initiatives.filter(i=>i.hf===h.id).length + goals.filter(g=>g.hf===h.id).length + deps.filter(d=>d.fromId===h.id||d.toId===h.id).length])),
-    units: Object.fromEntries(UNITS.map(u=>[u.id, PERSONS.filter(p=>p.unitId===u.id).length + cards.filter(c=>c.unitId===u.id).length + initiatives.filter(i=>i.unitId===u.id).length + teilstrategien.filter(t=>t.unitId===u.id).length + deps.filter(d=>d.toKind==='unit'&&d.toId===u.id).length])),
+    units: Object.fromEntries(UNITS.map(u=>[u.id, PERSONS.filter(p=>shareOf(p,u.id)>0).length + cards.filter(c=>c.unitId===u.id).length + initiatives.filter(i=>i.unitId===u.id).length + teilstrategien.filter(t=>t.unitId===u.id).length + deps.filter(d=>d.toKind==='unit'&&d.toId===u.id).length])),
   };
 
   // Hauptnavigation nach Prozess (links) und Information (rechts)

@@ -9,6 +9,31 @@ import { monthsOfQuarter, MONTH_NAMES, CONFIG, getTodayISO, isValidISO } from '.
 import { SegTabs } from './ui.jsx';
 import { unitRhythm, WEEKDAY_LONG, DURATION } from './rhythm.js';
 import { competenceLimits, AUTONOMY_LEVELS } from './process.js';
+import { normalizeShares, sharesValid, unitCapacityFrom } from './org.js';
+
+const fmtCap = (n) => (Math.round(n * 10) / 10).toLocaleString('de-CH');
+// Zuordnung einer Person zu Bereichen mit Anteilen, Summe 100 Prozent (Paket G)
+function SharesEditor({ p, units, onChange }) {
+  const list = normalizeShares(p);
+  const sum = list.reduce((a, x) => a + x.share, 0);
+  const ok = sharesValid(p);
+  const set = (j, patch) => onChange(list.map((x, k) => k === j ? { ...x, ...patch } : x));
+  const free = units.find(u => !list.some(x => x.unitId === u.id));
+  const cell = { ...inp, padding:'4px 6px', fontSize:11 };
+  return (
+    <div data-shares={p.id} style={{display:'flex',flexDirection:'column',gap:3,minWidth:200}}>
+      {list.map((x, j) => <div key={j} style={{display:'flex',gap:4,alignItems:'center'}}>
+        <select aria-label={`Bereich ${p.id}`} style={{...cell,width:110}} value={x.unitId} onChange={e=>set(j,{unitId:e.target.value})}>{units.map(u=><option key={u.id} value={u.id}>{u.short||u.name||u.id}</option>)}</select>
+        <input aria-label={`Anteil ${p.id} ${x.unitId}`} type="number" min="0" max="100" step="10" style={{...cell,width:58,textAlign:'right'}} value={x.share} onChange={e=>set(j,{share:Number(e.target.value)||0})}/><span style={{fontSize:10,color:C.textSoft}}>%</span>
+        {list.length>1&&<button aria-label="Bereich entfernen" onClick={()=>onChange(list.filter((_,k)=>k!==j))} style={{background:'none',border:'none',cursor:'pointer',color:C.textSoft,padding:0}}>×</button>}
+      </div>)}
+      <div style={{display:'flex',gap:6,alignItems:'center',fontSize:10}}>
+        <span style={{color:ok?C.green:C.coral,fontWeight:600}}>Summe {sum} %</span>
+        {free&&<button onClick={()=>onChange([...list,{unitId:free.id,share:0}])} style={{background:'none',border:'none',cursor:'pointer',color:C.teal,fontSize:10,padding:0}}>+ Bereich</button>}
+      </div>
+    </div>
+  );
+}
 import { SCENARIOS, getScenario } from './storage.js';
 import { DEFAULT_GATE_CRITERIA, DEFAULT_REVIEWERS, DEFAULT_PIPELINE_SETTINGS } from './pipeline.js';
 import { PipelineAdmin } from './PipelineViews.jsx';
@@ -71,7 +96,9 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
   const hfIds = dOrg.hfs.map(h=>h.id);
   const unitIds = dOrg.units.map(u=>u.id);
   const unitErrors = dOrg.units.map((u,i)=>!/^[A-Z][A-Z0-9]{1,3}$/.test(u.id)?'2–4 Zeichen':unitIds.indexOf(u.id)!==i?'doppelt':null);
-  const valid = idErrors.every(e=>!e) && unitErrors.every(e=>!e) && dOrg.units.some(u=>Number(u.level)===1) && dOrg.persons.length>0 && dOrg.hfs.length>0 && new Set(hfIds).size===hfIds.length;
+  const shareErrors = dOrg.persons.map(p=>sharesValid(p)?null:'Anteile ergeben nicht 100 Prozent');
+  const normPersons = dOrg.persons.map(p=>({...p,unitIds:normalizeShares(p)}));
+  const valid = shareErrors.every(e=>!e) && idErrors.every(e=>!e) && unitErrors.every(e=>!e) && dOrg.units.some(u=>Number(u.level)===1) && dOrg.persons.length>0 && dOrg.hfs.length>0 && new Set(hfIds).size===hfIds.length;
   const annualCount = dCad.slots.filter(sl=>sl.type==='annual').length;
 
   const save = () => { if (!valid) return; onSave({ admin:dAdmin, cadence:normalizeCadence(dCad), org:dOrg, kpis:dKpis.map(k=>({...k, actual:Number(k.actual), target:Number(k.target), warn:Number(k.warn), targetMax:k.targetMax===''||k.targetMax==null?undefined:Number(k.targetMax)})) }); };
@@ -140,7 +167,7 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
 
     {tab==='org'&&(<>
       <H>Bereiche</H>
-      <Hint>Bereiche sind Stammdaten. Ebene 1 = Gremium der Gesamtstrategie (genau eines empfohlen), Ebene 2 = Bereich mit Teilstrategie. Kapazität in Stellen je Periode, Grundlage für Auslastung und Eskalation.</Hint>
+      <Hint>Bereiche sind Stammdaten. Ebene 1 = Gremium der Gesamtstrategie (genau eines empfohlen), Ebene 2 = Bereich mit Teilstrategie. Die Kapazität eines Bereichs ergibt sich aus den Anteilen der Personen.</Hint>
       {dOrg.units.map((u,i)=>{ const used = usage.units?.[u.id] || 0; return (
         <div key={i} style={{...row,marginBottom:6}}>
           <div style={{width:70}}><input style={{...inp,padding:'5px 6px',fontWeight:700,borderColor:unitErrors[i]?C.coral:C.border}} disabled={used>0} value={u.id} onChange={e=>setUnit(i,{id:e.target.value.toUpperCase()})}/>{unitErrors[i]&&<div style={{fontSize:9,color:C.coral}}>{unitErrors[i]}</div>}</div>
@@ -150,7 +177,7 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
           <select aria-label={`Status ${u.name}`} style={{...inp,width:90,padding:'5px 6px'}} value={u.status||'aktiv'} onChange={e=>setUnit(i,{status:e.target.value})}><option value="aktiv">aktiv</option><option value="geplant">geplant</option></select>
           {Number(u.level)===2?<label title={AUTONOMY_LEVELS[u.autonomy||1]} style={{display:'flex',alignItems:'center',gap:4,fontSize:11,color:C.textMid}}>Stufe<input type="range" min="1" max="3" step="1" aria-label={`Stufe ${u.name}`} data-autonomy={u.id} value={u.autonomy||1} onChange={e=>setUnit(i,{autonomy:Number(e.target.value)})} style={{width:60}}/><b>{u.autonomy||1}</b></label>:<span style={{width:96}}/>}
           <select style={{...inp,width:90,padding:'5px 6px'}} value={u.lead||''} onChange={e=>setUnit(i,{lead:e.target.value})}>{dOrg.persons.map(p=><option key={p.id} value={p.id}>{p.id}</option>)}</select>
-          <input type="number" step="0.5" min="0" title="Kapazität FTE" style={{...inp,width:70,padding:'5px 6px',textAlign:'right'}} value={u.capacityFte??0} onChange={e=>setUnit(i,{capacityFte:Number(e.target.value)||0})}/><span style={{fontSize:10,color:C.textSoft}}>FTE</span>
+          <span data-unit-capacity={u.id} title="Summe der Anteile der Personen" style={{fontSize:11,color:C.textMid,width:110,textAlign:'right'}}>{(c=>`${fmtCap(c)} ${c===1?'Person':'Personen'}`)(unitCapacityFrom(normPersons,u.id))}</span>
           <button disabled={used>0} title={used>0?`${used} Verweise`:'entfernen'} onClick={()=>setOrg(o=>({...o,units:o.units.filter((_,j)=>j!==i)}))} style={{background:'none',border:`1px solid ${C.border}`,borderRadius:5,cursor:used>0?'not-allowed':'pointer',color:used>0?C.border:C.textSoft,padding:'2px 8px'}}>×</button>
         </div>); })}
       <button onClick={()=>setOrg(o=>({...o,units:[...o.units,{id:'',name:'',kind:'ressort',level:2,lead:o.persons[0]?.id,capacityFte:5}]}))} style={{...s.btn(C.bg,C.textMid,`1px dashed ${C.border}`),padding:'4px 10px',fontSize:11}}>+ Bereich</button>
@@ -165,8 +192,8 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
               <input style={{...inp,padding:'5px 6px',fontWeight:700,borderColor:idErrors[i]?C.coral:C.border}} disabled={used>0} value={p.id} onChange={e=>setPerson(i,{id:e.target.value.toUpperCase()})}/>
               {idErrors[i]&&<div style={{fontSize:9,color:C.coral}}>{idErrors[i]}</div>}
             </div>
-            <select style={{...inp,width:70,padding:'5px 6px'}} value={p.unitId||''} onChange={e=>setPerson(i,{unitId:e.target.value})}>{dOrg.units.map(u=><option key={u.id} value={u.id}>{u.id}</option>)}</select>
-            <label style={{fontSize:11,whiteSpace:'nowrap'}}><input type="checkbox" checked={!!p.gl} onChange={e=>setPerson(i,{gl:e.target.checked})}/> GL</label>
+            <SharesEditor p={p} units={dOrg.units} onChange={(unitIds)=>setPerson(i,{unitIds,unitId:unitIds[0]?.unitId||p.unitId})}/>
+            <label style={{fontSize:11,whiteSpace:'nowrap'}}><input type="checkbox" checked={!!p.gl} onChange={e=>setPerson(i,{gl:e.target.checked})}/> Leitung</label>
             <input style={{...inp,width:220,padding:'5px 8px'}} value={p.role} onChange={e=>setPerson(i,{role:e.target.value})} placeholder="Rolle"/>
             <input style={{...inp,flex:1,padding:'5px 8px',fontSize:11}} value={p.area} onChange={e=>setPerson(i,{area:e.target.value})} placeholder="Verantwortungsbereich"/>
             <label title="Moderation" style={{fontSize:13,cursor:'pointer'}}><input type="radio" name="mod" checked={!!p.mod} onChange={()=>setOrg(o=>({...o,persons:o.persons.map((x,j)=>({...x,mod:j===i}))}))}/>⭐</label>

@@ -52,6 +52,8 @@ Reihenfolge wie im Briefing. Je Paket ein Commit, `npm run lint`, `npm test`, `n
 11. **Priorisierung zwischen Bereichen (Paket E):** Braucht ein Bereich eine Leistung von einem anderen, entscheidet ab Stufe 2 der liefernde Bereich selbst. Auf Stufe 1 geht die Frage an die Leitung. Nur so zeigt «Heute» in drei Jahren genau einen Entscheid für den CEO.
 12. **Instanz CEO (Paket E):** Die Tabelle weist dem CEO allein keinen Typ zu. Die Instanz bleibt für bestehende Beschlüsse erhalten, «Geht an CEO» erscheint nur bei Vorlagen, die ausdrücklich an den CEO gehen.
 13. **Gate über Verwaltungsrat (Paket E):** Die Grenze für den Verwaltungsrat ist dieselbe wie beim Budget (Vorschlag 250 kCHF statt bisher 500).
+14. **Anteile in Prozent (Paket G):** Das Briefing zeigt Anteile als Bruch (`0.8`). Gespeichert werden ganze Prozent (`80`), weil der Admin in Prozent erfasst und die Summe 100 ergeben muss. `shareOf` liefert den Bruch für Rechnungen.
+15. **Kapazität eines Bereichs (Paket G):** Sie wird nicht mehr von Hand erfasst, sondern aus den Anteilen der Personen abgeleitet (Pensum 1,0, sofern eine Person kein `fte` trägt). So kann sie nicht doppelt zählen.
 
 ## 4. Offene Punkte für den Auftraggeber
 
