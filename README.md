@@ -1,7 +1,21 @@
-# Strategic Management Tool
+# Consulting Management
 
-Prototyp eines strategischen Führungsboards (Swimlane-Kanban, Inhaltskaskade, Cockpit, Steuerungsrhythmus).
+Eigenständiges Projekt auf Basis von `strategic-management-tool` (Stand v10 mit Prozess-Steuerung F und
+Innovationspipeline G, Commit `f3fae57`). Das Original bleibt unverändert und läuft weiter als EMR-Demo.
 Demonstrations- und Workshop-Prototyp, keine Echtdaten, kein Backend.
+
+## Herkunft und Übernahme von Verbesserungen
+
+Das Original ist als zweite Quelle `upstream` eingetragen (nach einem frischen Klon neu anlegen):
+
+```
+git remote add upstream https://github.com/bernhardnitz-cyberman/strategic-management-tool
+git fetch upstream main
+git cherry-pick <commit>      # einzelne Verbesserung übernehmen
+git merge upstream/main       # alles übernehmen (Konflikte möglich, je stärker dieses Projekt abweicht)
+```
+
+Browser-Speicher: Präfix `cm1:` (Original: `board10:`), die beiden Demos teilen nie Daten.
 
 ## Starten (Windows, cmd)
 

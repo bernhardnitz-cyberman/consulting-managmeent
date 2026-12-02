@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 // localStorage mit eigenem Präfix, damit v9 nicht mit v8 kollidiert.
 // usePersisted lädt UND speichert – «geladen, aber nie gespeichert» ist damit ausgeschlossen.
 
-export const PREFIX = 'board10:';
+export const PREFIX = 'cm1:';   // eigener Präfix, getrennt vom Original (board10:)
 export const SCHEMA_VERSION = 1;
 const NS = `${PREFIX}v${SCHEMA_VERSION}:`;
 
