@@ -9,10 +9,10 @@ const heute = buildDemo(T, DEFAULT_CADENCE, 'heute');
 const in3 = buildDemo(T, DEFAULT_CADENCE, 'in3jahren');
 
 describe('Paket F: Horizonte und Enabler', () => {
-  it('heute: Horizont 1 läuft, für Horizont 2 sind sieben Enabler, einer geschaffen', () => {
+  it('heute: Horizont 1 läuft, für Horizont 2 sind sieben Enabler, zwei geschaffen', () => {
     const s = heute.annualStrategy;
     expect(s.horizons.find(h => h.status === 'laufend').id).toBe('H1');
-    expect(enablerProgress(s.enablers, 'H2')).toEqual({ done:1, total:7 });
+    expect(enablerProgress(s.enablers, 'H2')).toEqual({ done:2, total:7 });
   });
   it('in 3 Jahren: Horizont 2 läuft, für Horizont 3 stehen zwei von sechs', () => {
     const s = in3.annualStrategy;

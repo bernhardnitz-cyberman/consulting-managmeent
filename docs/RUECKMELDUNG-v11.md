@@ -21,7 +21,7 @@ Stand: Abschluss Paket I. Grundlage sind das Umsetzungsbriefing v11 und das Konz
 | Nr. | Story (kurz) | Status | Beleg |
 | --- | --- | --- | --- |
 | 1 | Heute mit höchstens fünf Punkten | erfüllt | CEO: 5 Punkte, 3 Entscheide |
-| 2 | Auf Kurs zum nächsten Gate | erfüllt mit Auslegung | Etappenleiste «Etappe: Horizont Fundament, nächster Schritt Ausbau, Enabler 1 von 7» und Ampel je Quartalsziel. «Gate» ist als Wechsel des Horizonts gelesen, siehe Abschnitt 5 |
+| 2 | Auf Kurs zum nächsten Gate | erfüllt | Etappenleiste «Etappe: Horizont Fundament, nächster Schritt Ausbau, Enabler 2 von 7» und Ampel je Quartalsziel. Etappe = Horizont, vom Auftraggeber bestätigt |
 | 3 | Nur meine Entscheide | erfüllt | Nach «Aufstieg Change» sieht der CEO 1 statt 3 Entscheide |
 | 4 | Wo Teams warten | erfüllt | Gefährdete Zusagen oben, mit Geber, Nehmer und Termin |
 | 5 | Quartal in einer Stunde vorbereiten | erfüllt | Checkliste nennt offene Punkte mit Sprung zur Stelle |
@@ -52,7 +52,7 @@ Stand: Abschluss Paket I. Grundlage sind das Umsetzungsbriefing v11 und das Konz
 | Schritt | Ergebnis |
 | --- | --- |
 | 1 | CEO, Heute: 5 Punkte, davon 3 Entscheide |
-| 2 | Fundament läuft, Ausbau: 1 von 7 Enablern geschaffen, 3 in Arbeit. Das Briefing nennt «zwei von sieben geschaffen oder weit». Die eigene Enabler-Tabelle des Briefings hat aber nur einen geschaffenen Enabler. Die Daten folgen der Tabelle |
+| 2 | Fundament läuft, Ausbau: 2 von 7 Enablern geschaffen, 2 in Arbeit. Auf Entscheid des Auftraggebers ist «Zahlen je Bereich offen» geschaffen (die Enabler-Tabelle des Briefings führte ihn als «in Arbeit») |
 | 3 | Zweite Bezugsperson, Auslastung und Marge stehen auf «im Blick» (Gelb) |
 | 4 | Weekly Change: Blocker «Kunde C will nur mit dem CEO sprechen» sichtbar, Erfassen in zwei Klicks |
 | 5 | Aus dem Blocker wird die Zusage des CEO an Change, Termin Monatsende |
@@ -63,8 +63,8 @@ Stand: Abschluss Paket I. Grundlage sind das Umsetzungsbriefing v11 und das Konz
 
 ## 5. Widersprüche zwischen Konzept und Briefing
 
-- **Etappe und Gate (Story 2, 14):** Das Konzept spricht von Gates auf dem Weg der Firma. Das Briefing reduziert Gates auf die Optionen (Paket H) und gibt dem Lesemodus Optionen statt Gates. Umgesetzt: Etappe = Horizont, «nächstes Gate» = Wechsel in den nächsten Horizont mit Stand der Enabler. Die Pipeline-Gates bleiben im Expertenmodus.
-- **Storyline Schritt 2:** siehe Abschnitt 4.
+- **Etappe und Gate (Story 2, 14):** Das Konzept spricht von Gates auf dem Weg der Firma. Das Briefing reduziert Gates auf die Optionen (Paket H) und gibt dem Lesemodus Optionen statt Gates. Umgesetzt: Etappe = Horizont, «nächstes Gate» = Wechsel in den nächsten Horizont mit Stand der Enabler. Vom Auftraggeber bestätigt. Die Pipeline-Gates bleiben im Expertenmodus.
+- **Storyline Schritt 2:** entschieden, zwei Enabler geschaffen (siehe Abschnitt 4).
 
 ## 6. Stellen, die am Expertenmodus hängen
 
