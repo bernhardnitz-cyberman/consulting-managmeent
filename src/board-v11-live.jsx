@@ -15,7 +15,7 @@ import { BoardCtx, parsePerspective, FOREGROUND } from './v11/ctx.js';
 import { DependencyDialog, ItemDepsSection, DepAgendaPanel, UnitView, RessortUnitCard, DecisionRegister, PerspectiveSelect, UnitChip, TierChip, UnitLoadPanel, DependencyMatrix } from './v11/LevelViews.jsx';
 import { PREP_CHECKS, decisionNeeds, alignment as computeAlignment, normalizeDecision, nextFormat, cycleEvents, sessionKey, DEFAULT_COMPETENCE, hasLever, prepSummary, daysUntil, TS_REVIEW_LEAD_DAYS } from './v11/process.js';
 import { HeuteView, Page, ZieleListe, ZusagenListe, HorizontePage, RhythmusKalender, QuarterHistory, OptionenSimple, HorizonStrip } from './v11/MainViews.jsx';
-import { COCKPIT_SECTIONS, COCKPIT_TREND_KPIS, isLeitung, sectionKpis, cockpitSignals, buildUp } from './v11/cockpit.js';
+import { COCKPIT_SECTIONS, COCKPIT_TREND_KPIS, isLeitung, sectionKpis, cockpitSignals, buildUp, perspectives } from './v11/cockpit.js';
 import { calYear, currentMilestone, goalsOfYear, goalsOnTrack } from './v11/goals.js';
 import { MilestoneBar, BottleneckCard, BalanceCard } from './v11/MainViews.jsx';
 import { MODES, iniMode, protectedChange } from './v11/balance.js';
@@ -1337,7 +1337,7 @@ function TrendChart({ k, todayISO }) {
   );
 }
 
-function CockpitLeitung({ kpis, ressorts, todayISO }) {
+function CockpitLeitung({ kpis, ressorts, scores, todayISO }) {
   const B = useBoardCtx();
   const go = (view, sub) => B.navigate?.({ view, sub });
   const sig = cockpitSignals({ kpis, needs:B.needs, deps:B.deps });
@@ -1359,6 +1359,24 @@ function CockpitLeitung({ kpis, ressorts, todayISO }) {
         <Sig id="zusagen" n={sig.atRisk.length} label="gefährdete Zusagen" color={C.amber} onClick={()=>go('absprachen','zusagen')}/>
         <Sig id="kritisch" n={sig.critical.length} label={sig.critical.length?`Kennzahlen kritisch: ${sig.critical.map(k=>k.label).join(', ')}`:'Kennzahlen kritisch'} color={C.coral} onClick={()=>go('ziele','kennzahlen')}/>
       </div>
+
+      {(()=>{ const P3 = perspectives({ goals:B.goals, kpis, decisions:B.decisions, strategy:B.strategy, initiatives:B.initiatives, cards:B.cards, ressorts, units:UNITS, scores:scores||[], today:todayISO });
+        const cols = [['fuehrend','Führend','Entstehen die Voraussetzungen?',P3.fuehrend],['rueckmeldung','Rückmeldung','Wie erlebt die Organisation es?',P3.rueckmeldung],['ergebnis','Ergebnis','Was kommt am Ende heraus?',P3.ergebnis]];
+        return (<>
+          <Head title="Fortschritt in drei Perspektiven" question="Erst zusammen zeigen sie, ob sich die Firma wirklich verändert"/>
+          <div data-cockpit-perspectives style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(320px,1fr))',gap:8}}>
+            {cols.map(([id,title,q,items])=>(
+              <div key={id} data-perspective={id} style={{...s.section,padding:'10px 14px'}}>
+                <div style={{fontSize:13,fontWeight:700}}>{title}</div><div style={{fontSize:11,color:C.textSoft,marginBottom:6}}>{q}</div>
+                {items.map(x=>{ const a = x.status ? AMPEL[x.status] : null; return (
+                  <div key={x.id} data-pitem={x.id} style={{display:'flex',gap:8,alignItems:'center',padding:'5px 0',borderTop:`1px solid ${C.border}`}}>
+                    <span style={{width:9,height:9,borderRadius:'50%',background:a?a.color:C.border,flexShrink:0}}/>
+                    <span style={{flex:1,fontSize:12,color:C.textMid}}>{x.label}{x.detail&&<span style={{display:'block',fontSize:10,color:C.textSoft}}>{x.detail}</span>}</span>
+                    <strong style={{fontSize:13,color:a?a.color:C.textSoft,textAlign:'right'}}>{x.value}</strong>
+                  </div>); })}
+              </div>))}
+          </div>
+        </>); })()}
 
       <div data-cockpit-focus style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(380px,1fr))',gap:8,marginTop:12}}>
         <BottleneckCard qkey={quarterLabel(todayISO)} compact/>
@@ -1711,7 +1729,7 @@ export default function App() {
     const kind = forwarded ? 'vorlage_an' : f.kind;
     const ctx = need.context || {};
     const d = { id:genId(), date:todayISO, sessionId:session?.id || null, format:session?.type || 'adhoc', tier: instance === 'EINHEIT' ? 2 : 1, unitId: ctx.unitId || need.unitId || 'GL',
-      itemId:ctx.itemId || null, dependencyId:ctx.dependencyId || null, proposalId:ctx.proposalId || null, needId:need.id, kind, decidedBy:instance, type:f.type,
+      itemId:ctx.itemId || null, dependencyId:ctx.dependencyId || null, proposalId:ctx.proposalId || null, needId:need.id, needSince:need.since || null, kind, decidedBy:instance, type:f.type,
       proposalText:f.proposalText, decisionText:f.decisionText, deviation:f.deviation, owner:f.owner, dueDate:f.dueDate || null,
       status: kind === 'kenntnisnahme' ? 'umgesetzt' : 'offen', forwardedTo: forwarded ? comp.required : null, amount: f.amount === '' ? null : Number(f.amount) || null, option:f.option };
     setDecisions(p => [...p, d]);
@@ -1864,7 +1882,7 @@ export default function App() {
 
       {curView==='heute'&&<HeuteView nextMeeting={nextMeeting}/>}
       {curView==='ziele'&&<Page icon="🎯" title="Ziele" question="Sind wir auf Kurs?" tabs={SUBS.ziele} sub={subOf('ziele')} setSub={setSubOf('ziele')}>
-        {subOf('ziele')==='cockpit'&&<CockpitLeitung kpis={kpis} ressorts={ressorts} todayISO={todayISO}/>}
+        {subOf('ziele')==='cockpit'&&<CockpitLeitung kpis={kpis} ressorts={ressorts} scores={scores} todayISO={todayISO}/>}
         {subOf('ziele')==='horizonte'&&<HorizontePage/>}
         {subOf('ziele')==='ziele'&&<ZieleListe quarterNo={quarterNo}/>}
         {subOf('ziele')==='kennzahlen'&&!expert&&<KennzahlenListe kpis={kpis}/>}

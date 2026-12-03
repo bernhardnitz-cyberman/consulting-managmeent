@@ -1,6 +1,6 @@
 # Rückmeldung v11 «Live-Consulting»
 
-Stand: Abschluss Paket I. Grundlage sind das Umsetzungsbriefing v11 und das Konzept. Beide liegen nicht im Repository (siehe «Offen für den Auftraggeber»). Die Annahmen 1 bis 24 stehen in `docs/PLAN-v11.md`, Abschnitt 3.
+Stand: Abschluss Paket I. Grundlage sind das Umsetzungsbriefing v11 und das Konzept. Beide liegen nicht im Repository (siehe «Offen für den Auftraggeber»). Die Annahmen 1 bis 25 stehen in `docs/PLAN-v11.md`, Abschnitt 3.
 
 ## 1. Je Arbeitspaket
 
@@ -135,4 +135,12 @@ Stufe 1 aus `docs/BRIEFING-v11-engpass-balance.md` (Abgleich mit den öffentlich
 | Schutz | Unter der Zielquote ein Beschlussbedarf der Leitung (einmal je Quartal). Modus und Budget eines Vorhabens «morgen» sind im Formular gesperrt |
 | Demo | «Heute»: Engpass strukturell (Kunden, Akquise und Entscheide beim CEO), morgen 27 % des Budgets und 21 % der Aufgaben. «In 3 Jahren»: Engpass operativ (Einarbeitung), morgen 33 % und 23 % |
 
-Offen: Stufe 2 (Cockpit nach drei Perspektiven) und Stufe 3 (Pulse). Zum Schutz: Ein Vorhaben «morgen» lässt sich weiterhin über einen Beschluss pausieren oder stoppen; die Sperre gilt nur dem direkten Ändern im Formular.
+Offen: Stufe 3 (Pulse). Zum Schutz: Ein Vorhaben «morgen» lässt sich weiterhin über einen Beschluss pausieren oder stoppen; die Sperre gilt nur dem direkten Ändern im Formular.
+
+## 11. Nachtrag: Cockpit nach drei Perspektiven
+
+Stufe 2 aus `docs/BRIEFING-v11-engpass-balance.md`. Oben im Cockpit der Leitung: **führend** (Wegmarken, Zusagen gehalten, Tage bis zum Beschluss, Engpass, Balance), **Rückmeldung** (Lage aus den Berichten der Bereiche, Check-out der Treffen, Befragung folgt) und **Ergebnis** (Umsatz pro Kopf, EBIT-Marge, Wiederbeauftragung, wiederkehrender Umsatz).
+
+Demo: «Heute» braucht ein Beschluss im Median 21 Tage, «In 3 Jahren» 4 Tage, passend zu den höheren Autonomiestufen.
+
+Grenzen: Die Rückmeldung ist dünn, bis Stufe 3 kommt. Der Check-out stammt aus wenigen Treffen der Leitung (in der Demo eines in 120 Tagen), und die Lage der Bereiche ist eine Selbsteinschätzung der Bereichsleitungen. Beides ist ein Hinweis, keine Messung der Organisation.

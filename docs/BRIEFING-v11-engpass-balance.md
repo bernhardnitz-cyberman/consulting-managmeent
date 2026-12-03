@@ -34,9 +34,14 @@ Nach dem Prinzip «Reihenfolge schlägt Ressourcen» in Stufen, nicht auf einmal
 - Die Leitung setzt eine Zielquote für «morgen». Gemessen wird zweimal: am Budget der laufenden Vorhaben (Plan) und an den offenen Aufgabentagen (Wirklichkeit).
 - Schutz als Design: Fällt einer der beiden Anteile unter die Zielquote, entsteht ein Beschlussbedarf der Leitung. Budget und Modus eines Vorhabens «morgen» lassen sich im Formular nicht senken; das geht nur über einen Beschluss.
 
-### Stufe 2: Cockpit nach drei Perspektiven (offen)
+### Stufe 2: Cockpit nach drei Perspektiven (umgesetzt)
 
-Führende Prozessindikatoren (Wegmarken, Zusagen gehalten, Tage vom Beschlussbedarf bis zum Beschluss), Rückmeldungen aus der Organisation (Stufe 3), nachlaufende Ergebnisgrössen (Umsatz pro Kopf, EBIT-Marge).
+Band «Fortschritt in drei Perspektiven» oben im Cockpit der Leitung:
+- **Führend:** Jahresziele auf Kurs zur Wegmarke, Zusagen gehalten, Tage vom Beschlussbedarf bis zum Beschluss (Median der letzten 180 Tage; grün bis 14, gelb bis 30), Engpass des Quartals bearbeitet, Anteil der Aufgaben für das Geschäft morgen.
+- **Rückmeldung:** Lage aus den Berichten der Bereiche, Check-out der Treffen (Schnitt der letzten 120 Tage), Befragung (folgt mit Stufe 3).
+- **Ergebnis:** Umsatz pro Kopf, EBIT-Marge, Wiederbeauftragung, wiederkehrender Umsatz.
+
+Neu gespeichert: Jeder Beschluss hält fest, seit wann der Bedarf bestand (`needSince`). Ältere Beschlüsse ohne diesen Zeitpunkt zählen nicht.
 
 ### Stufe 3: Pulse im Strategie-Quartal (offen)
 

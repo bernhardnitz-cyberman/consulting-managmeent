@@ -210,11 +210,11 @@ function heute(T, cadence, d, m, nq, Q, Qprev) {
 
   const annualEv = lastEvents(cadence, T, ['annual', 'halfyear', 'quarterly'], 1)[0];
   const decisions = [
-    annualEv && { id:'dec1', date:annualEv.date, format:annualEv.type, tier:1, unitId:'GL', itemId:null, text:`Wegmarken beurteilt und Nein-Liste für ${Q} beschlossen`, kind:'entscheid', owner:'CEO', type:'ziel', status:'umgesetzt' },
-    annualEv && { id:'dec2', date:annualEv.date, format:annualEv.type, tier:1, unitId:'GL', itemId:'ini1', text:'Jeder Schlüsselkunde erhält ein Tandem', kind:'entscheid', owner:'CEO', type:'priorisierung', status:'umgesetzt' },
-    { id:'dec3', date:d(-45), format:'monthly', tier:1, unitId:'GL', itemId:'ini2', text:'Weekly je Bereich am Mittwoch, Monthly am ersten Dienstag', kind:'entscheid', owner:'COO', type:'sonstiges', status:'umgesetzt' },
-    { id:'dec4', date:d(-21), format:'monthly', tier:2, unitId:'CO', itemId:'c4', text:'Blocker werden im Weekly zuerst genannt', kind:'entscheid', owner:'LCO', type:'sonstiges', status:'umgesetzt' },
-    { id:'dec5', date:d(-12), format:'weekly', tier:2, unitId:'UM', itemId:'c17', text:'Stellenprofil Umsetzung freigegeben', kind:'entscheid', owner:'CEO', type:'einstellung', status:'umgesetzt' },
+    annualEv && { id:'dec1', date:annualEv.date, needSince:addDays(annualEv.date, -28), format:annualEv.type, tier:1, unitId:'GL', itemId:null, text:`Wegmarken beurteilt und Nein-Liste für ${Q} beschlossen`, kind:'entscheid', owner:'CEO', type:'ziel', status:'umgesetzt' },
+    annualEv && { id:'dec2', date:annualEv.date, needSince:addDays(annualEv.date, -35), format:annualEv.type, tier:1, unitId:'GL', itemId:'ini1', text:'Jeder Schlüsselkunde erhält ein Tandem', kind:'entscheid', owner:'CEO', type:'priorisierung', status:'umgesetzt' },
+    { id:'dec3', date:d(-45), needSince:d(-66), format:'monthly', tier:1, unitId:'GL', itemId:'ini2', text:'Weekly je Bereich am Mittwoch, Monthly am ersten Dienstag', kind:'entscheid', owner:'COO', type:'sonstiges', status:'umgesetzt' },
+    { id:'dec4', date:d(-21), needSince:d(-27), format:'monthly', tier:2, unitId:'CO', itemId:'c4', text:'Blocker werden im Weekly zuerst genannt', kind:'entscheid', owner:'LCO', type:'sonstiges', status:'umgesetzt' },
+    { id:'dec5', date:d(-12), needSince:d(-30), format:'weekly', tier:2, unitId:'UM', itemId:'c17', text:'Stellenprofil Umsetzung freigegeben', kind:'entscheid', owner:'CEO', type:'einstellung', status:'umgesetzt' },
   ].filter(Boolean);
 
   const ventures = [
@@ -355,11 +355,11 @@ function in3jahren(T, cadence, d, m, nq, Q, Qprev) {
   };
   const ev = lastEvents(cadence, T, ['annual', 'halfyear', 'quarterly'], 1)[0];
   const decisions = [
-    ev && { id:'dec1', date:ev.date, format:ev.type, tier:1, unitId:'GL', itemId:null, text:`Wegmarken beurteilt und Nein-Liste für ${Q} beschlossen`, kind:'entscheid', owner:'CEO', type:'ziel', status:'umgesetzt' },
-    { id:'dec2', date:d(-60), format:'quarterly', tier:1, unitId:'GL', itemId:null, text:'Aufstieg Umsetzung auf Stufe 2', kind:'entscheid', owner:'CEO', type:'autonomie', status:'umgesetzt' },
-    { id:'dec3', date:d(-40), format:'monthly', tier:2, unitId:'CO', itemId:null, text:'Kunde A erhält ein Mandat über drei Bereiche', kind:'entscheid', owner:'LCO', type:'priorisierung', status:'umgesetzt' },
-    { id:'dec4', date:d(-20), format:'monthly', tier:2, unitId:'CK', itemId:'c7', text:'Kommunikationsbaustein fest im Change-Angebot', kind:'entscheid', owner:'LCK', type:'freigabe', status:'umgesetzt' },
-    { id:'dec5', date:d(-10), format:'weekly', tier:2, unitId:'UM', itemId:'c9', text:'Einarbeitung in allen Teams gleich', kind:'entscheid', owner:'LUM', type:'sonstiges', status:'offen', dueDate:d(28) },
+    ev && { id:'dec1', date:ev.date, needSince:addDays(ev.date, -6), format:ev.type, tier:1, unitId:'GL', itemId:null, text:`Wegmarken beurteilt und Nein-Liste für ${Q} beschlossen`, kind:'entscheid', owner:'CEO', type:'ziel', status:'umgesetzt' },
+    { id:'dec2', date:d(-60), needSince:d(-64), format:'quarterly', tier:1, unitId:'GL', itemId:null, text:'Aufstieg Umsetzung auf Stufe 2', kind:'entscheid', owner:'CEO', type:'autonomie', status:'umgesetzt' },
+    { id:'dec3', date:d(-40), needSince:d(-45), format:'monthly', tier:2, unitId:'CO', itemId:null, text:'Kunde A erhält ein Mandat über drei Bereiche', kind:'entscheid', owner:'LCO', type:'priorisierung', status:'umgesetzt' },
+    { id:'dec4', date:d(-20), needSince:d(-23), format:'monthly', tier:2, unitId:'CK', itemId:'c7', text:'Kommunikationsbaustein fest im Change-Angebot', kind:'entscheid', owner:'LCK', type:'freigabe', status:'umgesetzt' },
+    { id:'dec5', date:d(-10), needSince:d(-12), format:'weekly', tier:2, unitId:'UM', itemId:'c9', text:'Einarbeitung in allen Teams gleich', kind:'entscheid', owner:'LUM', type:'sonstiges', status:'offen', dueDate:d(28) },
   ].filter(Boolean);
   const ventures = [
     venture({ id:'v1', title:'Forschung und Entwicklung', targetUnitId:'RD', hf:'HF2', ownerUnit:'GL', sponsor:'CEO', lead:'LRD', phase:'P5', status:'umgewandelt', phaseSince:d(-700), nextGateDue:null, convertedAt:d(-700) }),

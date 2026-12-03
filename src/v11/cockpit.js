@@ -9,6 +9,10 @@
 import { kpiStatus } from './kpis.js';
 import { shareOf } from './org.js';
 import { autonomyOf } from './process.js';
+import { goalsOnTrack } from './goals.js';
+import { bottleneckOf, addressing } from './engpass.js';
+import { balanceOf } from './balance.js';
+import { parseISO, addDays, quarterLabel } from './config.js';
 
 export const COCKPIT_SECTIONS = [
   { id:'geschaeft', title:'Geschäft', question:'Verdienen wir richtig?', kpis:['umsatzkopf', 'ebit', 'auslastung', 'wiederkehrend'] },
@@ -53,4 +57,52 @@ export function buildUp({ units = [], persons = [], ressorts = {}, deps = [] }) 
   const persons_ = Math.round(rows.reduce((a, r) => a + r.persons, 0) * 10) / 10;
   const target = rows.reduce((a, r) => a + r.target, 0);
   return { rows, total: { persons: persons_, target, pct: target ? Math.round(persons_ / target * 100) : 0 } };
+}
+
+// ══ FORTSCHRITT IN DREI PERSPEKTIVEN ═════════════════════════════
+// führend: entstehen die Voraussetzungen? (Wegmarken, Zusagen, Entscheidungstempo, Engpass, Balance)
+// Rückmeldung: wie erlebt die Organisation es? (Lage aus den Bereichsberichten, Check-out der Treffen)
+// Ergebnis: nachlaufende Grössen (Umsatz pro Kopf, EBIT-Marge, Wiederbeauftragung, wiederkehrender Umsatz)
+// Fortschritt zeigt sich dort, wo die drei Perspektiven zusammen betrachtet werden.
+
+export const RESULT_KPIS = ['umsatzkopf', 'ebit', 'wiederauftrag', 'wiederkehrend'];
+export const DECISION_DAYS = { green:14, amber:30 };
+
+const days = (a, b) => Math.round((parseISO(b) - parseISO(a)) / 86400000);
+const median = (xs) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b); const m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2); };
+
+// Tage vom Beschlussbedarf bis zum Beschluss (Median der letzten 180 Tage)
+export function decisionSpeed(decisions = [], today, window = 180) {
+  const from = addDays(today, -window);
+  const xs = decisions.filter(d => d.needSince && d.date && d.date >= from && d.date <= today && d.kind !== 'kenntnisnahme').map(d => Math.max(0, days(d.needSince, d.date)));
+  return { median:median(xs), n:xs.length };
+}
+
+export function perspectives({ goals = [], kpis = [], decisions = [], strategy = {}, initiatives = [], cards = [], ressorts = {}, units = [], scores = [], today }) {
+  const g = goalsOnTrack(goals, today);
+  const zus = kpis.find(k => k.id === 'zusagen');
+  const sp = decisionSpeed(decisions, today);
+  const bn = bottleneckOf(strategy, quarterLabel(today));
+  const bnInis = addressing(bn, initiatives).length;
+  const bal = balanceOf({ initiatives, cards, strategy });
+  const ratio = g.total ? g.onTrack / g.total : 0;
+  const fuehrend = [
+    { id:'wegmarken', label:'Jahresziele auf Kurs zur Wegmarke', value:`${g.onTrack} von ${g.total}`, status: !g.total ? 'amber' : ratio >= 0.6 ? 'green' : ratio >= 0.4 ? 'amber' : 'red' },
+    zus && { id:'zusagen', label:'Zusagen gehalten', value:`${zus.actual} %`, status:kpiStatus(zus) },
+    { id:'entscheid', label:'Tage vom Bedarf bis zum Beschluss (Median)', value: sp.median == null ? '–' : `${sp.median} Tage`, detail: sp.n ? `${sp.n} Beschlüsse in 180 Tagen` : 'noch keine Daten', status: sp.median == null ? 'amber' : sp.median <= DECISION_DAYS.green ? 'green' : sp.median <= DECISION_DAYS.amber ? 'amber' : 'red' },
+    { id:'engpass', label:'Engpass des Quartals bearbeitet', value: bn ? `${bnInis} Vorhaben` : 'nicht benannt', status: !bn ? 'red' : bnInis ? 'green' : 'amber' },
+    { id:'balance', label:'Aufgaben für das Geschäft morgen', value:`${bal.work.pct} %`, detail:`Zielquote ${bal.target} %`, status: bal.work.pct >= bal.target ? 'green' : 'red' },
+  ].filter(Boolean);
+  const active = units.filter(u => u.status !== 'geplant');
+  const lage = { green:0, amber:0, red:0 }; active.forEach(u => { const st = ressorts[u.id]?.status; if (lage[st] != null) lage[st]++; });
+  const reported = lage.green + lage.amber + lage.red;
+  const recent = scores.filter(x => x.date >= addDays(today, -120) && x.date <= today && Number.isFinite(Number(x.avg)));
+  const co = recent.length ? Math.round(recent.reduce((a, x) => a + Number(x.avg), 0) / recent.length * 10) / 10 : null;
+  const rueckmeldung = [
+    { id:'lage', label:'Lage aus den Berichten der Bereiche', value: reported ? `${lage.green} auf Kurs, ${lage.amber} im Blick, ${lage.red} kritisch` : 'keine Berichte', status: !reported ? 'amber' : lage.red ? 'red' : lage.amber > lage.green ? 'amber' : 'green' },
+    { id:'checkout', label:'Check-out der Treffen (Schnitt, 1 bis 10)', value: co == null ? '–' : String(co), detail: recent.length ? `${recent.length} Treffen in 120 Tagen` : 'noch keine Daten', status: co == null ? 'amber' : co >= 7 ? 'green' : co >= 5 ? 'amber' : 'red' },
+    { id:'befragung', label:'Befragung Leitung und Organisation', value:'folgt', detail:'Stufe 3 (Pulse)', status:null },
+  ];
+  const ergebnis = RESULT_KPIS.map(id => kpis.find(k => k.id === id)).filter(Boolean).map(k => ({ id:k.id, label:k.label, value:`${k.actual} ${k.unit}`, status:kpiStatus(k), kpi:k }));
+  return { fuehrend, rueckmeldung, ergebnis };
 }
