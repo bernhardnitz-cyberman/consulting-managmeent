@@ -149,7 +149,7 @@ Grenzen: Die Rückmeldung ist dünn, bis Stufe 3 kommt. Der Check-out stammt aus
 
 Stufe 3 aus `docs/BRIEFING-v11-engpass-balance.md`. Schritt «Pulse» im Strategie-Quartal vor dem Horizont-Abgleich: anonyme Antworten je Gruppe erfassen, Ergebnis mit Differenz Leitung zu Organisation, Einschätzung der Beratung je Dimension. Im Cockpit ersetzt der Pulse den Platzhalter «Befragung folgt»: soziale Tragfähigkeit (Einschätzung der Beratung) und grösste Differenz, dazu die Tabelle des letzten Pulse.
 
-Demo «Heute»: grösste Differenz bei der sozialen Tragfähigkeit (Leitung 4,5, Organisation 2,8), Entscheidung «trägt nicht». Das passt zum Engpass des Quartals und zu 21 Tagen bis zum Beschluss.
+Demo «Heute»: grösste Differenz bei der sozialen Tragfähigkeit (Leitung 4,5, Organisation 2,8). Die Dimension «Informationsfluss und Entscheidung» trägt laut Einschätzung der Beratung nicht. Das passt zum Engpass des Quartals und zu 21 Tagen bis zum Beschluss.
 
 Grenzen:
 - **Keine echte Befragung:** Das Tool erfasst Antworten, die die Moderation eingibt. Es verschickt keine Befragung und kann Anonymität nur durch Speichern von Summen und die Mindestgruppe schützen, nicht gegenüber der Person, die eingibt.
