@@ -183,7 +183,8 @@ function heute(T, cadence, d, m, nq, Q, Qprev) {
     // Zusagen zwischen Bereichen
     dep({ id:'DEP-0003', fromId:'c12', toId:'CO', toKind:'unit', type:'liefert', identifiedIn:'monthly', identifiedAt:d(-12), neededBy:d(6), status:'gefaehrdet', ownerUnit:'CO', ownerPerson:'B3',
       description:'Zielbild und Übergabe Mandat Kunde B an die Umsetzung' }),
-    dep({ id:'DEP-0004', fromId:'c7', toId:'c8', type:'liefert', identifiedIn:'weekly', identifiedAt:d(-10), neededBy:d(9), status:'gefaehrdet', ownerUnit:'AD', ownerPerson:'LAD',
+    // Change liefert die Zahlen je Kunde; nach dem Aufstieg von Change priorisiert der Bereich selbst
+    dep({ id:'DEP-0004', fromId:'c7', toId:'CO', toKind:'unit', type:'liefert', identifiedIn:'weekly', identifiedAt:d(-10), neededBy:d(9), status:'gefaehrdet', ownerUnit:'CO', ownerPerson:'LCO',
       description:'Stunden und Umsatz je Kunde für den Zahlenspiegel' }),
     dep({ id:'DEP-0005', fromId:'c9', toId:'CO', toKind:'unit', type:'liefert', identifiedIn:'monthly', identifiedAt:d(-14), neededBy:d(16), status:'vereinbart', ownerUnit:'CO', ownerPerson:'LCO',
       description:'Rückmeldungen der Schlüsselkunden für den Aufbauplan' }),
