@@ -13,6 +13,7 @@ import { goalsOnTrack } from './goals.js';
 import { bottleneckOf, addressing } from './engpass.js';
 import { balanceOf } from './balance.js';
 import { parseISO, addDays, quarterLabel } from './config.js';
+import { latestPulse, pulseSummary } from './pulse.js';
 
 export const COCKPIT_SECTIONS = [
   { id:'geschaeft', title:'Geschäft', question:'Verdienen wir richtig?', kpis:['umsatzkopf', 'ebit', 'auslastung', 'wiederkehrend'] },
@@ -61,7 +62,7 @@ export function buildUp({ units = [], persons = [], ressorts = {}, deps = [] }) 
 
 // ══ FORTSCHRITT IN DREI PERSPEKTIVEN ═════════════════════════════
 // führend: entstehen die Voraussetzungen? (Wegmarken, Zusagen, Entscheidungstempo, Engpass, Balance)
-// Rückmeldung: wie erlebt die Organisation es? (Lage aus den Bereichsberichten, Check-out der Treffen)
+// Rückmeldung: wie erlebt die Organisation es? (Lage der Bereiche, Check-out, Pulse: Tragfähigkeit und Differenz)
 // Ergebnis: nachlaufende Grössen (Umsatz pro Kopf, EBIT-Marge, Wiederbeauftragung, wiederkehrender Umsatz)
 // Fortschritt zeigt sich dort, wo die drei Perspektiven zusammen betrachtet werden.
 
@@ -101,7 +102,12 @@ export function perspectives({ goals = [], kpis = [], decisions = [], strategy =
   const rueckmeldung = [
     { id:'lage', label:'Lage aus den Berichten der Bereiche', value: reported ? `${lage.green} auf Kurs, ${lage.amber} im Blick, ${lage.red} kritisch` : 'keine Berichte', status: !reported ? 'amber' : lage.red ? 'red' : lage.amber > lage.green ? 'amber' : 'green' },
     { id:'checkout', label:'Check-out der Treffen (Schnitt, 1 bis 10)', value: co == null ? '–' : String(co), detail: recent.length ? `${recent.length} Treffen in 120 Tagen` : 'noch keine Daten', status: co == null ? 'amber' : co >= 7 ? 'green' : co >= 5 ? 'amber' : 'red' },
-    { id:'befragung', label:'Befragung Leitung und Organisation', value:'folgt', detail:'Stufe 3 (Pulse)', status:null },
+    ...(() => { const ps = pulseSummary(latestPulse(strategy, today));
+      if (!ps) return [{ id:'tragfaehigkeit', label:'Soziale Tragfähigkeit (Einschätzung der Beratung)', value:'kein Pulse', detail:'Pulse im Strategie-Quartal', status:'amber' }];
+      return [
+        { id:'tragfaehigkeit', label:'Soziale Tragfähigkeit (Einschätzung der Beratung)', value:ps.tragfaehigkeit.value, detail:`Pulse vom ${ps.date.split('-').reverse().join('.')}`, status:ps.tragfaehigkeit.status },
+        { id:'diskrepanz', label:'Grösste Differenz Leitung zu Organisation', value:ps.diskrepanz.value, detail:`${ps.answers.leitung} + ${ps.answers.organisation} Antworten`, status:ps.diskrepanz.status },
+      ]; })(),
   ];
   const ergebnis = RESULT_KPIS.map(id => kpis.find(k => k.id === id)).filter(Boolean).map(k => ({ id:k.id, label:k.label, value:`${k.actual} ${k.unit}`, status:kpiStatus(k), kpi:k }));
   return { fuehrend, rueckmeldung, ergebnis };

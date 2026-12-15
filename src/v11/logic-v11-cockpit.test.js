@@ -77,7 +77,8 @@ describe('Fortschritt in drei Perspektiven', () => {
     const P = perspectives({ goals:D.annualStrategy.goals, kpis:D.kpis, decisions:D.decisions, strategy:D.annualStrategy, initiatives:D.initiatives, cards:D.cards, ressorts:D.ressorts, units:UNITS, scores:D.scores, today:T });
     applyOrg(DEFAULT_ORG);
     expect(P.fuehrend.map(x => x.id)).toEqual(['wegmarken', 'zusagen', 'entscheid', 'engpass', 'balance']);
-    expect(P.rueckmeldung.map(x => x.id)).toEqual(['lage', 'checkout', 'befragung']);
+    expect(P.rueckmeldung.map(x => x.id)).toEqual(['lage', 'checkout', 'tragfaehigkeit', 'diskrepanz']);
+    expect(P.rueckmeldung.find(x => x.id === 'tragfaehigkeit').value).toBe('trägt teilweise');
     expect(P.ergebnis.map(x => x.id)).toEqual(RESULT_KPIS);
     expect(P.fuehrend.find(x => x.id === 'engpass').value).toBe('3 Vorhaben');
     [...P.fuehrend, ...P.ergebnis].forEach(x => expect(['green', 'amber', 'red']).toContain(x.status));

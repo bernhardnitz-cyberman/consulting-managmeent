@@ -255,6 +255,15 @@ function heute(T, cadence, d, m, nq, Q, Qprev) {
   const strategy = {
     leitgedanke:'Breiter tragen, gemeinsam takten',
     balanceTarget:20,
+    pulses:[{ id:'pulse1', date:d(-80), groups:{ leitung:{ n:2, sum:{ D1:8, D2:7, D3:8, D4:8, D5:9, D6:9 } }, organisation:{ n:9, sum:{ D1:28, D2:26, D3:22, D4:22, D5:25, D6:27 } } },
+      assessment:{
+        D5:{ level:'teilweise', note:'Kritik an der Akquise über den CEO wird nur im kleinen Kreis geäussert' },
+        D1:{ level:'teilweise', note:'Die Leitung kennt den Engpass, die Bereiche beschreiben ihn verschieden' },
+        D2:{ level:'traegt', note:'Übergaben zwischen Change und Umsetzung funktionieren meist' },
+        D3:{ level:'teilweise', note:'Entwicklungszeit wird bei voller Auslastung zuerst gestrichen' },
+        D4:{ level:'traegt-nicht', note:'Entscheide bleiben beim CEO liegen, siehe Engpass des Quartals' },
+        D6:{ level:'teilweise', note:'Weekly und Monthly laufen, das Quartal ist noch Pflichtübung' },
+      } }],
     bottlenecks:{
       [Q]:{ text:'Schlüsselkunden, Akquise und Entscheide laufen über den CEO', type:'strukturell', evidence:'55 % der Akquise beim CEO, Kunde C will nur mit dem CEO sprechen, drei offene Entscheide bei der Leitung', iniIds:['ini1', 'ini7', 'ini2'], setAt:d(-60) },
       [Qprev]:{ text:'Zahlen je Bereich fehlen', type:'operativ', evidence:'Umsatz und Auslastung je Bereich nur quartalsweise und von Hand', iniIds:['ini3'], setAt:d(-150) },
@@ -387,6 +396,9 @@ function in3jahren(T, cadence, d, m, nq, Q, Qprev) {
   const strategy = {
     leitgedanke:'Autonome Bereiche, gemeinsame Firma',
     balanceTarget:20,
+    pulses:[{ id:'pulse1', date:d(-80), groups:{ leitung:{ n:2, sum:{ D1:8, D2:8, D3:8, D4:9, D5:8, D6:8 } }, organisation:{ n:30, sum:{ D1:117, D2:108, D3:105, D4:120, D5:114, D6:111 } } },
+      assessment:{ D5:{ level:'traegt', note:'' }, D1:{ level:'traegt', note:'' }, D2:{ level:'traegt', note:'' },
+        D3:{ level:'teilweise', note:'Forschung und Entwicklung steht bei Engpässen in der Umsetzung unter Druck' }, D4:{ level:'traegt', note:'' }, D6:{ level:'traegt', note:'' } } }],
     bottlenecks:{
       [Q]:{ text:'Neue Personen brauchen zu lange bis zur Selbständigkeit', type:'operativ', evidence:'Einarbeitung dauert in der Umsetzung zwölf Wochen, Ziel sind vier', iniIds:['ini5', 'ini8'], setAt:d(-60) },
     },
@@ -444,7 +456,7 @@ export function buildDemo(T, cadence = DEFAULT_CADENCE, scenario = 'heute') {
     goals:S.goals, budgetRequests:S.strategy.budgetRequests, portfolioMatrix:{},
     hfConfirmed:Object.fromEntries(org.hfs.map(h => [h.id, true])), capabilityTopics:[],
     horizons:horizons(scenario), enablers:enablers(scenario, d),
-    bottlenecks:S.strategy.bottlenecks || {}, balanceTarget:S.strategy.balanceTarget ?? 20,
+    bottlenecks:S.strategy.bottlenecks || {}, balanceTarget:S.strategy.balanceTarget ?? 20, pulses:S.strategy.pulses || [],
   };
 
   return {

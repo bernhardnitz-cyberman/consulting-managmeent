@@ -16,6 +16,7 @@ import { createBlocker, convertBlocker, zusageDraft } from './blockers.js';
 import { OPTION_PHASES, optionPhase, nextOptionPhase, decideOption, optionDecisionType } from './options.js';
 import { BOTTLENECK_TYPES, bottleneckOf, withBottleneck, addressing, bottleneckNotes } from './engpass.js';
 import { balanceOf } from './balance.js';
+import { PULSE_DIMENSIONS, PULSE_GROUPS, PULSE_SCALE, MIN_GROUP, ASSESS_LEVELS, GAP_NOTABLE, newPulse, addAnswer, means, discrepancy, setAssessment, upsertPulse, visible } from './pulse.js';
 import { MILESTONE_STATUS, MILESTONE_ASSESS, calYear, calQuarter, quarterKey, milestonesOf, goalsOfYear, nextQuarterOf, setMilestone, canAddGoal, newGoal, milestonesOfQuarter, parseQuarterKey } from './goals.js';
 
 // ══ SEITENRAHMEN: Titel, Leitfrage, Unterseiten ══════════════════
@@ -664,6 +665,68 @@ export function BalanceCard() {
       <div style={{fontSize:10,color:C.textSoft,marginTop:4}}>Budget und Modus eines Vorhabens «Geschäft morgen» sinken nur über einen Beschluss der Leitung.</div>
     </div>
   );
+}
+
+// ══ PULSE ════════════════════════════════════════════════════════
+const AMP = { green:C.green, amber:C.amber, red:C.coral };
+export function PulseTable({ pulse, editable, onAssess }) {
+  const l = means(pulse, 'leitung'), o = means(pulse, 'organisation'), g = discrepancy(pulse);
+  const nO = pulse.groups?.organisation?.n || 0, nL = pulse.groups?.leitung?.n || 0;
+  const td = { padding:'6px 8px', borderTop:`1px solid ${C.border}`, verticalAlign:'top' };
+  return (
+    <div data-pulse-table style={{overflowX:'auto'}}>
+      <table style={{width:'100%',borderCollapse:'collapse',fontSize:12}}>
+        <thead><tr style={{background:C.bg}}>{['Dimension',`Leitung (${nL})`,`Organisation (${nO})`,'Differenz','Einschätzung der Beratung'].map(h=><th key={h} style={{textAlign:'left',padding:'6px 8px',fontSize:10,color:C.textSoft}}>{h}</th>)}</tr></thead>
+        <tbody>{PULSE_DIMENSIONS.map(d => { const a = pulse.assessment?.[d.id] || {}; const lv = ASSESS_LEVELS[a.level]; const gap = g?.[d.id]; return (
+          <tr key={d.id} data-pulse-dim={d.id}>
+            <td style={td}><strong>{d.name}</strong><div style={{fontSize:10,color:C.textSoft}}>«{d.statement}»</div></td>
+            <td style={td}>{l ? l[d.id] : '–'}</td>
+            <td style={td}>{o ? o[d.id] : <span style={{color:C.textSoft}}>{nO ? `ab ${MIN_GROUP} Antworten` : '–'}</span>}</td>
+            <td style={{...td,fontWeight:700,color: gap == null ? C.textSoft : Math.abs(gap) >= GAP_NOTABLE ? C.amber : C.textMid}}>{gap == null ? '–' : `${gap > 0 ? '+' : ''}${gap}`}</td>
+            <td style={td}>{editable
+              ? <div><div style={{display:'flex',gap:4,flexWrap:'wrap'}}>{Object.entries(ASSESS_LEVELS).map(([k, v]) => <button key={k} data-assess-dim={`${d.id}:${k}`} onClick={()=>onAssess(d.id, { level:k })} style={{...s.btn(a.level === k ? AMP[v.status] : C.bg, a.level === k ? '#fff' : AMP[v.status], `1px solid ${AMP[v.status]}66`),padding:'3px 8px',fontSize:10}}>{v.label}</button>)}</div>
+                  <input aria-label={`Beobachtung ${d.name}`} placeholder="Beobachtung" value={a.note || ''} onChange={e=>onAssess(d.id, { note:e.target.value })} style={{...s.input,marginBottom:0,marginTop:4,padding:'3px 6px',fontSize:11}}/></div>
+              : lv ? <span><span style={{color:AMP[lv.status],fontWeight:700}}>{lv.label}</span>{a.note ? <span style={{display:'block',fontSize:10,color:C.textMid}}>{a.note}</span> : null}</span> : <span style={{color:C.textSoft}}>–</span>}</td>
+          </tr>); })}</tbody>
+      </table>
+      <div style={{fontSize:10,color:C.textSoft,marginTop:6}}>Skala 1 ({PULSE_SCALE.labels[1]}) bis 5 ({PULSE_SCALE.labels[5]}). Differenz: Leitung minus Organisation, positiv heisst, die Leitung sieht es besser. Die Organisation erscheint erst ab {MIN_GROUP} Antworten. Gespeichert werden nur Summen je Gruppe, keine einzelnen Antworten. Führend ist die Einschätzung der Beratung, die Befragung ist ein Hinweis.</div>
+    </div>
+  );
+}
+
+// Durchführung im Strategie-Quartal: Antworten erfassen (anonym), Einschätzung der Beratung
+export function PulseStep({ session }) {
+  const B = useBoard();
+  const id = `pulse-${session.date}`;
+  const pulse = (B.strategy?.pulses || []).find(p => p.id === id);
+  const prev = [...(B.strategy?.pulses || [])].filter(p => p.id !== id && p.date < session.date).sort((a, b) => b.date.localeCompare(a.date))[0];
+  const [group, setGroup] = useState('organisation');
+  const [ans, setAns] = useState(() => Object.fromEntries(PULSE_DIMENSIONS.map(d => [d.id, 3])));
+  const save = (p) => B.setStrategy(st => upsertPulse(st, p));
+  if (!pulse) return (
+    <Panel title="Pulse" sub="Kurze Befragung entlang von sechs Dimensionen, getrennt nach Leitung und Organisation. Gezeigt wird, wo die Sicht auseinandergeht.">
+      <button data-pulse-start onClick={()=>save(newPulse({ id, date:session.date }))} style={s.btn(C.teal)}>Pulse für dieses Strategie-Quartal anlegen</button>
+      {prev&&<div style={{marginTop:12}}><div style={{fontSize:11,fontWeight:700,color:C.textMid,marginBottom:4}}>Letzter Pulse ({formatShort(prev.date)})</div><PulseTable pulse={prev}/></div>}
+    </Panel>);
+  return (<>
+    <Panel title={`Pulse ${formatShort(pulse.date)}: Antworten erfassen`} sub="Jede Antwort wird anonym zu den Summen ihrer Gruppe gezählt. Einzelne Antworten werden nicht gespeichert und lassen sich nicht zurücknehmen.">
+      <div style={{display:'flex',gap:8,alignItems:'center',marginBottom:8,flexWrap:'wrap'}}>
+        <span style={{fontSize:12,color:C.textMid}}>Gruppe</span>
+        {Object.entries(PULSE_GROUPS).map(([k, v]) => <button key={k} data-pulse-group={k} onClick={()=>setGroup(k)} style={{...s.btn(group === k ? C.navy : C.bg, group === k ? '#fff' : C.textMid, `1px solid ${C.border}`),padding:'4px 10px',fontSize:11}}>{v}</button>)}
+        <span style={{fontSize:11,color:C.textSoft}}>Bisher: Leitung {pulse.groups.leitung.n}, Organisation {pulse.groups.organisation.n}{!visible(pulse, 'organisation') ? ` (sichtbar ab ${MIN_GROUP})` : ''}</span>
+      </div>
+      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(300px,1fr))',gap:6}}>
+        {PULSE_DIMENSIONS.map(d => <label key={d.id} style={{display:'flex',gap:8,alignItems:'center',fontSize:12}}>
+          <span style={{flex:1}}>{d.statement}</span>
+          <select aria-label={`Antwort ${d.name}`} value={ans[d.id]} onChange={e=>setAns(a => ({ ...a, [d.id]:Number(e.target.value) }))} style={{...s.input,marginBottom:0,width:64,padding:'3px 6px'}}>{[1, 2, 3, 4, 5].map(v => <option key={v} value={v}>{v}</option>)}</select>
+        </label>)}
+      </div>
+      <button data-pulse-add onClick={()=>save(addAnswer(pulse, group, ans))} style={{...s.btn(C.teal),marginTop:8}}>Antwort aufnehmen</button>
+    </Panel>
+    <Panel title="Ergebnis und Einschätzung" sub="Soziale Tragfähigkeit zuerst: Solange sie nicht trägt, wirken operative Verbesserungen kaum nachhaltig.">
+      <PulseTable pulse={pulse} editable onAssess={(dim, patch)=>save(setAssessment(pulse, dim, patch))}/>
+    </Panel>
+  </>);
 }
 
 export function NoListStep({ session }) {
