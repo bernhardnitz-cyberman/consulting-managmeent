@@ -1,6 +1,6 @@
 # Rückmeldung v11 «Live-Consulting»
 
-Stand: Abschluss Paket I. Grundlage sind das Umsetzungsbriefing v11 und das Konzept. Beide liegen nicht im Repository (siehe «Offen für den Auftraggeber»). Die Annahmen 1 bis 26 stehen in `docs/PLAN-v11.md`, Abschnitt 3.
+Stand: Abschluss Paket I. Grundlage sind das Umsetzungsbriefing v11 und das Konzept. Beide liegen nicht im Repository (siehe «Offen für den Auftraggeber»). Die Annahmen 1 bis 27 stehen in `docs/PLAN-v11.md`, Abschnitt 3.
 
 ## 1. Je Arbeitspaket
 
@@ -57,7 +57,7 @@ Stand: Abschluss Paket I. Grundlage sind das Umsetzungsbriefing v11 und das Konz
 | 4 | Weekly Change: Blocker «Kunde C will nur mit dem CEO sprechen» sichtbar, Erfassen in zwei Klicks |
 | 5 | Aus dem Blocker wird die Zusage des CEO an Change, Termin Monatsende |
 | 6 | Quartal: Wegmarken der Jahresziele beurteilt (seit Nachtrag Kaskade statt «drei Ziele»), Nein-Liste, Beschluss «Aufstieg Change auf Stufe 2» mit «Entscheidet ihr» |
-| 7 | Die Priorisierungen für Change wandern zum Bereich (Kunde E vor Kunde F, Übergabe Kunde B). Seit dem Nachtrag Kaskade sieht der CEO danach 2 statt 1 Entscheid: Neben dem Budget der Umsetzung bleibt die gefährdete Zusage der Administration, weil sie jetzt ein Jahresziel gefährdet |
+| 7 | Die Priorisierungen für Change wandern zum Bereich (Kunde E vor Kunde F, Übergabe Kunde B, Zahlen je Kunde für den Zahlenspiegel). Der CEO sieht danach 1 Entscheid (Budget der Umsetzung) |
 | 8 | In 3 Jahren: CEO mit einem Entscheid, sechs Bereiche, 38 Personen |
 | 9 | Fundament abgeschlossen, Ausbau läuft (7 von 7), Institution: 2 von 6 Enablern geschaffen |
 
@@ -120,7 +120,7 @@ Auf Entscheid des Auftraggebers: Handlungsfeld → **Jahresziel** → Vorhaben �
 
 **Folgen, die du kennen solltest:**
 - **Gespeicherte Stände:** Die Speicherversion ist erhöht. Beim ersten Öffnen starten beide Szenarien mit frischen Demodaten, frühere Änderungen im Browser gehen verloren.
-- **Mehr Entscheide:** Weil jetzt alle Vorhaben an einem Jahresziel hängen, eskaliert eine gefährdete Zusage öfter («gefährdet ein Ziel»). Das zeigt Storyline Schritt 7.
+- **Mehr Entscheide:** Weil jetzt alle Vorhaben an einem Jahresziel hängen, eskaliert eine gefährdete Zusage öfter («gefährdet ein Ziel»). In der Demo liefert deshalb Change (nicht mehr die Administration) die Zahlen je Kunde für den Zahlenspiegel; nach dem Aufstieg von Change entscheidet der Bereich diese Priorisierung selbst, und Storyline Schritt 7 zeigt wieder einen Entscheid für den CEO.
 - **Aufstiegshinweis:** Er prüft jetzt die Wegmarken der zwei zuletzt abgeschlossenen Quartale. In der Demo ist die Wegmarke Q3 von Change nur «knapp» erreicht, passend zur Kennzahl von 40 %.
 - **Expertenmodus:** Die Jahresansicht aus v10 legt neue Ziele als Jahresziele mit Wegmarken an, zeigt aber die Jahresziele mehrerer Jahre gemeinsam.
 

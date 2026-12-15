@@ -103,10 +103,10 @@ describe('Paket E: Abnahme im Demo', () => {
     const co = heuteItems({ persp:{ mode:'unit', unitId:'CO' }, needs:[after], deps:[], cards:[], today:T });
     expect(co.some(x => x.kind === 'beschluss')).toBe(true);
   });
-  it('heute nach dem Aufstieg: bei der Leitung bleiben Budget Umsetzung und die gefährdete Zusage der Administration (sie gefährdet ein Jahresziel)', () => {
+  it('heute nach dem Aufstieg: bei der Leitung bleibt nur das Budget der Umsetzung (Storyline Schritt 7)', () => {
     const after = needsFor('heute', { CO:{ autonomy:2 } }).needs.filter(n => ['GL', 'CEO', 'VR'].includes(n.instance) && n.type !== 'autonomie');
-    expect(after.map(n => n.type).sort()).toEqual(['budget', 'priorisierung']);
-    expect(after.find(n => n.type === 'priorisierung').title).toMatch(/^Priorisierung: Leitung braucht von Administration/);
+    expect(after.map(n => n.type)).toEqual(['budget']);
+    expect(ceoDecisions(after)).toHaveLength(1);
   });
   it('in 3 Jahren: genau ein Entscheid für den CEO', () => {
     expect(ceoDecisions(needsFor('in3jahren').needs)).toHaveLength(1);
