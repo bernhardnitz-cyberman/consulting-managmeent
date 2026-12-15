@@ -20,10 +20,10 @@ Bisher ist der Ablauf nur per Skript geprüft (7 Klicks, rund 2 Sekunden). Ein S
 
 1. Die Demo im Browser öffnen: Produktions-URL von Vercel oder lokal mit `npm run dev`.
 2. Admin (⚙) öffnen: Das Häkchen **«Expertenmodus»** zuoberst ist **aus**.
-3. Szenario **«Heute»** wählen.
+3. Admin (⚙) → Reiter «Demo» → Szenario **«Ausgangslage heute»** wählen.
 4. Admin → Reiter «Demo» → **«Demo zurücksetzen»** → «Ja, zurücksetzen». Vor jeder Person wiederholen, sonst sieht die nächste Person die Einträge der vorherigen.
 5. Perspektive oben: **«Change und Organisationsberatung»**.
-6. Ansicht **Rhythmus** → im Raster «Weekly und Monthly je Bereich» das **Weekly von Change** anklicken. Das Treffen ist jetzt offen, beim ersten Schritt.
+6. Ansicht **Führungsrhythmus** → im Raster «Weekly und Monthly je Bereich» das **Weekly von Change** anklicken. Die Sitzung ist jetzt offen, beim ersten Schritt.
 7. In diesem Zustand übergeben. Nichts weiter anklicken.
 
 Startpunkt ist das offene Weekly, weil das Kriterium im Weekly misst. Ob jemand das Weekly überhaupt findet, ist eine andere Frage (siehe Abschnitt 6, Zusatzaufgabe).
@@ -40,11 +40,11 @@ Startpunkt ist das offene Weekly, weil das Kriterium im Weekly misst. Ob jemand 
 
 Die Karte nennt keine Knöpfe und keine Begriffe aus der Oberfläche. Sie beschreibt nur die Lage.
 
-> Du leitest den Bereich Change und Organisationsberatung. Ihr seid gerade in eurem wöchentlichen Treffen.
+> Du leitest den Bereich Change und Organisationsberatung. Ihr seid gerade in eurer wöchentlichen Sitzung.
 >
 > Euer Workshop bei Kunde G kann nicht starten, weil der unterschriebene Vertrag fehlt. Den Vertrag muss die Administration beschaffen.
 >
-> 1. Halte im Treffen fest, dass euch das gerade aufhält und wer es lösen kann.
+> 1. Halte in der Sitzung fest, dass euch das gerade aufhält und wer es lösen kann.
 > 2. Sorge dafür, dass die Leitung der Administration verbindlich zusagt, den Vertrag bis Freitag nächster Woche zu beschaffen.
 >
 > Sag «fertig», wenn du denkst, dass beides erledigt ist.
@@ -65,7 +65,7 @@ Der Durchgang ist **bestanden**, wenn alles zutrifft:
 3. Kein Hinweis war nötig.
 4. Die Zeit liegt unter **2:00 Minuten**.
 
-**Prüfen nach dem «fertig»:** Ansicht **Absprachen** öffnen. Die Zusage erscheint dort mit Geber, Nehmer und Termin. Falls die Person das Treffen nicht unterbrochen hat, zuerst «Unterbrechen».
+**Prüfen nach dem «fertig»:** Ansicht **Zusagen & Beschlüsse** öffnen. Die Zusage erscheint dort mit Geber, Nehmer und Termin. Falls die Person die Sitzung nicht unterbrochen hat, zuerst «Unterbrechen».
 
 **Bekannte Stolperstelle:** Im Weekly von Change steht bereits der Blocker «Kunde C will nur mit dem CEO sprechen». Wandelt die Person **diesen** um statt einen neuen zu erfassen, ist die Aufgabe nicht erfüllt. Das gibt dann aber einen wertvollen Befund: Die Person hat den eigenen Eintrag nicht gefunden oder nicht erkannt.
 
@@ -81,7 +81,7 @@ Der Durchgang ist **bestanden**, wenn alles zutrifft:
 2. Gab es eine Stelle, an der du etwas anderes erwartet hast?
 3. Was bedeutet für dich «Zusage» in diesem Werkzeug?
 
-**Zusatzaufgabe (optional, getrennt gemessen):** Demo zurücksetzen, Ansicht «Heute» öffnen, dann: «Finde das wöchentliche Treffen deines Bereichs.» Das zeigt, ob der Weg ins Weekly ohne Vorwissen gefunden wird. Es zählt nicht zum Abnahmekriterium.
+**Zusatzaufgabe (optional, getrennt gemessen):** Demo zurücksetzen, Ansicht «Pendenzen» öffnen, dann: «Finde die wöchentliche Sitzung deines Bereichs.» Das zeigt, ob der Weg ins Weekly ohne Vorwissen gefunden wird. Es zählt nicht zum Abnahmekriterium.
 
 ## 7. Protokollbogen (je Person)
 

@@ -1,6 +1,6 @@
 # Rückmeldung v11 «Live-Consulting»
 
-Stand: Abschluss Paket I. Grundlage sind das Umsetzungsbriefing v11 und das Konzept. Beide liegen nicht im Repository (siehe «Offen für den Auftraggeber»). Die Annahmen 1 bis 27 stehen in `docs/PLAN-v11.md`, Abschnitt 3.
+Stand: Abschluss Paket I. Grundlage sind das Umsetzungsbriefing v11 und das Konzept. Beide liegen nicht im Repository (siehe «Offen für den Auftraggeber»). Die Annahmen 1 bis 28 stehen in `docs/PLAN-v11.md`, Abschnitt 3.
 
 ## 1. Je Arbeitspaket
 
@@ -155,3 +155,20 @@ Grenzen:
 - **Keine echte Befragung:** Das Tool erfasst Antworten, die die Moderation eingibt. Es verschickt keine Befragung und kann Anonymität nur durch Speichern von Summen und die Mindestgruppe schützen, nicht gegenüber der Person, die eingibt.
 - **Leitung nicht anonym:** Die Leitung mit zwei Personen wird immer gezeigt. Das ist bewusst so, weil sie ihre Sicht als Leitung abgibt. Wer das nicht will, erfasst die Leitung nicht.
 - **Eine Aussage je Dimension:** Das ist für eine Demo knapp. Für eine echte Diagnose bräuchte jede Dimension mehrere Aussagen.
+
+## 13. Nachtrag: Begriffe und Navigation
+
+Die Namen aus Konzept und Briefing waren zu allgemein. Sie heissen jetzt:
+
+| Vorher | Jetzt |
+| --- | --- |
+| Heute | Pendenzen |
+| Ziele | Strategie |
+| Arbeit | Vorhaben |
+| Absprachen | Zusagen & Beschlüsse |
+| Rhythmus | Führungsrhythmus |
+| + Treffen | + Sitzung festhalten |
+
+Der Schalter «Heute | In 3 Jahren» war eine Demo-Funktion in der Kopfzeile und kollidierte mit der Ansicht «Heute». Er steht jetzt im Admin unter «Demo» als «Ausgangslage heute» und «Zielbild in 3 Jahren»; die Kopfzeile zeigt nur «Demo: Zielbild», solange das Zielbild aktiv ist. Die Kopfzeile passt ab 1280 Pixel Breite ohne Überlauf.
+
+Die früheren Abschnitte dieser Rückmeldung verwenden noch die alten Namen, so wie sie damals galten. Die Anleitung zum Usability-Test ist nachgeführt.
