@@ -43,17 +43,23 @@ Band «Fortschritt in drei Perspektiven» oben im Cockpit der Leitung:
 
 Neu gespeichert: Jeder Beschluss hält fest, seit wann der Bedarf bestand (`needSince`). Ältere Beschlüsse ohne diesen Zeitpunkt zählen nicht.
 
-### Stufe 3: Pulse im Strategie-Quartal (offen)
+### Stufe 3: Pulse im Strategie-Quartal (umgesetzt)
 
-Kurze Befragung entlang der sechs Dimensionen, getrennt nach Leitung und übriger Organisation; gezeigt wird die Diskrepanz.
+Schritt «Pulse: Trägt die Organisation die Veränderung?» im Strategie-Quartal, vor dem Horizont-Abgleich (Diagnose vor Intervention).
+- **Befragung:** je Dimension eine Aussage, Skala 1 (trifft nicht zu) bis 5 (trifft voll zu). Soziale Tragfähigkeit steht zuerst. Die Aussagen sind eigene Formulierungen für die Demo, die Namen der Dimensionen sind die öffentlichen.
+- **Zwei Gruppen:** Leitung und Organisation. Gezeigt wird die Differenz je Dimension (Leitung minus Organisation), ab einer Differenz von 1 als deutlich markiert.
+- **Einschätzung der Beratung:** je Dimension «trägt», «trägt teilweise», «trägt nicht» mit Beobachtung. Sie ist führend; im Cockpit erscheint die Einschätzung der sozialen Tragfähigkeit, die Befragung nur als Hinweis (grösste Differenz).
+- **Anzeige:** Rückmeldung im Band der drei Perspektiven und Tabelle des letzten Pulse im Cockpit.
 
-Einschränkungen:
-- Auswertung nur firmenweit, mit einer Mindestgruppe von fünf Antworten, sonst ist die Befragung bei 13 Personen nicht anonym.
-- Soziale Tragfähigkeit lässt sich nicht berechnen. Führend ist die Einschätzung der Beratung, die Befragung ist ein Hinweis.
+Datenschutz als Design:
+- Gespeichert werden nur Summe und Anzahl je Gruppe und Dimension, keine einzelnen Antworten. Eine aufgenommene Antwort lässt sich deshalb nicht zurücknehmen.
+- Die Organisation erscheint erst ab fünf Antworten. Die Leitung ist eine bekannte Gruppe von zwei Personen und gibt ihre Sicht als Leitung ab; sie wird immer gezeigt. Eine Auswertung je Bereich gibt es nicht.
+- Das Tool führt die Befragung nicht selbst durch (kein Server, Speicher im Browser). Erfasst werden die Antworten durch die Moderation, etwa aus einer Papier- oder Online-Befragung.
 
 ## 4. Setzungen für die Demo
 
 1. Zielquote «morgen» 20 Prozent. Ambiflow nennt als Beispiel ein KMU mit geschützten 10 Prozent; für eine Beratung im Aufbau ist ein höherer Wert gesetzt.
 2. Budget ist das Budget der Vorhaben in kCHF, Aufgabentage sind der Aufwand offener Aufgaben (Standard 1 Tag).
 3. «Morgen» sind im Szenario «Heute» der Aufbauplan Forschung und Entwicklung und KI im Beratungsalltag, im Szenario «In 3 Jahren» die Formate mit Wirkungsdaten und das Coaching-Angebot für die zweite Führungsebene.
+5. Pulse «Heute» (vor 80 Tagen): Leitung 2, Organisation 9 Antworten. Grösste Differenz bei der sozialen Tragfähigkeit (+1,7), Einschätzung «trägt teilweise». «In 3 Jahren»: Organisation 30 Antworten, Differenzen unter 1.
 4. Engpass «Heute»: Schlüsselkunden, Akquise und Entscheide laufen über den CEO (strukturell). Engpass «In 3 Jahren»: Neue Personen brauchen zu lange bis zur Selbständigkeit (operativ).

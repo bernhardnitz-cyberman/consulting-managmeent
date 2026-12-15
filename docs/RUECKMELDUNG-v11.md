@@ -1,6 +1,6 @@
 # Rückmeldung v11 «Live-Consulting»
 
-Stand: Abschluss Paket I. Grundlage sind das Umsetzungsbriefing v11 und das Konzept. Beide liegen nicht im Repository (siehe «Offen für den Auftraggeber»). Die Annahmen 1 bis 25 stehen in `docs/PLAN-v11.md`, Abschnitt 3.
+Stand: Abschluss Paket I. Grundlage sind das Umsetzungsbriefing v11 und das Konzept. Beide liegen nicht im Repository (siehe «Offen für den Auftraggeber»). Die Annahmen 1 bis 26 stehen in `docs/PLAN-v11.md`, Abschnitt 3.
 
 ## 1. Je Arbeitspaket
 
@@ -135,7 +135,7 @@ Stufe 1 aus `docs/BRIEFING-v11-engpass-balance.md` (Abgleich mit den öffentlich
 | Schutz | Unter der Zielquote ein Beschlussbedarf der Leitung (einmal je Quartal). Modus und Budget eines Vorhabens «morgen» sind im Formular gesperrt |
 | Demo | «Heute»: Engpass strukturell (Kunden, Akquise und Entscheide beim CEO), morgen 27 % des Budgets und 21 % der Aufgaben. «In 3 Jahren»: Engpass operativ (Einarbeitung), morgen 33 % und 23 % |
 
-Offen: Stufe 3 (Pulse). Zum Schutz: Ein Vorhaben «morgen» lässt sich weiterhin über einen Beschluss pausieren oder stoppen; die Sperre gilt nur dem direkten Ändern im Formular.
+Stufe 3 (Pulse) siehe Abschnitt 12. Zum Schutz: Ein Vorhaben «morgen» lässt sich weiterhin über einen Beschluss pausieren oder stoppen; die Sperre gilt nur dem direkten Ändern im Formular.
 
 ## 11. Nachtrag: Cockpit nach drei Perspektiven
 
@@ -144,3 +144,14 @@ Stufe 2 aus `docs/BRIEFING-v11-engpass-balance.md`. Oben im Cockpit der Leitung:
 Demo: «Heute» braucht ein Beschluss im Median 21 Tage, «In 3 Jahren» 4 Tage, passend zu den höheren Autonomiestufen.
 
 Grenzen: Die Rückmeldung ist dünn, bis Stufe 3 kommt. Der Check-out stammt aus wenigen Treffen der Leitung (in der Demo eines in 120 Tagen), und die Lage der Bereiche ist eine Selbsteinschätzung der Bereichsleitungen. Beides ist ein Hinweis, keine Messung der Organisation.
+
+## 12. Nachtrag: Pulse
+
+Stufe 3 aus `docs/BRIEFING-v11-engpass-balance.md`. Schritt «Pulse» im Strategie-Quartal vor dem Horizont-Abgleich: anonyme Antworten je Gruppe erfassen, Ergebnis mit Differenz Leitung zu Organisation, Einschätzung der Beratung je Dimension. Im Cockpit ersetzt der Pulse den Platzhalter «Befragung folgt»: soziale Tragfähigkeit (Einschätzung der Beratung) und grösste Differenz, dazu die Tabelle des letzten Pulse.
+
+Demo «Heute»: grösste Differenz bei der sozialen Tragfähigkeit (Leitung 4,5, Organisation 2,8). Die Dimension «Informationsfluss und Entscheidung» trägt laut Einschätzung der Beratung nicht. Das passt zum Engpass des Quartals und zu 21 Tagen bis zum Beschluss.
+
+Grenzen:
+- **Keine echte Befragung:** Das Tool erfasst Antworten, die die Moderation eingibt. Es verschickt keine Befragung und kann Anonymität nur durch Speichern von Summen und die Mindestgruppe schützen, nicht gegenüber der Person, die eingibt.
+- **Leitung nicht anonym:** Die Leitung mit zwei Personen wird immer gezeigt. Das ist bewusst so, weil sie ihre Sicht als Leitung abgibt. Wer das nicht will, erfasst die Leitung nicht.
+- **Eine Aussage je Dimension:** Das ist für eine Demo knapp. Für eine echte Diagnose bräuchte jede Dimension mehrere Aussagen.

@@ -31,6 +31,12 @@ describe('Formate', () => {
       expect(views).not.toContain('quarterGoals');
     }
   });
+  it('Pulse nur im Strategie-Quartal, vor dem Horizont-Abgleich', () => {
+    const v = FORMAT_FLOWS.annual.map(s => s.view);
+    expect(v.indexOf('pulse')).toBeGreaterThan(-1);
+    expect(v.indexOf('pulse')).toBeLessThan(v.indexOf('horizonReview'));
+    ['quarterly', 'halfyear', 'monthly', 'weekly'].forEach(f => expect(FORMAT_FLOWS[f].map(s => s.view)).not.toContain('pulse'));
+  });
   it('Jahresziele entstehen nur im Strategie-Quartal', () => {
     expect(FORMAT_FLOWS.annual.map(s => s.view)).toContain('annualGoals');
     expect(FORMAT_FLOWS.quarterly.map(s => s.view)).not.toContain('annualGoals');

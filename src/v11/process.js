@@ -218,6 +218,7 @@ export const FORMAT_FLOWS = {
     S('prep', 'vorbereiten', null, 'Checkliste Gesamtstrategie prüfen', 'prep'),
     S('checkin', 'beurteilen', null, 'Check-in', 'checkin'),
     S('annahmen', 'beurteilen', 'UC3', 'Annahmen und Umfeld gemeinsam bewerten', 'assumptions'),
+    S('pulse', 'beurteilen', null, 'Pulse: Trägt die Organisation die Veränderung?', 'pulse'),
     S('horizonte', 'beurteilen', null, 'Horizont-Abgleich: drei Fragen je Horizont', 'horizonReview'),
     S('wegmarken', 'beurteilen', null, 'Wegmarken des Quartals beurteilen', 'milestoneReview'),
     S('engpass', 'beurteilen', null, 'Engpass für das nächste Quartal benennen', 'bottleneck'),

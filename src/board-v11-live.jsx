@@ -17,7 +17,8 @@ import { PREP_CHECKS, decisionNeeds, alignment as computeAlignment, normalizeDec
 import { HeuteView, Page, ZieleListe, ZusagenListe, HorizontePage, RhythmusKalender, QuarterHistory, OptionenSimple, HorizonStrip } from './v11/MainViews.jsx';
 import { COCKPIT_SECTIONS, COCKPIT_TREND_KPIS, isLeitung, sectionKpis, cockpitSignals, buildUp, perspectives } from './v11/cockpit.js';
 import { calYear, currentMilestone, goalsOfYear, goalsOnTrack } from './v11/goals.js';
-import { MilestoneBar, BottleneckCard, BalanceCard } from './v11/MainViews.jsx';
+import { MilestoneBar, BottleneckCard, BalanceCard, PulseTable } from './v11/MainViews.jsx';
+import { latestPulse } from './v11/pulse.js';
 import { MODES, iniMode, protectedChange } from './v11/balance.js';
 import { nextWeeklyFor, nextMonthlyFor } from './v11/rhythm.js';
 import { SteuerungView, AusrichtungView, VorhabenView, ZusagenView, BeschluesseView, FormateView, GuidedRun, VorlageForm, AlignmentNumbers, UCChip } from './v11/ProcessViews.jsx';
@@ -1401,6 +1402,11 @@ function CockpitLeitung({ kpis, ressorts, scores, todayISO }) {
           </div>
         </div>
       ))}
+
+      {(()=>{ const lp = latestPulse(B.strategy, todayISO); return lp ? (<>
+        <Head title={`Pulse vom ${formatShort(lp.date)}`} question="Trägt die Organisation die Veränderung? Neu im nächsten Strategie-Quartal"/>
+        <div data-cockpit-pulse style={{...s.section,padding:'10px 14px'}}><PulseTable pulse={lp}/></div>
+      </>) : null; })()}
 
       <Head title="Aufbau der Bereiche" question={`Personen heute gegen das Bild in drei Jahren${aufbau?` · gesamt ${fmtNum(up.total.persons, up.total.persons%1?1:0)} von ${up.total.target} (${up.total.pct} %)`:''}`}/>
       <div data-cockpit-aufbau style={{...s.section,padding:0,overflow:'hidden'}}>
