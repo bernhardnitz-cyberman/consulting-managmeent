@@ -1573,17 +1573,6 @@ function CockpitView({ ressorts, cards, setView, kpis, cadence, todayISO, initia
 // ══ TOPBAR ═══════════════════════════════════════════════════════
 // Szenario wechseln: eigener Speicherbereich je Szenario, deshalb Neuladen.
 export function switchScenario(sc) { if (sc === getScenario()) return; setScenario(sc); window.location.reload(); }
-function ScenarioSwitch() {
-  const cur = getScenario();
-  return (
-    <div role="group" aria-label="Demo-Szenario" style={{display:'flex',border:`1px solid ${C.border}`,borderRadius:20,overflow:'hidden'}}>
-      {Object.entries(SCENARIOS).map(([id,label])=>(
-        <button key={id} onClick={()=>switchScenario(id)} aria-pressed={cur===id}
-          style={{border:'none',padding:'5px 10px',fontSize:10,fontWeight:700,cursor:'pointer',fontFamily:'inherit',background:cur===id?C.navy:C.surface,color:cur===id?'white':C.textMid,whiteSpace:'nowrap'}}>{label}</button>
-      ))}
-    </div>
-  );
-}
 function TopBar({ view, setView, tabs, openSession, openAdmin, todayISO, perspective, setPerspective, showPerspective, foreground, onHome, expert }) {
   return (
     <div style={{background:C.surface,borderBottom:`2px solid ${C.teal}`,padding:'0 16px',display:'flex',alignItems:'center',justifyContent:'space-between',height:56,position:'sticky',top:0,zIndex:200,boxShadow:'0 1px 5px rgba(0,0,0,.07)',gap:12}}>
@@ -1604,9 +1593,9 @@ function TopBar({ view, setView, tabs, openSession, openAdmin, todayISO, perspec
         ))}
       </div>
       <div style={{display:'flex',gap:8,alignItems:'center'}}>
-        <ScenarioSwitch/>
+        {getScenario()!=='heute'&&<span data-scenario-badge title={`Demo-Szenario «${SCENARIOS[getScenario()]}». Umschalten unter ⚙ Admin › Demo`} style={{fontSize:10,fontWeight:700,color:C.navy,background:C.navyP,border:`1px solid ${C.navy}33`,padding:'4px 9px',borderRadius:20,whiteSpace:'nowrap'}}>Demo: Zielbild</span>}
         {showPerspective&&<PerspectiveSelect value={perspective} onChange={setPerspective} expert={expert}/>}
-        <button onClick={openSession} style={{...s.btn(C.tealP,C.tealD,`1px solid ${C.tealM}`),whiteSpace:'nowrap',padding:'7px 10px'}}>+ Treffen</button>
+        <button onClick={openSession} style={{...s.btn(C.tealP,C.tealD,`1px solid ${C.tealM}`),whiteSpace:'nowrap',padding:'7px 10px'}}>+ Sitzung festhalten</button>
         <button onClick={openAdmin} style={{...s.btn(C.bg,C.textMid,`1px solid ${C.border}`),padding:'7px 10px'}} title="Admin">⚙</button>
         <span title={hasTodayOverride()?'Demo-Datum aktiv (Admin › Demo)':'Stichtag'} style={{fontSize:10,color:hasTodayOverride()?C.coral:C.textSoft,background:hasTodayOverride()?C.coralP:C.bg,padding:'4px 9px',borderRadius:20,border:`1px solid ${hasTodayOverride()?C.coral:C.border}`,whiteSpace:'nowrap'}}>{hasTodayOverride()?'🧪 ':''}{formatShort(todayISO)}</span>
       </div>
@@ -1829,11 +1818,11 @@ export default function App() {
     return { ...e, title:`${formatTitle(e.type)} der Leitung` };
   })();
   const tabs = [
-    { id:'heute',      label:'☀️ Heute',      sub:'Was ist für mich dran?' },
-    { id:'ziele',      label:'🎯 Ziele',      sub:`${yTrack.onTrack} von ${yTrack.total} Jahreszielen auf Kurs` },
-    { id:'arbeit',     label:'🔧 Arbeit',     sub:`${initiatives.filter(i=>i.status==='aktiv').length} Vorhaben` },
-    { id:'absprachen', label:'🤝 Absprachen', sub:`${openBlockers} Blocker, ${gefZusagen} gefährdet` },
-    { id:'rhythmus',   label:'🗓 Rhythmus',   sub: nxt ? `${formatTitle(nxt.type)} in ${Math.max(0,daysUntil(todayISO,nxt.date))} Tagen` : 'Kalender' },
+    { id:'heute',      label:'📋 Pendenzen',  sub:'Was liegt bei mir?' },
+    { id:'ziele',      label:'🎯 Strategie',      sub:`${yTrack.onTrack} von ${yTrack.total} Jahreszielen auf Kurs` },
+    { id:'arbeit',     label:'🚀 Vorhaben',     sub:`${initiatives.filter(i=>i.status==='aktiv').length} Vorhaben` },
+    { id:'absprachen', label:'🤝 Zusagen & Beschlüsse', sub:`${openBlockers} Blocker, ${gefZusagen} gefährdet` },
+    { id:'rhythmus',   label:'🗓 Führungsrhythmus', sub: nxt ? (()=>{ const n=Math.max(0,daysUntil(todayISO,nxt.date)); return `${formatTitle(nxt.type)} ${n===0?'heute':n===1?'morgen':`in ${n} Tagen`}`; })() : 'Kalender' },
   ];
   // Unterseiten je Ansicht. Expertenmodus ergänzt die Werkzeuge aus v10.
   const SUBS = {
@@ -1851,7 +1840,7 @@ export default function App() {
   const runSession = run ? sessions.find(x => x.id === run.sessionId) : null;
   const viewFormat = runSession?.type === 'tsreview' ? 'monthly' : runSession?.type || VIEW_FORMAT[curView] || 'monthly';
 
-  const modalTitles={ venture: expert ? 'Vorhaben der Innovationspipeline' : 'Option', gate:'Gate-Entscheid', admin:'⚙ Admin-Einstellungen', newInitiative:'Vorhaben vorschlagen', editInitiative:'Vorhaben', newThema:'Aufgabe anlegen', close:'Abschluss', quality:'Qualitätscheck', retro:'Retrospektive durchführen', session:'Treffen festhalten', scoreInput:'Ziel-Abfrage', viewCard:'Aufgabe', capacity:'Kapazität planen', newDep: expert ? 'Abhängigkeit erfassen' : 'Zusage erfassen', depAgenda:'Agendapunkt Abhängigkeiten', vorlage:'Vorlage beschliessen' };
+  const modalTitles={ venture: expert ? 'Vorhaben der Innovationspipeline' : 'Option', gate:'Gate-Entscheid', admin:'⚙ Admin-Einstellungen', newInitiative:'Vorhaben vorschlagen', editInitiative:'Vorhaben', newThema:'Aufgabe anlegen', close:'Abschluss', quality:'Qualitätscheck', retro:'Retrospektive durchführen', session:'Sitzung festhalten', scoreInput:'Ziel-Abfrage', viewCard:'Aufgabe', capacity:'Kapazität planen', newDep: expert ? 'Abhängigkeit erfassen' : 'Zusage erfassen', depAgenda:'Agendapunkt Abhängigkeiten', vorlage:'Vorlage beschliessen' };
   const modalWide={venture:true,gate:true,admin:true,quality:true,retro:true,capacity:true,viewCard:true,newInitiative:true,editInitiative:true,newDep:true,depAgenda:true,vorlage:true};
   const defaultFormat = runSession?.type || (replacedBy(cadence, quarterOf(todayISO))?.type) || 'quarterly';
   const close=()=>setModal(modal?.back||null);
@@ -1887,7 +1876,7 @@ export default function App() {
       {persp.mode!=='gl'&&<div style={{background:C.navyP,borderBottom:`1px solid ${C.navy}33`,padding:'5px 16px',fontSize:11,color:C.navy}}>👁 Perspektive <strong>{persp.mode==='op'?'Operativ':persp.mode==='person'?`Person ${person(persp.personId).name}`:persp.mode==='vr'?'Verwaltungsrat':`Bereich ${unit(persp.unitId).name}`}</strong>: {persp.mode==='op'?'Aufgaben und Checklistenpunkte im Vordergrund.':persp.mode==='person'?'Eigene Aufgaben, Zusagen und Entscheide im Vordergrund.':persp.mode==='vr'?'Lesemodus: Ziele, Horizonte, Kennzahlen und Optionen.':'Objekte des Bereichs und alles mit einer Abhängigkeit zu ihm.'} Filter, keine Berechtigung.</div>}
 
       {curView==='heute'&&<HeuteView nextMeeting={nextMeeting}/>}
-      {curView==='ziele'&&<Page icon="🎯" title="Ziele" question="Sind wir auf Kurs?" tabs={SUBS.ziele} sub={subOf('ziele')} setSub={setSubOf('ziele')}>
+      {curView==='ziele'&&<Page icon="🎯" title="Strategie" question="Sind wir auf Kurs?" tabs={SUBS.ziele} sub={subOf('ziele')} setSub={setSubOf('ziele')}>
         {subOf('ziele')==='cockpit'&&<CockpitLeitung kpis={kpis} ressorts={ressorts} scores={scores} todayISO={todayISO}/>}
         {subOf('ziele')==='horizonte'&&<HorizontePage/>}
         {subOf('ziele')==='ziele'&&<ZieleListe quarterNo={quarterNo}/>}
@@ -1896,18 +1885,18 @@ export default function App() {
         {subOf('ziele')==='optionen'&&(expert?<PipelineView key={JSON.stringify(subNav.pipeline||'')}/>:<OptionenSimple/>)}
         {subOf('ziele')==='ausrichtung'&&<AusrichtungView key={JSON.stringify(subNav.ausrichtung||'')}/>}
       </Page>}
-      {curView==='arbeit'&&<Page icon="🔧" title="Arbeit" question="Was tun wir diesen Monat und diese Woche?" tabs={SUBS.arbeit} sub={subOf('arbeit')} setSub={setSubOf('arbeit')}>
+      {curView==='arbeit'&&<Page icon="🚀" title="Vorhaben" question="Was setzen wir um, diesen Monat und diese Woche?" tabs={SUBS.arbeit} sub={subOf('arbeit')} setSub={setSubOf('arbeit')}>
         {subOf('arbeit')==='vorhaben'&&<VorhabenView/>}
         {subOf('arbeit')==='aufgaben'&&<AufgabenPage cards={visCards} initiatives={initiatives} setModal={setModal} capacity={capacity} setCapacity={setCapacity} admin={admin} todayISO={todayISO} defaultUnit={persp.unitId} personId={persp.personId}/>}
         {subOf('arbeit')==='woche'&&renderWorkView('weekly')}
         {subOf('arbeit')==='monat'&&renderWorkView('monthly')}
       </Page>}
-      {curView==='absprachen'&&<Page icon="🤝" title="Absprachen" question="Wer wartet auf wen, wer entscheidet was?" tabs={SUBS.absprachen} sub={subOf('absprachen')} setSub={setSubOf('absprachen')}>
+      {curView==='absprachen'&&<Page icon="🤝" title="Zusagen & Beschlüsse" question="Wer wartet auf wen, wer entscheidet was?" tabs={SUBS.absprachen} sub={subOf('absprachen')} setSub={setSubOf('absprachen')}>
         {subOf('absprachen')==='zusagen'&&<ZusagenListe/>}
         {subOf('absprachen')==='beschluesse'&&<BeschluesseView/>}
         {subOf('absprachen')==='matrix'&&<ZusagenView key={JSON.stringify(subNav.zusagen||'')}/>}
       </Page>}
-      {curView==='rhythmus'&&<Page icon="🗓" title="Rhythmus" question="Wann treffen wir uns, was haben wir beschlossen?" tabs={SUBS.rhythmus} sub={subOf('rhythmus')} setSub={setSubOf('rhythmus')}>
+      {curView==='rhythmus'&&<Page icon="🗓" title="Führungsrhythmus" question="Wann sitzen wir zusammen, was haben wir beschlossen?" tabs={SUBS.rhythmus} sub={subOf('rhythmus')} setSub={setSubOf('rhythmus')}>
         {subOf('rhythmus')==='kalender'&&<RhythmusKalender/>}
         {subOf('rhythmus')==='verlauf'&&<><QuarterHistory/>{expert&&<HistoryView cards={visCards} sessions={sessions} scores={scores} initiatives={visInis} reviews={reviews}/>}</>}
         {subOf('rhythmus')==='steuerung'&&<SteuerungView/>}

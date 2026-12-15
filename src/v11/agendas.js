@@ -128,7 +128,7 @@ const BASE = {
         moderation:'Neue Abhängigkeiten zu anderen Bereichen identifizieren und hereingetragene prüfen. Verdichtete Bereiche-Abhängigkeiten durchgehen: Was ist vereinbart, was gefährdet?',
         hinweis:'', actions:[{ type:'deps' }] },
       { id:'m6', tag:'Entscheide', title:'Offene Entscheidungspunkte', duration:30, moderation:'Entscheidungen aus den Bereichsberichte strukturiert behandeln: Entscheid formulieren, Kontext kurz, Entscheid. Was länger als 5 Minuten braucht, bekommt einen eigenen Termin.', hinweis:'', actions:[] },
-      { id:'m7', tag:'Abschluss', title:'Check-out & Dokumentation', duration:10, moderation:'Ein-Satz-Check-out. Treffen dokumentieren, nächsten Termin bestätigen.', hinweis:'', actions:[{ type:'session' }] },
+      { id:'m7', tag:'Abschluss', title:'Check-out & Dokumentation', duration:10, moderation:'Ein-Satz-Check-out. Sitzung dokumentieren, nächsten Termin bestätigen.', hinweis:'', actions:[{ type:'session' }] },
     ],
   },
   weekly: {
@@ -143,7 +143,7 @@ const BASE = {
       { id:'w4', tag:'Kapazität', title:'Kapazitäten klären', duration:10, moderation:'Wer hat Luft, wer ist am Limit? Was kann verschoben oder delegiert werden?', hinweis:'', actions:[] },
       { id:'w5', tag:'Entscheide', title:'Abstimmungen', duration:20, moderation:'Nur was heute entschieden werden muss. Je Entscheid: Worum geht es, wer entscheidet, Ergebnis festhalten.', hinweis:'', actions:[] },
       { id:'w6', tag:'Ausblick', title:'Nächste Woche planen', duration:5, moderation:'Neue Checklistenpunkte einplanen, Prioritäten setzen, Commitments aussprechen.', hinweis:'', actions:[{ type:'newThema' }] },
-      { id:'w7', tag:'Abschluss', title:'Check-out & Dokumentation', duration:5, moderation:'Eine Sache, die ich mitnehme. Treffen kurz dokumentieren.', hinweis:'', actions:[{ type:'session' }] },
+      { id:'w7', tag:'Abschluss', title:'Check-out & Dokumentation', duration:5, moderation:'Eine Sache, die ich mitnehme. Sitzung kurz dokumentieren.', hinweis:'', actions:[{ type:'session' }] },
     ],
   },
 };

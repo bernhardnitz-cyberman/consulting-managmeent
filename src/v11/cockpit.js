@@ -101,7 +101,7 @@ export function perspectives({ goals = [], kpis = [], decisions = [], strategy =
   const co = recent.length ? Math.round(recent.reduce((a, x) => a + Number(x.avg), 0) / recent.length * 10) / 10 : null;
   const rueckmeldung = [
     { id:'lage', label:'Lage aus den Berichten der Bereiche', value: reported ? `${lage.green} auf Kurs, ${lage.amber} im Blick, ${lage.red} kritisch` : 'keine Berichte', status: !reported ? 'amber' : lage.red ? 'red' : lage.amber > lage.green ? 'amber' : 'green' },
-    { id:'checkout', label:'Check-out der Treffen (Schnitt, 1 bis 10)', value: co == null ? '–' : String(co), detail: recent.length ? `${recent.length} Treffen in 120 Tagen` : 'noch keine Daten', status: co == null ? 'amber' : co >= 7 ? 'green' : co >= 5 ? 'amber' : 'red' },
+    { id:'checkout', label:'Check-out der Sitzungen (Schnitt, 1 bis 10)', value: co == null ? '–' : String(co), detail: recent.length ? `${recent.length} Sitzungen in 120 Tagen` : 'noch keine Daten', status: co == null ? 'amber' : co >= 7 ? 'green' : co >= 5 ? 'amber' : 'red' },
     ...(() => { const ps = pulseSummary(latestPulse(strategy, today));
       if (!ps) return [{ id:'tragfaehigkeit', label:'Soziale Tragfähigkeit (Einschätzung der Beratung)', value:'kein Pulse', detail:'Pulse im Strategie-Quartal', status:'amber' }];
       return [

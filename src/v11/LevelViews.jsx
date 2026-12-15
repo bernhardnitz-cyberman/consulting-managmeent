@@ -662,7 +662,7 @@ export function DecisionCapture({ format, onClose }) {
       ))}
       <div style={{display:'grid',gridTemplateColumns:'80px 1fr 140px',gap:6,marginTop:10}}>
         <select value={extra.unitId} onChange={e=>setExtra({...extra,unitId:e.target.value})} style={{...sel,padding:'4px 6px',fontSize:11}}>{UNITS.map(u=><option key={u.id} value={u.id}>{u.id}</option>)}</select>
-        <input value={extra.text} onChange={e=>setExtra({...extra,text:e.target.value})} placeholder="Weiterer Entscheid aus dem Treffen" style={{...inp,padding:'4px 8px',fontSize:12}}/>
+        <input value={extra.text} onChange={e=>setExtra({...extra,text:e.target.value})} placeholder="Weiterer Entscheid aus der Sitzung" style={{...inp,padding:'4px 8px',fontSize:12}}/>
         <select value={extra.kind} onChange={e=>setExtra({...extra,kind:e.target.value})} style={{...sel,padding:'4px 6px',fontSize:11}}>{Object.entries(DECISION_KINDS).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
       </div>
       <div style={{display:'flex',justifyContent:'flex-end',gap:8,marginTop:14}}>
@@ -737,7 +737,7 @@ export function RessortUnitCard({ unitId }) {
 // ══ PERSPEKTIVE (4.4) ════════════════════════════════════════════
 export function PerspectiveSelect({ value, onChange, expert }) {
   return (
-    <select value={value} onChange={e=>onChange(e.target.value)} title="Perspektive: Filter, keine Berechtigung" aria-label="Perspektive" style={{...sel,width:200,padding:'5px 8px',fontSize:11,fontWeight:700}}>
+    <select value={value} onChange={e=>onChange(e.target.value)} title="Perspektive: Filter, keine Berechtigung" aria-label="Perspektive" style={{...sel,width:170,padding:'5px 8px',fontSize:11,fontWeight:700}}>
       <option value="gl">👁 Leitung</option>
       <optgroup label="Bereiche">{unitsL2().filter(u=>u.status!=='geplant').map(u=><option key={u.id} value={`unit:${u.id}`}>👁 {u.name}</option>)}</optgroup>
       <optgroup label="Personen">{PERSONS.map(p=><option key={p.id} value={`person:${p.id}`}>👤 {p.name}</option>)}</optgroup>

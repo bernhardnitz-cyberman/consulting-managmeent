@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react';
 export const PREFIX = 'lc1:';
 // v2: Jahresziele mit Wegmarken statt Ziele je Quartal (ältere Demo-Stände werden verworfen)
 export const SCHEMA_VERSION = 2;
-export const SCENARIOS = { heute:'Heute', in3jahren:'In 3 Jahren' };
+export const SCENARIOS = { heute:'Ausgangslage heute', in3jahren:'Zielbild in 3 Jahren' };
 const SCENARIO_KEY = `${PREFIX}scenario`;
 
 function storage() {

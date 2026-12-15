@@ -317,7 +317,7 @@ export function AdminModal({ admin, cadence, org, kpis, usage, demoToday, onSave
         <button onClick={()=>onDemoToday(null)} style={s.btn(C.bg,C.textMid,`1px solid ${C.border}`)}>Zurück zum Stichtag</button>
       </div>
       <H>Demo-Szenario</H>
-      <Hint>Zwei getrennte Datenstände: <strong>Heute</strong> (13 Personen, zwei Bereiche plus Administration) und <strong>In 3 Jahren</strong> (38 Personen, sechs Bereiche). Änderungen bleiben je Szenario erhalten.</Hint>
+      <Hint>Nur für die Vorführung: zwei getrennte Datenstände, <strong>Ausgangslage heute</strong> (13 Personen, zwei Bereiche plus Administration) und <strong>Zielbild in 3 Jahren</strong> (38 Personen, sechs Bereiche). Im echten Einsatz gibt es nur einen Datenstand. Ist das Zielbild aktiv, zeigt die Kopfzeile einen Hinweis. Änderungen bleiben je Szenario erhalten.</Hint>
       <div style={{display:'flex',gap:8,marginBottom:12}}>
         {Object.entries(SCENARIOS).map(([id,label])=>(
           <button key={id} onClick={()=>onSwitchScenario?.(id)} style={getScenario()===id?s.btn(C.navy):s.btn(C.bg,C.textMid,`1px solid ${C.border}`)}>{getScenario()===id?'✓ ':''}{label}</button>

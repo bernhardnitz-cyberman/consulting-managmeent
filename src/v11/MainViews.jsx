@@ -46,7 +46,7 @@ const KIND_META = {
   blocker:  { icon:'⛔', label:'Blocker',   color:C.coral },
   zusage:   { icon:'🤝', label:'Zusage',    color:C.amber },
   aufgabe:  { icon:'🔧', label:'Aufgabe',   color:C.blue },
-  treffen:  { icon:'🗓', label:'Treffen',   color:C.teal },
+  treffen:  { icon:'🗓', label:'Sitzung',   color:C.teal },
 };
 
 const dueText = (today, iso) => {
@@ -64,7 +64,7 @@ export function HeuteView({ nextMeeting }) {
     if (it.kind === 'aufgabe') B.setModal({ type:'viewCard', cardId:it.card.id });
   };
   return (
-    <Page icon="☀️" title="Heute" question={`Was ist für mich dran? Perspektive ${PERSP_LABEL(B.persp)}.`}>
+    <Page icon="📋" title="Pendenzen" question={`Was liegt bei mir? Perspektive ${PERSP_LABEL(B.persp)}.`}>
       {items.length === 0 && <Panel title="Nichts offen">Für diese Perspektive steht heute nichts an.</Panel>}
       <div style={{display:'flex',flexDirection:'column',gap:8,maxWidth:860}}>
         {items.map((it, i) => { const m = KIND_META[it.kind]; return (
@@ -738,7 +738,7 @@ export function NoListStep({ session }) {
   const add = () => { if (!txt.trim()) return; set([...list, { id:genId(), text:txt.trim() }]); setTxt(''); };
   const prev = B.quarterNo?.[quarterLabel(session.date)] || [];
   return (
-    <Panel title={`Nein-Liste ${TQ}`} sub="Was wir im nächsten Quartal bewusst nicht tun. Steht danach unter Ziele und im Verlauf.">
+    <Panel title={`Nein-Liste ${TQ}`} sub="Was wir im nächsten Quartal bewusst nicht tun. Steht danach unter Strategie und im Verlauf.">
       {list.map(x => <div key={x.id} data-no-item style={{display:'flex',gap:8,alignItems:'center',marginBottom:5}}>
         <span style={{color:C.coral,fontWeight:800}}>✕</span><span style={{flex:1,fontSize:13}}>{x.text}</span>
         <button onClick={()=>set(list.filter(y=>y.id!==x.id))} aria-label="Eintrag entfernen" style={{...s.btn(C.bg,C.textMid,`1px solid ${C.border}`),padding:'2px 8px'}}>×</button>
